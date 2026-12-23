@@ -24,9 +24,10 @@ for(const count of [1,3]){
     const game=createBellsGame();
     for(let id=1;id<=count;id++)game.join(id);
     let turns=0;
-    for(const length of [3,4,6]){
+    for(const length of [3,5,7]){
       const sequence=hear(game);
       assert.equal(sequence.length,length);
+      if(length===7)assert.deepEqual([...sequence].sort(),[0,1,2,3,4,5,6]);
       assert.ok(game.state().notes.every(n=>n===null));
       for(const note of sequence){
         const {turn,token}=game.state();
@@ -38,7 +39,7 @@ for(const count of [1,3]){
       }
     }
     assert.equal(game.state().phase,'complete');
-    assert.equal(game.state().best,13);
+    assert.equal(game.state().best,15);
     game.action(count,{type:'replay',token:game.state().token});
     assert.equal(game.state().round,1);
     assert.equal(game.state().best,0);
@@ -53,9 +54,9 @@ test('Only the current player can advance and a replay preserves progress',()=>{
   const seq=hear(game);
   assert.equal(hit(game,seq[0],22),false);
   assert.equal(hit(game,seq[0],999),false);
-  assert.equal(hit(game,4,11),false);
+  assert.equal(hit(game,7,11),false);
   hit(game,seq[0]);
-  hit(game,(seq[1]+1)%3);
+  hit(game,(seq[1]+1)%7);
   assert.equal(game.state().hint,seq[1]);
   assert.equal(game.state().strikes,1);
   assert.ok(game.action(22,{type:'replay',token:game.state().token}));

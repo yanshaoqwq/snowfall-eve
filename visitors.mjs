@@ -18,7 +18,7 @@ function position(p){
 // snow turns with the wearer even if a later snapshot has a different yaw.
 function mark(socket,hit,now){
   if(![hit.x,hit.y,hit.z].every(Number.isFinite))return;
-  const {x,y,z,yaw}=socket.pose;
+  const {x,y,z,seatYaw,yaw:look}=socket.pose,yaw=seatYaw??look;
   const dx=hit.x-x,dz=hit.z-z;
   if(Math.hypot(dx,dz)>.79||hit.y<0||hit.y>y+.42)return;
   const u=dx*Math.cos(yaw)+dz*Math.sin(yaw),v=dx*Math.sin(yaw)-dz*Math.cos(yaw);
@@ -80,6 +80,10 @@ export function shareTown(server){
         // A join or hit can immediately follow a move. Keep the last pose
         // accurate while broadcasting only one pose per 80 ms tick.
         socket.pose={id:socket.id,scene:p.scene,x:p.x,y:p.y,z:p.z,yaw:p.yaw%(Math.PI*2)};
+        if(Number.isFinite(p.pitch))socket.pose.pitch=Math.min(1.54,Math.max(-1.54,p.pitch));
+        for(const key of ['look','hair']){
+          if(Number.isInteger(p[key])&&p[key]>=0&&p[key]<4)socket.pose[key]=p[key];
+        }
         if(Number.isInteger(p.seat)&&p.seat>=0&&Number.isFinite(p.seatYaw)){
           const occupied=[...visitors.clients].some(other=>other!==socket&&
             other.pose?.scene===p.scene&&other.pose.seat===p.seat);

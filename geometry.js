@@ -1,5 +1,6 @@
 'use strict';
 const tau=Math.PI*2;
+const walkPadding=.27;
 const shades=new Map();
 function rgb(hex) {
   if(typeof hex!=='number')return hex;
@@ -31,10 +32,14 @@ class World {
       this.flakes.push(weatherRandom()*30,weatherRandom()*18,weatherRandom()*30,weatherRandom(),weatherRandom());
     }
   }
-  block(x,z,w,d,height) {
-    const bounds=[x-w*.5-.27,z-d*.5-.27,x+w*.5+.27,z+d*.5+.27];
+  block(x,z,w,d,height,round=0) {
+    const bounds=[x-w*.5-walkPadding,z-d*.5-walkPadding,x+w*.5+walkPadding,z+d*.5+walkPadding];
     if(height!==undefined)bounds.push(height);
+    if(round)bounds.round=Math.min(round,w*.5,d*.5);
     this.obstacles.push(bounds);
+  }
+  post(x,z,r,height){
+    this.block(x,z,r*2,r*2,height,r);
   }
   pool(x,z,w,d,c,alpha=.5,rotation=0) {
     const g=this.ground;
@@ -91,7 +96,7 @@ class World {
     const corner=(a,b)=>this.vertex([x+dx*(a-.5),y+height*(.5-b),z+dz*(a-.5)],[side,0,side?0:1],tint,u+.002+.246*a,v+.002+.246*b,mode);
     corner(0,0);corner(0,1);corner(1,1);corner(0,0);corner(1,1);corner(1,0);
   }
-  rod(a,b,r,c,segments=6,end=r){
+  rod(a,b,r,c,segments=6,end=r,mode=0){
     const dir=b.map((v,i)=>v-a[i]);
     const len=Math.hypot(...dir);
     if(len<.00001)return;
@@ -105,7 +110,7 @@ class World {
       const co=Math.cos(t),si=Math.sin(t);
       const nx=u[0]*co+v[0]*si,ny=v[1]*si,nz=u[2]*co+v[2]*si;
       const aa=[a[0]+r*nx,a[1]+r*ny,a[2]+r*nz],bb=[b[0]+end*nx,b[1]+end*ny,b[2]+end*nz];
-      if(i)this.face(lastA,aa,bb,lastB,c);
+      if(i)this.face(lastA,aa,bb,lastB,c,mode,mode===5?[nx,ny,nz]:undefined);
       lastA=aa;lastB=bb;
     }
   }

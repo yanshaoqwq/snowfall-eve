@@ -96,8 +96,8 @@ test('The brass bell sample follows music volume and mute, even mid-ring',()=>{
   game.hit('bell:1');
   assert.equal(sounds.length,0);
   prefs.set('eve.music','on');
-  for(let i=0;i<3;i++)game.hit('bell:'+i);
-  assert.deepEqual(sounds.map(s=>s.playbackRate),[2/3,5/6,1]);
+  for(let i=0;i<7;i++)game.hit('bell:'+i);
+  assert.deepEqual(sounds.map(s=>s.playbackRate),[-7,-5,-3,-2,0,2,4].map(n=>2**(n/12)));
   assert.ok(sounds.every(s=>s.src==='music/bell.mp3'&&s.volume===.12&&!s.preservesPitch));
   prefs.set('eve.volume','10');
   tick(.05);
@@ -128,7 +128,7 @@ test('Real snowballs hit the bells before the stall and play the shared melody',
   press('KeyF');
   tick(3.6);
   const melody=server.bells.state().notes;
-  assert.deepEqual([...melody].sort(),[0,1,2]);
+  assert.deepEqual([...melody].sort(),[0,2,4]);
   tick(1.1);
   for(const i of melody){
     const target=game.targets()[i];
@@ -136,7 +136,7 @@ test('Real snowballs hit the bells before the stall and play the shared melody',
     camera.pitch=Math.atan2(target.y-camera.y,Math.hypot(target.x-camera.x,target.z-camera.z));
     shoot();
   }
-  assert.deepEqual(hits,['bell:1',...melody.map(i=>'bell:'+i)]);
+  assert.deepEqual(hits,['bell:3',...melody.map(i=>'bell:'+i)]);
   assert.equal(server.bells.state().phase,'interlude');
   assert.equal(server.bells.state().strikes,0);
   assert.equal(game.active(),'bells');

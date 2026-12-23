@@ -142,15 +142,15 @@ test('the cocoa counter shares brewing steps and frees seats on leave or scene c
 test('the browser mirror shares the server outfit, jump and five most recent snow marks',async t=>{
   const {player,advance,origin,BrowserSocket}=await town(t);
   const observer=await player(-6,-30);
-  const source=readFileSync(new URL('company.js',import.meta.url),'utf8');
+  const source=['geometry.js','portraits.js','character.js','company.js'].map(f=>readFileSync(new URL(f,import.meta.url),'utf8')).join('\n');
   const actors=[];
   const visitors=runInNewContext(source+'\nvisitors',{
     location:new URL(origin),window:{WebSocket:BrowserSocket},URL,WebSocket:BrowserSocket,
     setTimeout,clearTimeout,tau:2*Math.PI,white:0xffedc5,
-    paintFrost(g,p){actors.push(p)}
+    paintFrost(g,p,dist,at,lift){actors.push({...p,lift})}
   });
-  const mesh={face(){},rod(a,b){assert.ok([...a,...b].every(Number.isFinite))}};
-  const camera={x:-6,y:2.68,z:-33,yaw:Math.PI/2};
+  const mesh={face(){},vertex(){},rod(a,b){assert.ok([...a,...b].every(Number.isFinite))}};
+  const camera={x:-6,y:2.68,z:-33,yaw:Math.PI/2,look:2,hair:3,pitch:.21};
   const activities={};
   const company=visitors(camera,()=>{},(name,state)=>{activities[name]=state});
   assert.equal(company.send('cocoa',{type:'join'}),false);
@@ -159,6 +159,7 @@ test('the browser mirror shares the server outfit, jump and five most recent sno
   await until(()=>observer.guests.guests.length===1&&[...company.people()].length===1);
   const guest=()=>observer.guests.guests[0];
   assert.equal(guest().y,2.68);
+  assert.deepEqual([guest().hair,guest().look,guest().pitch],[3,2,.21]);
   assert.equal(company.send('cocoa',{type:'join'}),true);
   await until(()=>activities.cocoa?.joined);
   company.throwBall({x:-6,y:2.59,z:-33,vx:14,vy:.82,vz:0});
@@ -173,9 +174,11 @@ test('the browser mirror shares the server outfit, jump and five most recent sno
   }
   await until(()=>guest().marks.length===5&&mirror().marks.length===5);
   assert.equal(mirror().id,guest().id);
+  assert.equal(mirror().look,guest().look);
+  assert.equal(mirror().hair,guest().hair);
   assert.equal(mirror().id,activities.cocoa.me);
   assert.deepEqual(JSON.parse(JSON.stringify(mirror().marks)),guest().marks);
-  assert.ok(Math.abs(mirror().jump-1.06)<.001);
+  assert.ok(Math.abs(mirror().lift-1.06)<.001);
   assert.ok(Math.abs(guest().marks[0].y-1.04)<.001);
   assert.ok(Math.abs(guest().marks[4].angle)<.001);
   camera.yaw=0;

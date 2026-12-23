@@ -4,7 +4,7 @@ export function createBellsGame(){
   const players=[];
   let phase='idle',round=0,notes=[],step=0,turn=null,token=0,seconds=0;
   let strikes=0,streak=0,best=0,event=null,serial=0,hint=0,played=0;
-  const lengths=[3,4,6];
+  const rounds=[[0,2,4],[0,1,2,4,5],[0,1,2,3,4,5,6]];
   function emit(kind,note=null,by=null){
     event={serial:++serial,kind,note,by};
   }
@@ -22,13 +22,11 @@ export function createBellsGame(){
   function startRound(n){
     round=n;
     step=0;
-    const melody=[0,1,2];
-    for(let i=2;i>0;i--){
+    // Begin with the tonic triad, then add the remaining scale degrees.
+    const melody=[...rounds[n-1]];
+    for(let i=melody.length-1;i>0;i--){
       const j=Math.floor(Math.random()*(i+1));
       [melody[i],melody[j]]=[melody[j],melody[i]];
-    }
-    while(melody.length<lengths[n-1]){
-      melody.push((melody.at(-1)+1+Math.floor(Math.random()*2))%3);
     }
     notes=melody;
     listen();
@@ -75,7 +73,7 @@ export function createBellsGame(){
       return true;
     }
     const {note}=payload;
-    if(payload.type!=='hit'||![0,1,2].includes(note))return false;
+    if(payload.type!=='hit'||!Number.isInteger(note)||note<0||note>6)return false;
     if(notes[step]!==note){
       strikes++;
       streak=0;
@@ -89,7 +87,7 @@ export function createBellsGame(){
     rotate();
     emit('hit',note,id);
     if(step<notes.length)transition('play',15);
-    else if(round<lengths.length)transition('interlude',2.4);
+    else if(round<rounds.length)transition('interlude',2.4);
     else transition('complete');
     return true;
   }

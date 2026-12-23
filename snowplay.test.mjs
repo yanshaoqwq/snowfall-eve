@@ -86,27 +86,30 @@ test('remote shots ignore the sender, only report self hits, reject invalid velo
 });
 
 test('fresh snow follows a turning visitor and transient marks melt away',()=>{
-  const frost=readFileSync(new URL('frost.js',import.meta.url),'utf8');
-  const draw=runInNewContext(frost+'\npaintFrost',{ice:0xc4d7eb});
-  const guest={throwTime:.1,marks:[{angle:0,y:1.1,age:0}]};
+  const source=['geometry.js','portraits.js','character.js','frost.js'].map(f=>readFileSync(new URL(f,import.meta.url),'utf8')).join('\n');
+  const draw=runInNewContext(source+'\npaintGuest',{});
+  const guest={id:0,x:0,z:0,y:1.72,yaw:Math.PI/2,walk:0,phase:0,throwTime:.1,marks:[{angle:0,y:1.1,age:0}]};
   const marks=[],caps=[];
   const g={
-    face(a,b,c){
+    vertex(){},rod(){},
+    face(a,b,c,d,color,mode){
+      if(mode!==-2)return;
       assert.ok([...a,...b,...c].every(Number.isFinite));
       marks.push(a);
     },
     drift(...args){caps.push(args)},
   };
-  draw(g,guest,5,(u,y,v)=>[v,y,u],.1,0);
+  draw(g,guest,5);
   assert.ok(caps.length>=3);
-  assert.ok(marks[0][0]>.23&&Math.abs(marks[0][1]-1.2)<.001);
+  assert.ok(marks[0][0]>.15&&Math.abs(marks[0][1]-1.2)<.001);
   marks.length=0;
   guest.marks=[.1,.4,.7,1.1,1.55,1.86].map(y=>({y,angle:Math.PI/2,age:9}));
-  draw(g,guest,5,(u,y,v)=>[u,y,-v],-.2,.83);
+  Object.assign(guest,{y:1.42,yaw:Math.PI,walk:.83,phase:1});
+  draw(g,guest,5);
   assert.ok(marks.length>0);
   for(const mark of guest.marks)mark.age=12;
   marks.length=0;
-  draw(g,guest,5,(u,y,v)=>[u,y,-v],0,0);
+  draw(g,guest,5);
   assert.equal(marks.length,0);
 });
 

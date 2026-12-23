@@ -6,7 +6,7 @@ function snowBlock(g,x,z,w,d,levels,shop,roof=false){
   const h=3.7+3.11*levels;
   const wall=[0x776b65,0x607389,0x71504b,0x425666,0x847e72][Math.floor(g.r()*5)];
   const awning=[0x396d62,0x984335,0x5b3a39,0x2c4a62][shop%4];
-  g.block(x,z,w+.32,d+.32,h);
+  g.block(x,z,w+.27,d+.28,h);
   g.box(x,h/2,z,w,h,d,wall);
   g.box(x,.28,z,w+.27,.56,d+.28,slate);
   g.box(x,h,z,w+.46,.27,d+.49,iron);
@@ -86,7 +86,11 @@ function snowBlock(g,x,z,w,d,levels,shop,roof=false){
 function parkedCar(g,x,z,across,body){
   const at=(u,y,v)=>[x+(across?v:u),y,z+(across?-u:v)];
   const box=(u,y,v,w,h,d,c,m=0)=>g.box(...at(u,y,v),across?d:w,h,across?w:d,c,m);
-  g.block(x,z,across?4.44:1.93,across?1.93:4.44,1.72);
+  g.block(x,z,across?4.34:1.94,across?1.94:4.34,1.72,.16);
+  for(const side of [-1,1]){
+    const [mx,,mz]=at(side*.996,1,1.07);
+    g.block(mx,mz,across?.16:.24,across?.24:.16,1.13,.07);
+  }
   g.shadow(x,z,across?3.3:1.66,across?1.66:3.3);
   box(0,.62,0,1.83,.59,4.2,body);
   box(0,.39,-.03,1.86,.13,4.28,iron);
@@ -123,7 +127,7 @@ function illuminationWalk(g){
     const arch=t=>[x,2.71+3.09*Math.sin(t),center+3.16*Math.cos(t)];
     for(const side of [-1,1]){
       const z=center+side*3.16;
-      g.block(x,z,.204,.204,3.05);
+      g.block(x,z,.58,.58,3.05);
       g.box(x,1.386,z,.17,2.772,.17,iron);
       g.box(x,.36,z,.52,.72,.52,slate);
       g.box(x,.764,z,.58,.1,.58,ice);
@@ -167,8 +171,7 @@ function lanternSquare(g){
     }
   }
   g.pool(x,z,8,8,'#65eff0',.85);
-  g.block(x,z,5.82,5.82,1);
-  g.block(x,z,2.47,2.47,4.1);
+  g.post(x,z,3.06,4.1);
   star(g,x,4.48,z,.71);
   for(const side of [-1,1]){
     bench(g,x+side*9,z-4,side);
@@ -178,7 +181,7 @@ function lanternSquare(g){
 
 // Secondary roads use a shorter lantern on a tapered post.
 function laneLight(g,x,z,blue=false){
-  g.block(x,z,.25,.25,4.45);
+  g.block(x,z,.29,.29,4.45);
   g.box(x,2,z,.135,4,.135,iron);
   g.box(x,.33,z,.29,.66,.29,slate);
   g.box(x,3.62,z,.51,.106,.51,iron);

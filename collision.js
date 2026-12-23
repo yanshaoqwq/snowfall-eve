@@ -1,0 +1,182 @@
+'use strict';
+
+// A moving ball touches a triangle on its face, an edge or a vertex.
+// Preserve only positions after uploading the town to WebGL. At 120 units/m
+// rounding is below 5 mm per axis across the entire playable district.
+function streetSurfaces(stream){
+  const scale=120,size=3*scale,grid=new Map();
+  const points=new Int16Array(stream.n/4);
+  const cell=v=>Math.floor(v/size);
+  const key=(x,y,z)=>(x*256+y)*1024+z;
+  const lo=(a,b,c)=>Math.min(a,b,c),hi=(a,b,c)=>Math.max(a,b,c);
+  function build(data){
+    let k=0,start=0;
+    for(let i=0;i<data.length;i+=36){
+      const mode=data[i+11];
+      // The road is an infinite plane in the flight simulation. Pine boughs
+      // are transparent cutouts, so only the solid cores catch a snowball.
+      if(mode===-1)continue;
+      if(mode===4&&!data[i+22])start=i;
+      for(let j=i;j<i+36;j+=12){
+        let x=data[j],y=data[j+1],z=data[j+2];
+        if(mode===4){
+          const other=start+(data[j+10]?(data[j+9]?60:24):(data[j+9]?0:12));
+          const f=.33+.12*data[j+10];
+          x+=(data[other]-x)*f;y+=(data[other+1]-y)*f;z+=(data[other+2]-z)*f;
+        }
+        points[k++]=Math.round(x*scale);
+        points[k++]=Math.round(y*scale);
+        points[k++]=Math.round(z*scale);
+      }
+      const a=k-9;
+      const left=cell(lo(points[a],points[a+3],points[a+6])),right=cell(hi(points[a],points[a+3],points[a+6]));
+      const bottom=cell(lo(points[a+1],points[a+4],points[a+7])),top=cell(hi(points[a+1],points[a+4],points[a+7]));
+      const back=cell(lo(points[a+2],points[a+5],points[a+8])),front=cell(hi(points[a+2],points[a+5],points[a+8]));
+      for(let x=left;x<=right;x++)for(let y=bottom;y<=top;y++)for(let z=back;z<=front;z++){
+        const index=key(x,y,z);
+        let list=grid.get(index);
+        if(!list)grid.set(index,list=[]);
+        list.push(a);
+      }
+    }
+  }
+  build(stream.array());
+  const dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
+  const sub=(a,b)=>[a[0]-b[0],a[1]-b[1],a[2]-b[2]];
+  const add=(a,b,t)=>[a[0]+b[0]*t,a[1]+b[1]*t,a[2]+b[2]*t];
+  const cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
+  const unit=a=>{const d=Math.sqrt(dot(a,a));return d>1e-9?[a[0]/d,a[1]/d,a[2]/d]:null};
+  const vertex=i=>[points[i]/scale,points[i+1]/scale,points[i+2]/scale];
+  function nearby(p,v,r,visit){
+    const min=p.map((x,i)=>(x+Math.min(0,v[i])-r)*scale);
+    const max=p.map((x,i)=>(x+Math.max(0,v[i])+r)*scale);
+    const seen=new Set();
+    for(let x=cell(min[0]);x<=cell(max[0]);x++)for(let y=cell(min[1]);y<=cell(max[1]);y++)
+      for(let z=cell(min[2]);z<=cell(max[2]);z++){
+        const list=grid.get(key(x,y,z));
+        if(!list)continue;
+        triangle:for(const i of list){
+          for(let j=i;j<i+3;j++){
+            if(lo(points[j],points[j+3],points[j+6])>max[j-i]||
+               hi(points[j],points[j+3],points[j+6])<min[j-i])continue triangle;
+          }
+          if(seen.has(i))continue;
+          seen.add(i);
+          visit(vertex(i),vertex(i+3),vertex(i+6));
+        }
+      }
+  }
+  function sweep(p,v,r,limit){
+    let time=limit,normal;
+    function edgeHit(offset,velocity,from,speed){
+      const a=dot(velocity,velocity),b=dot(offset,velocity),c=dot(offset,offset)-r*r;
+      const disc=b*b-a*c;
+      if(b>=0||a<1e-14||disc<0)return;
+      const t=Math.max(0,(-b-Math.sqrt(disc))/a);
+      if(t>1||t>=time||from+t*speed<0||from+t*speed>1)return;
+      const n=unit(add(offset,velocity,t));
+      if(n){normal=n;time=t}
+    }
+    function edge(a,b){
+      const d=sub(b,a),q=sub(p,a),length2=dot(d,d);
+      edgeHit(q,v,0,0);
+      if(!length2)return;
+      const f=dot(q,d)/length2,s=dot(v,d)/length2;
+      edgeHit(add(q,d,-f),add(v,d,-s),f,s);
+    }
+    nearby(p,v,r,(a,b,c)=>{
+      const ab=sub(b,a),ac=sub(c,a);
+      const n=unit(cross(ab,ac));
+      if(!n)return;
+      const h=dot(sub(p,a),n),speed=dot(v,n);
+      if(h*speed<0){
+        const t=Math.max(0,(Math.sign(h)*r-h)/speed);
+        if(t>1||t>=time)return;
+        const q=add(p,v,t);
+        if(dot(n,cross(ab,sub(q,a)))>=-1e-9&&dot(n,cross(sub(c,b),sub(q,b)))>=-1e-9&&
+           dot(n,cross(sub(a,c),sub(q,c)))>=-1e-9){
+          time=t;normal=n.map(x=>Math.sign(h)*x);return;
+        }
+      }
+      edge(a,b);edge(b,c);edge(c,a);
+    });
+    if(normal)return {time,normal};
+  }
+  // Clip a small snow patch to the touched surface. It wraps around a hat or
+  // a pole and ends at the edge of a railing instead of spanning empty air.
+  function imprint(center,normal){
+    const u=unit(cross(normal,Math.abs(normal[1])<.9?[0,1,0]:[1,0,0])),v=cross(u,normal);
+    const planes=[[normal,.058],[normal.map(x=>-x),.071]];
+    for(const axis of [u,v])planes.push([axis,.21],[axis.map(x=>-x),.21]);
+    const faces=[];
+    nearby(center,[0,0,0],.22,(a,b,c)=>{
+      let poly=[a,b,c];
+      const n=unit(cross(sub(b,a),sub(c,a)));
+      if(!n||Math.abs(dot(n,normal))<.21)return;
+      for(const [axis,width] of planes){
+        let last=poly.at(-1),d=dot(sub(last,center),axis)-width;
+        const out=[];
+        for(const p of poly){
+          const e=dot(sub(p,center),axis)-width;
+          if((d>0)!==(e>0))out.push(add(last,sub(p,last),d/(d-e)));
+          if(e<=0)out.push(p);
+          last=p;d=e;
+        }
+        if(out.length<3)return;
+        poly=out;
+      }
+      const outward=dot(n,normal)>0?n:n.map(x=>-x);
+      poly=poly.map(p=>{
+        const rel=sub(p,center);
+        return [add(p,normal,.011),outward,dot(rel,u)/.16,dot(rel,v)/.16];
+      });
+      for(let i=2;i<poly.length;i++)faces.push(poly[0],poly[i-1],poly[i]);
+    });
+    return faces;
+  }
+  return {sweep,imprint};
+}
+
+// Walking uses the solid footprint. A small disc slides along walls and
+// around posts. Keep the player's clearance out of the snowball geometry.
+function walkingSurface(area,obstacles){
+  const grid=new Map(),cell=v=>Math.floor(v/6),key=(x,z)=>x*1024+z;
+  for(const bounds of obstacles){
+    const [l,k,r,f]=bounds,round=bounds.round||0;
+    const inset=walkPadding+round;
+    const shape=[l+inset,k+inset,r-inset,f-inset,.235+round];
+    for(let x=cell(l);x<=cell(r);x++)for(let z=cell(k);z<=cell(f);z++){
+      const index=key(x,z);
+      if(!grid.has(index))grid.set(index,[]);
+      grid.get(index).push(shape);
+    }
+  }
+  const clamp=(v,l,r)=>Math.max(l,Math.min(r,v));
+  const cross=area.cross+area.sidewalk,edge=area.edge+area.sidewalk+1.8;
+  return (camera,dx,dz)=>{
+    const steps=Math.max(1,Math.ceil(Math.hypot(dx,dz)/.1));
+    for(let i=0;i<steps;i++){
+      let x=camera.x+dx/steps,z=camera.z+dz/steps;
+      for(let pass=0;pass<5;pass++){
+        x=clamp(x,-area.maxX,area.maxX);z=clamp(z,area.far,area.front);
+        if(area.id!==1&&Math.abs(x)>edge&&Math.abs(z)>cross){
+          if(Math.abs(camera.x)<=edge)x=clamp(x,-edge,edge);
+          else z=clamp(z,-cross,cross);
+        }
+        const list=grid.get(key(cell(x),cell(z)));
+        if(!list)break;
+        let changed=false;
+        for(const [l,k,r,f,radius] of list){
+          const u=x-clamp(x,l,r),v=z-clamp(z,k,f),d=u*u+v*v;
+          if(d>=radius*radius-1e-9)continue;
+          if(d<1e-12||pass===4)return;
+          const push=radius/Math.sqrt(d)-1;
+          x+=u*push;z+=v*push;
+          changed=true;
+        }
+        if(!changed)break;
+      }
+      camera.x=x;camera.z=z;
+    }
+  };
+}

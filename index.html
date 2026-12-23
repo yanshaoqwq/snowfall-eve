@@ -2,10 +2,11 @@
 <html lang="zh-CN">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#14233b">
   <title>雪落之夜 · Snowfall Eve</title>
   <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="mobile.css">
   <link rel="icon" href="snow.svg">
 </head>
 <body>
@@ -53,7 +54,26 @@
         <button class="close" aria-label="关闭设置" type="button">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M6 18 18 6"/></svg>
         </button>
-        <h2 id="guide"><img src="snow.svg" alt="">设置 <small>SNOWFALL EVE</small></h2>
+        <h2 id="guide"><img src="snow.svg" alt="">设置
+          <button id="changeLook" type="button" aria-expanded="false" aria-controls="wardrobe">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 4Q12 10 16 4L22 8L19 13L17 12V21H7V12L5 13L2 8Z"/></svg>
+            <span>我的角色</span>
+          </button>
+        </h2>
+        <section id="wardrobe" hidden aria-label="我的角色">
+          <div class="studio">
+            <canvas id="portrait" tabindex="0" width="640" height="820" aria-label="角色预览，拖动或按左右键转身"></canvas>
+            <button id="zoomLook" type="button">看全身</button>
+            <small>拖动转身</small>
+          </div>
+          <div class="clothes">
+            <h3>发型与瞳色</h3>
+            <div class="looks" id="haircuts" role="group" aria-label="发型与瞳色"></div>
+            <h3>冬装</h3>
+            <div class="looks" id="outfits" role="group" aria-label="冬装"></div>
+            <p>选择后自动保存。走到橱窗前，也能在玻璃上看见自己的倒影。</p>
+          </div>
+        </section>
         <div class="settings-columns">
           <section>
             <h3>画面与视角</h3>
@@ -70,7 +90,7 @@
                 <label><input type="radio" name="quality" value="1.25"><span>精细</span></label>
               </div>
             </div>
-            <label class="option" for="sensitivity">鼠标灵敏度 <output id="lookValue" for="sensitivity">1.00×</output></label>
+            <label class="option" for="sensitivity">环视灵敏度 <output id="lookValue" for="sensitivity">1.00×</output></label>
             <input id="sensitivity" type="range" min="0.5" max="2" step="0.05" value="1">
             <div class="mixer">
               <div>
@@ -161,15 +181,20 @@
   <script src="town.js"></script>
   <script src="festival.js"></script>
   <script src="districts.js"></script>
+  <script src="collision.js"></script>
   <script src="snowplay.js"></script>
   <script src="bells.js"></script>
   <script src="cocoa.js"></script>
   <script src="activities.js"></script>
+  <script src="portraits.js"></script>
+  <script src="character.js"></script>
   <script src="company.js"></script>
   <script src="map.js"></script>
   <script src="music.js"></script>
   <script src="settings.js"></script>
+  <script src="wardrobe.js"></script>
   <script src="frost.js"></script>
+  <script src="mobile.js"></script>
   <script src="main.js"></script>
 </body>
 </html>
