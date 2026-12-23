@@ -1,6 +1,10 @@
 # 雪落之夜 · Snowfall Eve
 
+[在线漫步](https://yanshaoqwq.github.io/snowfall-eve/) · [火盆旁的长椅](https://yanshaoqwq.github.io/snowfall-eve/?scene=1&walk=1&view=bench) · [铜铃合奏](https://yanshaoqwq.github.io/snowfall-eve/?scene=1&walk=1&view=bells) · [热可可](https://yanshaoqwq.github.io/snowfall-eve/?scene=1&walk=1&view=cocoa)
+
 在桌面浏览器里逛雪镇、捧雪抛球，或和朋友一起敲铃、做热可可。默认场景「玻璃街区」约 412 × 394 米，六条街道串起市集、教堂、木屋和雪灯广场。
+
+在线版可单人游玩。和朋友联机时，请按下方说明启动小镇服务器。
 
 ## 运行
 
