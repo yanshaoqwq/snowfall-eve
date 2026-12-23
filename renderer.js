@@ -1,0 +1,817 @@
+﻿'use strict';
+// Static, world-space meshes. Each vertex carries a material and an optional atlas coordinate.
+class Stream {
+  constructor() { this.data = new Float32Array(65536); this.n = 0; }
+  reserve(count) {
+    if(this.n + count > this.data.length) {
+      const previous=this.data;
+      this.data=new Float32Array(previous.length*2);
+      this.data.set(previous);
+    }
+    const offset=this.n;
+    this.n+=count;
+    return offset;
+  }
+  push(...args) {
+    const offset=this.reserve(args.length);
+    this.data.set(args,offset);
+  }
+  array(){ return this.data.subarray(0,this.n); }
+}
+
+function renderer(canvas) {
+  const gl = canvas.getContext('webgl',{antialias:false,alpha:false,powerPreference:'high-performance'});
+  if (!gl) throw Error('需要支持 WebGL 的桌面浏览器，请打开硬件加速。');
+  function program(vertex,fragment) {
+    const p = gl.createProgram();
+    for(const [type,src] of [[gl.VERTEX_SHADER,vertex],[gl.FRAGMENT_SHADER,fragment]]) {
+      const shader = gl.createShader(type);
+      gl.shaderSource(shader,'precision highp float;\n'+src);
+      gl.compileShader(shader);
+      if (!gl.getShaderParameter(shader,gl.COMPILE_STATUS)) throw Error(gl.getShaderInfoLog(shader));
+      gl.attachShader(p,shader);
+      gl.deleteShader(shader);
+    }
+    gl.linkProgram(p);
+    if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw Error(gl.getProgramInfoLog(p));
+    const locations = {};
+    const attributes = {};
+    for(let i=0;i<gl.getProgramParameter(p,gl.ACTIVE_ATTRIBUTES);i++){
+      const {name}=gl.getActiveAttrib(p,i);
+      attributes[name]=gl.getAttribLocation(p,name);
+    }
+    for(let i=0;i<gl.getProgramParameter(p,gl.ACTIVE_UNIFORMS);i++){
+      const {name}=gl.getActiveUniform(p,i);
+      locations[name]=gl.getUniformLocation(p,name);
+    }
+    return {p,attributes,...locations};
+  }
+  const globals = `
+    uniform vec3 eye;
+    uniform mat3 view;
+    uniform vec2 zoom;
+    uniform float density;
+    uniform vec3 haze;
+    uniform float seconds;
+    uniform float scale;
+    uniform sampler2D grain;
+    uniform float expanded;
+    vec2 groundUv(vec2 p){
+      return mix(p/320.+vec2(.5,.69),p/512.+.5,expanded);
+    }
+    vec4 project(vec3 q) {
+      return vec4(q.xy*zoom, q.z*1.0007503-.24009, q.z);
+    }
+  `;
+  const sky = program(`
+    attribute vec2 plane;
+    varying vec2 ray;
+    void main(){
+      ray=plane;
+      gl_Position=vec4(plane,1.,1.);
+    }
+  `,globals+`
+    uniform vec3 zenith;
+    uniform vec3 horizon;
+    varying vec2 ray;
+    void main(){
+      vec3 d=normalize(vec3(ray/zoom,1.))*view;
+      float v=smoothstep(.02,.52,d.y);
+      vec2 uv=d.xz/(abs(d.y)+.18)*.09;
+      float n=texture2D(grain,uv+seconds*.0008).g-.5;
+      vec3 c=mix(haze,zenith,v*.98) + n*.063;
+      c+=horizon*exp(-abs(d.y-.038)*12.)*(.65+.35*d.x);
+      gl_FragColor=vec4(c,1.);
+    }
+  `);
+  const meshVertex=globals+`
+    attribute vec3 pos;
+    attribute vec3 normal;
+    attribute vec3 tint;
+    attribute vec3 tex;
+    varying vec3 world, col, N, tile;
+    void main(){
+      world=pos;
+      col=tint;
+      tile=tex;
+      N=normal;
+      gl_Position=project(view*(pos-eye));
+    }
+  `;
+  // The reflected scene uses the same world geometry but skips fine surface detail.
+  const reflected=program(meshVertex,globals+`
+    uniform vec4 mirror;
+    uniform sampler2D signs, firLeaf, bounce;
+    varying vec3 world, col, N, tile;
+    void main(){
+      if(dot(mirror.xyz,vec3(world.xz,1.))<.14)discard;
+      vec3 c=col;
+      if(tile.z<-.5)c=texture2D(bounce,groundUv(world.xz)).rgb;
+      else if(tile.z>3.5){
+        vec4 needle=texture2D(firLeaf,tile.xy);
+        if(needle.a<.45)discard;
+        c*=needle.rgb;
+      }else if(tile.z>1.5){
+        vec4 signColor=texture2D(signs,tile.xy);
+        if(signColor.a<.45)discard;
+        c*=signColor.rgb;
+      }else if(tile.z<.5)c*=.64+.33*N.y+.12*N.x;
+      float fog=length(world-eye)*density;
+      gl_FragColor=vec4(mix(haze,c,exp(-fog*(.27+fog))),1.);
+    }
+  `);
+  const mesh = program(meshVertex,globals+`
+    uniform sampler2D signs;
+    uniform sampler2D firLeaf;
+    uniform sampler2D bounce;
+    uniform sampler2D tracks;
+    uniform sampler2D mirrorImage;
+    uniform vec4 mirror;
+    uniform vec2 pixel;
+    uniform vec2 trailCenter;
+    uniform vec3 tintColor;
+    uniform float ambient;
+    uniform float mist;
+    varying vec3 world, col, N, tile;
+    uniform float curb;
+    // Evaluate prints in metres. A shoe would span just one texel on the light map.
+    float footprint(vec2 p,float seed){
+      float stepNo=floor(p.y/.635+.5);
+      float foot=mod(stepNo,2.)*2.-1.;
+      float a=stepNo*.106+seed;
+      p.y-=stepNo*.635+.031*sin(a*37.);
+      p.x-=.099*foot+.53*sin(a)+.022*cos(a*22.);
+      p.x+=p.y*(.127*foot-.086*cos(a));
+      float toe=length((p-vec2(0.,.046))/vec2(.059,.104));
+      float heel=length((p+vec2(0.,.093))/vec2(.049,.055));
+      float rim=min(toe,heel);
+      float grooves=.012*cos(164.*p.y+abs(p.x)*69.);
+      return (.062+.041*rim+grooves)*(1.-smoothstep(.75,1.1,rim))
+        -.034*(1.-smoothstep(.0,.26,abs(rim-1.12)));
+    }
+    // Material transition across the plough edge. Both street directions
+    // contribute wheel tracks in the middle of an intersection.
+    float wheel(vec2 p){
+      float t=abs(abs(abs(p.x+.07*sin(.31*p.y)) - 2.07)-.77);
+      return (1.-smoothstep(.08,.39,t))*.53+.47*(1.-smoothstep(.09,.145,t));
+    }
+    float stripe(float d,float width){
+      return 1.-smoothstep(width-.019,width+.019,abs(d));
+    }
+    vec3 streetSurface(vec2 p,vec3 whiteSnow,vec3 field,vec3 n,vec3 grit,float dist){
+      float northEnd=smoothstep(126.,137.,-p.y);
+      vec2 road=vec2(abs(p.x),abs(p.y));
+      if(expanded>.5){
+        road.x=min(road.x+northEnd*14.,abs(road.x-119.));
+        road.y=min(road.y,min(abs(p.y+104.),abs(p.y-108.)));
+      }
+      float edge=min(road.x,road.y);
+      if(edge>7.1)return whiteSnow;
+      float along=road.x<road.y?p.y:p.x;
+      float cross=max(road.x,road.y);
+      vec2 q=vec2(edge,along);
+      vec3 streak=texture2D(grain,q*vec2(.55,.046)).rgb-.5;
+      float tyre=max(wheel(vec2(road.x,p.y)),wheel(vec2(road.y,p.x)));
+      float edgeNoise=n.g*.6+n.b*.29+grit.b*.13+streak.g*.31;
+      float windrow=smoothstep(3.6,5.93,edge+edgeNoise);
+      float nearCrossing=1.-smoothstep(9.,12.,cross);
+      float scraped=smoothstep(-.49,.44,streak.g*.86+streak.b*.5+n.g*.58+grit.b*.3);
+      float dust=clamp(.036+.32*scraped+.17*streak.b-.28*tyre,0.,.58);
+      dust+=.22*smoothstep(.31,.63,n.b+grit.g*.33+streak.g*.34);
+      float granules=grit.r*.082+n.b*.045+.076*grit.b+.035*streak.b;
+      vec3 asphalt=vec3(.175,.204,.254)+granules+(field-vec3(.78,.84,.92))*.52;
+      float zebra=stripe(fract((edge+.29)/.99)-.5,.252)*stripe(cross-7.26,1.54);
+      float stopBar=stripe(cross-9.44,.17);
+      float center=stripe(edge,.07)*(1.-nearCrossing);
+      float margin=stripe(edge-3.91,.076)*(1.-nearCrossing);
+      float paint=max(max(zebra,stopBar),margin);
+      asphalt=mix(asphalt,vec3(.72,.76,.81)+granules,paint*(.76+.28*grit.g));
+      asphalt=mix(asphalt,vec3(.93,.63,.26)+granules,center*.82);
+      // The wet film picks up the pools of the lamps and tree lights.
+      // Project two height bands of the light map along the view ray.
+      vec2 ray=(world.xz-eye.xz)/max(.65,eye.y);
+      vec2 jitter=(grit.gb*.39+n.bg*.23)*min(2.3,.19*dist);
+      vec3 low=texture2D(bounce,groundUv(p+ray*(1.2+.42*n.g)+jitter)).rgb;
+      vec3 high=texture2D(bounce,groundUv(p+ray*(4.35+.6*n.b)+jitter)).rgb;
+      vec3 tint=low*.68+high*.58;
+      tint=max(tint-vec3(min(tint.r,min(tint.g,tint.b)))-.062,vec3(0.));
+      float wet=smoothstep(-.36,.27,n.g+.38*grit.b+.35*streak.b);
+      asphalt+=tint*(.48+wet*.74)+vec3(.058,.084,.132)*wet;
+      vec3 packedSnow=whiteSnow*vec3(.88,.91,.95)+grit.b*.085;
+      float broken=clamp(windrow*(1.04+edgeNoise*.36)+dust,0.,1.);
+      return mix(mix(asphalt,packedSnow,broken),whiteSnow,smoothstep(4.64,6.42,edge+edgeNoise));
+    }
+    // Pools of light and large shadows are baked, powder and tracks are local.
+    vec3 snow(float dist) {
+      vec2 xz=world.xz+world.y*vec2(.37,.52);
+      vec3 n=texture2D(grain,xz*.105).rgb-.5;
+      vec3 frost=texture2D(grain,xz*.54).rgb-.5;
+      vec2 shift=.042*n.gb+.021*frost.rb;
+      vec3 field=texture2D(bounce,groundUv(world.xz+shift)).rgb;
+      float crystal=texture2D(grain,xz*1.35).r-.5;
+      vec3 ripple=texture2D(grain,xz*vec2(.31,.83)+n.gb*.008).rgb-.5;
+      float powder=.042*frost.b+.045*n.b+.023*n.g+.037*n.r+.026*frost.r+.055*crystal;
+      powder+=.034*ripple.b+.024*ripple.g+.018*abs(frost.b*3.);
+      if(tile.z< -1.5){
+        vec3 normal=normalize(N+vec3(ripple.b,.0,frost.b)*.17);
+        float diffuse=.75+.28*normal.y+.13*normal.x+.079*normal.z;
+        vec3 bank=mix(field,vec3(.90,.942,.995),.57);
+        return mix(field*.89,bank*diffuse,smoothstep(0.,.21,world.y))+powder;
+      }
+      vec2 p=xz+shift;
+      p.x+=sin(p.y*.17)*.085;
+      p.y+=sin(p.x*.13)*.067;
+      vec2 lane=abs(p)-vec2(2.30,2.6);
+      vec2 rut=abs(abs(lane)-.79);
+      float road=min(rut.x,rut.y);
+      float tread=1.-smoothstep(.079,.128,road);
+      float compacted=1.-smoothstep(.088,.39,road);
+      float ridge=1.-smoothstep(.015,.066,abs(road-.153));
+      float detail=1.-smoothstep(5.,13.,dist);
+      float outer=abs(abs(abs(p.x)-7.6+.44*sin(.14*p.y))-.82);
+      float slush=(1.-smoothstep(.08,.28,outer))*smoothstep(-.33,.26,n.b+frost.g*.7);
+      float grooves=sin((rut.x<rut.y?p.y:p.x)*61.+road*55.)*detail;
+      float track=(compacted*.044+tread*(.049+grooves*.017)-ridge*.034)
+        *smoothstep(-.32,.31,n.g+.51*frost.b)*(1.-smoothstep(103.,133.,-p.y));
+      vec2 boot=xz+.19*shift;
+      float prints=footprint(boot+vec2(6.83,0.),.25)
+        +footprint(vec2(abs(boot.x)-curb-5.7,boot.y),2.45)
+        +footprint(boot.yx-vec2(4.8,0.),1.5)
+        +footprint(vec2(abs(boot.x)-curb+1.94,boot.y),.34)
+        +footprint(boot.yx+vec2(18.52,0.),5.9);
+      vec2 local=(boot-trailCenter)/16.;
+      vec2 impression=texture2D(tracks,local+.5).rg;
+      prints+=dot(impression,vec2(.189,-.091))*(1.-smoothstep(.43,.499,max(abs(local.x),abs(local.y))));
+      float scuff=.056*slush*(1.-smoothstep(85.,126.,-p.y));
+      vec3 c=field+powder-vec3(1.13,1.,.76)*(track+scuff+prints*detail);
+      float sheen=.21+.54*pow(1.-abs((eye.y-world.y)/dist),5.);
+      c+=sheen*(field-vec3(dot(field,vec3(.3,.54,.16))))*vec3(.53,.54,.39);
+      float sparkle=smoothstep(.36,.5,crystal)*smoothstep(-.2,.4,ripple.r);
+      c+=vec3(.21,.22,.25)*sparkle*detail;
+      return streetSurface(xz+.27*shift,c,field,n,frost,dist);
+    }
+    void main(){
+      vec3 d=world-eye;
+      float dist=length(d);
+      float kind=tile.z;
+      float absorb=1.;
+      vec3 c;
+      if(kind<-.5) {
+        c=snow(dist);
+      } else if(kind>3.5) {
+        vec4 needle=texture2D(firLeaf,tile.xy,-.55);
+        if(needle.a<.41) discard;
+        c=needle.rgb*col;
+      } else if(kind>1.5) {
+        vec4 sampleColor=texture2D(signs,tile.xy,-.70);
+        if(sampleColor.a<.45) discard;
+        c=col*sampleColor.rgb;
+        absorb=mix(1.,.57,smoothstep(.48,1.0,c.r));
+        if(kind>2.5) {
+          vec3 ray=reflect(normalize(d),N);
+          float facing=abs(dot(ray,N));
+          float incidence=pow(1.-facing,2.);
+          vec3 tint=mix(haze*.87,haze*.18,smoothstep(.01,.52,ray.y));
+          float offset=abs(dot(mirror.xyz,vec3(world.xz,1.)));
+          float amount=mirror.w*abs(dot(N.xz,mirror.xy))*(1.-smoothstep(.12,.35,offset));
+          vec3 image=texture2D(mirrorImage,gl_FragCoord.xy*pixel).rgb;
+          vec3 reflection=mix(tint,image*vec3(.93,1.,1.06),amount);
+          c=mix(c,reflection,.14+.38*incidence+.33*amount);
+        }
+      } else if(kind>.5){
+        c=col;
+        absorb=.4;
+      } else {
+        vec2 uv=abs(N.y)>.65?world.xz:vec2(world.x*N.z-world.z*N.x,world.y);
+        vec3 n=texture2D(grain,uv*.22).rgb-.5;
+        float ao=.59+.41*smoothstep(0.,1.48,world.y);
+        float light=.60+.34*N.y+.15*N.x+.075*N.z;
+        c=col*light*ao*tintColor*ambient+(.035*n.g+.057*n.r+.055*n.b)*min(1.,col.r*3.);
+        if(N.y>.64 && col.b>.66) c+=texture2D(bounce,groundUv(world.xz)).rgb*.12;
+      }
+      float air=density*dist;
+      float fog=air*(.20+air*.77)*absorb;
+      float noise=texture2D(grain,vec2(d.x*.014+d.z*.011,d.y*.025)+seconds*.001).g;
+      fog*=.88+noise*.22+mist*.83*exp(-max(world.y,0.)*.11);
+      // Wind carries thin sheets of loose snow across the street.
+      vec2 drift=world.xz*.004+vec2(-.0019,.00036)*seconds;
+      float veil=smoothstep(.26,.80,texture2D(grain,drift).g);
+      fog+=mist*veil*.35*exp(-max(world.y,0.)*.49)*smoothstep(12.,78.,dist);
+      vec3 airColor=mix(haze,haze*.47,smoothstep(.04,.56,d.y/max(dist,.01)));
+      c=mix(airColor,c,exp(-fog));
+      gl_FragColor=vec4(c,1.);
+    }
+  `);
+  const sparks = program(globals+`
+    attribute vec3 pos,tint;
+    attribute vec2 bulb;
+    uniform vec3 clipPlane;
+    varying vec3 light;
+    varying float core;
+    varying float flare;
+    varying float flame;
+    void main(){
+      vec3 origin=pos;
+      flame=0.;
+      float power=bulb.y;
+      if(power< -2.){
+        float rise=fract(seconds*.57+pos.x*5.31+pos.z);
+        origin.y+=rise*2.34;
+        origin.x+=rise*(.37+.26*cos(6.*rise+pos.x*33.));
+        power=sin(3.14159*rise)*.94;
+      }else if(power<0.){
+        float cycle=fract(seconds*(.94-power*.64)+pos.x*28.);
+        float sway=sin(pos.z*8.+seconds*4.);
+        origin.y+=cycle*cycle*.81;
+        origin.x+=cycle*(.087+.14*sway);
+        flame=1.+cycle;
+        power=(1.-cycle*cycle)*.48;
+      }
+      vec3 p=view*(origin-eye);
+      float z=max(.1,p.z);
+      float radius=bulb.x*scale/z;
+      float l=max(.65,radius);
+      gl_PointSize=min(300.,l*13.);
+      gl_Position=project(p*(max(z-.085,z*.85)/z));
+      if(dot(clipPlane,vec3(origin.xz,1.))<0.)gl_Position=vec4(0.,0.,2.,1.);
+      float fog=length(pos-eye)*density;
+      float a=exp(-fog*(.28+.69*fog));
+      a*=mix(1.,clamp(radius*1.32,.18,1.),1.-smoothstep(.06,.115,bulb.x));
+      light=pow(tint,vec3(1.58))*a*power*(.96+.04*sin(seconds*1.5+pos.x*32.));
+      if(flame>0.)gl_PointSize=clamp(radius*2.67,1.,440.);
+      core=clamp(max(1.45,radius)/gl_PointSize,.025,.45);
+      flare=smoothstep(.079,.11,bulb.x);
+      if(bulb.x<0.){
+        gl_PointSize=clamp(-radius,1.,440.);
+        light*=smoothstep(1.,7.,z);
+        core=-1.;
+      }
+    }
+  `,`
+    varying vec3 light;
+    varying float core;
+    varying float flare;
+    varying float flame;
+    void main(){
+      vec2 delta=gl_PointCoord-.5;
+      float r=length(delta);
+      if(flame>0.){
+        delta.x*=2.4+flame-2.5*delta.y;
+        gl_FragColor=vec4(light*(1.-smoothstep(.03,.48,length(delta))),1.);
+        return;
+      }
+      if(core<0.){
+        gl_FragColor=vec4(light*(exp(-r*r*22.)-.0041),1.);
+        return;
+      }
+      float h=max(0.,1.-r*2.);
+      float t=1.-smoothstep(core*.31,core*.7,r);
+      float bloom=.13*h*h*h+.49*exp(-r*19.)+.045*flare*h;
+      float streak=exp(-abs(delta.y)*270.)*h*h*.17*flare;
+      vec3 c=light*(t*1.31+bloom+streak)+t*t*light*light*.54;
+      gl_FragColor=vec4(c,1.);
+    }
+  `);
+  const snow = program(globals+`
+    attribute vec3 pos;
+    attribute vec2 random;
+    uniform vec2 breeze;
+    varying vec2 uv,axis;
+    varying float fade,blur,stretch;
+    void main(){
+      float t=seconds;
+      float farLayer=step(.65,random.x);
+      float radius=mix(15.,36.,farLayer);
+      float seed=fract(19.37*random.x);
+      float phase=pos.y*3.41+t*(.51+.56*seed);
+      float fall=breeze.y*(.46+.47*random.y+.33*seed);
+      float gust=sin(t*.74+pos.z*.096);
+      vec3 p=pos*vec3(radius/15.,1.,radius/15.);
+      p.x+=sin(phase)*.37+breeze.x*(t*(.58+.85*seed)+.81*gust);
+      p.z+=cos(phase*.71)*.41+t*.13;
+      p.y+=.075*sin(phase*2.)-t*fall;
+      vec3 offset=vec3(radius,2.,radius);
+      p=mod(p-eye+offset,vec3(2.*radius,18.,2.*radius))-offset;
+      vec3 q=view*p;
+      gl_Position=project(q);
+      float size=(.009+.039*pow(random.y,3.)+.013*farLayer+.024*step(.973,seed))*scale/max(q.z,.3);
+      float distanceXZ=length(p.xz);
+      blur=1.-smoothstep(.25,3.1,q.z);
+      gl_PointSize=min(52.,size+1.25+blur*9.);
+      fade=(1.-smoothstep(.71*radius,radius,distanceXZ))*smoothstep(.0,.19,p.y+eye.y);
+      fade*=smoothstep(.08,.55,q.z)*(1.-smoothstep(12.,16.,p.y));
+      fade*=mix(1.,.67*smoothstep(5.,12.,distanceXZ),farLayer);
+      fade*=min(1.,size*.95)*(.47+.47*seed)*(1.-blur*.67);
+      vec2 velocity=(view*vec3(breeze.x*(1.+.47*gust)+.25*cos(phase),-fall,.13)).xy;
+      axis=velocity/max(length(velocity),.001);
+      stretch=(.22+.55*seed)*(1.-blur)*min(length(velocity),1.);
+      uv=groundUv(eye.xz+p.xz);
+    }
+  `,`
+    uniform sampler2D bounce;
+    uniform sampler2D sceneDepth;
+    uniform vec2 pixel;
+    uniform bool checkDepth;
+    varying vec2 uv,axis;
+    varying float fade,blur,stretch;
+    void main(){
+      if(checkDepth&&gl_FragCoord.z>texture2D(sceneDepth,gl_FragCoord.xy*pixel).r)discard;
+      vec2 p=gl_PointCoord-.5;
+      float across=dot(p,axis.yx);
+      float d=sqrt(dot(p,p)+across*across*stretch*2.);
+      float petals=cos(6.*atan(p.y+.00001,p.x+.00001)+uv.y*380.);
+      d*=1.+.13*petals*(1.-blur);
+      float alpha=(1.-smoothstep(.17-.17*blur,.50,d))*fade;
+      vec3 pool=texture2D(bounce,uv).rgb;
+      vec3 light=vec3(.954,.979,1.)+.53*(pool-vec3(pool.b));
+      gl_FragColor=vec4(light,alpha);
+    }
+  `);
+  // Reproject the previous opaque frame onto this one. Subpixel camera motion
+  // then averages thin rails, window bars and cables instead of strobing.
+  // Restrict history to nearby colours, and keep snow out of it entirely.
+  const resolveEdges=program(`
+    attribute vec2 plane;
+    varying vec2 uv;
+    void main(){uv=plane*.5+.5;gl_Position=vec4(plane,0.,1.);}
+  `,`
+    varying vec2 uv;
+    uniform sampler2D currentFrame,previousFrame,sceneDepth;
+    uniform vec2 zoom,pixel;
+    uniform mat3 view,oldView;
+    uniform vec3 delta;
+    uniform float history;
+    void main(){
+      vec3 c=texture2D(currentFrame,uv).rgb;
+      float z=.24009/(2.0007503-2.*texture2D(sceneDepth,uv).r);
+      float farWeight=smoothstep(5.,19.,z);
+      vec3 ray=vec3((uv*2.-1.)/zoom,1.)*view;
+      vec3 before=oldView*(delta+ray*z);
+      vec2 oldUv=before.xy*zoom/max(.12,before.z)*.5+.5;
+      vec2 stepSize=pixel*.78;
+      vec3 l=texture2D(currentFrame,uv-vec2(stepSize.x,0.)).rgb;
+      vec3 r=texture2D(currentFrame,uv+vec2(stepSize.x,0.)).rgb;
+      vec3 b=texture2D(currentFrame,uv-vec2(0.,stepSize.y)).rgb;
+      vec3 t=texture2D(currentFrame,uv+vec2(0.,stepSize.y)).rgb;
+      vec3 lo=min(c,min(min(l,r),min(t,b)));
+      vec3 hi=max(c,max(max(l,r),max(t,b)));
+      vec3 last=texture2D(previousFrame,oldUv).rgb;
+      float motion=length((oldUv-uv)/pixel);
+      float keep=history*(1.-smoothstep(.7,7.,motion));
+      float tolerance=.023+.065*(1.-smoothstep(.8,2.8,motion));
+      last=clamp(last,lo-tolerance,hi+tolerance);
+      vec3 filtered=mix(c,(l+r+t+b)*.25,.29*farWeight);
+      gl_FragColor=vec4(mix(filtered,last,.81*keep*farWeight),1.);
+    }
+  `);
+  // Partition static triangles once. Each tile stores its large silhouettes,
+  // then medium geometry, then fine trim. Far tiles only submit a prefix.
+  function sections(data){
+    const groups=new Map(),count=data.length/36;
+    const owners=new Uint16Array(count),cells=[];
+    for(let i=0,j=0;i<data.length;i+=36,j++){
+      const x=data[i],y=data[i+1],z=data[i+2];
+      const bx=data[i+12],by=data[i+13],bz=data[i+14];
+      const cx=data[i+24],cy=data[i+25],cz=data[i+26];
+      const key=Math.floor((x+bx+cx)/48)*1024+Math.floor((z+bz+cz)/48);
+      let cell=groups.get(key);
+      if(!cell){
+        cell={id:cells.length,x0:Infinity,x1:-Infinity,y0:Infinity,y1:-Infinity,z0:Infinity,z1:-Infinity,n:[0,0,0]};
+        groups.set(key,cell);cells.push(cell);
+      }
+      cell.x0=Math.min(cell.x0,x,bx,cx);cell.x1=Math.max(cell.x1,x,bx,cx);
+      cell.y0=Math.min(cell.y0,y,by,cy);cell.y1=Math.max(cell.y1,y,by,cy);
+      cell.z0=Math.min(cell.z0,z,bz,cz);cell.z1=Math.max(cell.z1,z,bz,cz);
+      const len=Math.max(Math.abs(x-bx),Math.abs(y-by),Math.abs(z-bz),Math.abs(cx-bx),Math.abs(cy-by),Math.abs(cz-bz));
+      const thin=Math.min((x-bx)**2+(y-by)**2+(z-bz)**2,(x-cx)**2+(y-cy)**2+(z-cz)**2,(bx-cx)**2+(by-cy)**2+(bz-cz)**2);
+      const level=data[i+11]!==0?0:len<.22||thin<.0016?2:len<.59||thin<.008?1:0;
+      owners[j]=cell.id*3+level;
+      cell.n[level]+=3;
+    }
+    let offset=0;
+    for(const c of cells){
+      c.x=(c.x1+c.x0)/2;c.y=(c.y1+c.y0)/2;c.z=(c.z1+c.z0)/2;
+      c.w=(c.x1-c.x0)/2;c.h=(c.y1-c.y0)/2;c.d=(c.z1-c.z0)/2;
+      c.offset=offset;
+      c.head=[offset,offset+c.n[0],offset+c.n[0]+c.n[1]];
+      c.n[1]+=c.n[0];c.n[2]+=c.n[1];
+      offset+=c.n[2];
+    }
+    // The three levels share a single index buffer.
+    const indices=new Uint32Array(count*3);
+    for(let j=0;j<count;j++){
+      const owner=owners[j],c=cells[Math.floor(owner/3)],k=owner%3;
+      const start=c.head[k];c.head[k]+=3;
+      indices[start]=j*3;indices[start+1]=j*3+1;indices[start+2]=j*3+2;
+    }
+    const b=gl.createBuffer();
+    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,b);
+    gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,indices,gl.STATIC_DRAW);
+    return {cells,b};
+  }
+  function drawSections(grid,camera){
+    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,grid.b);
+    for(const c of grid.cells){
+      const x=c.x-camera.x,y=c.y-camera.y,z=c.z-camera.z;
+      const dx=Math.max(0,Math.abs(x)-c.w),dz=Math.max(0,Math.abs(z)-c.d);
+      const distance=dx*dx+dz*dz;
+      if(distance>(reflecting?94*94:215*215))continue;
+      if(reflecting&&mirror[0]*c.x+mirror[1]*c.z+mirror[2]+Math.abs(mirror[0])*c.w+Math.abs(mirror[1])*c.d<.14)continue;
+      let hidden=false;
+      for(let i=0;i<4;i++){
+        const k=i>>1,s=(i%2?1:-1)*(k?zoomY:zoomX);
+        const a=view[2]+s*view[k],b=view[5]+s*view[k+3],d=view[8]+s*view[k+6];
+        if(a*x+b*y+d*z+Math.abs(a)*c.w+Math.abs(b)*c.h+Math.abs(d)*c.d<0){hidden=true;break}
+      }
+      if(hidden)continue;
+      const n=c.n[reflecting?0:distance<34*34?2:distance<74*74?1:0];
+      if(n)gl.drawElements(gl.TRIANGLES,n,gl.UNSIGNED_INT,4*c.offset);
+    }
+  }
+  function buffer(data,layout) {
+    const b=gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER,b);
+    gl.bufferData(gl.ARRAY_BUFFER,data,gl.STATIC_DRAW);
+    const stride=Object.values(layout).reduce((a,b)=>a+b);
+    return {b,layout,stride,count:data.length/stride};
+  }
+  function texture(image,unit,repeat=false){
+    const t=gl.createTexture();
+    gl.activeTexture(gl.TEXTURE0+unit);
+    gl.bindTexture(gl.TEXTURE_2D,t);
+    gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,image);
+    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);
+    if(!repeat) for(const key of [gl.TEXTURE_WRAP_S,gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D,key,gl.CLAMP_TO_EDGE);
+    gl.generateMipmap(gl.TEXTURE_2D);
+    return t;
+  }
+  const backdrop=buffer(new Float32Array([-1,-1,3,-1,-1,3]),{plane:2});
+  const temporal=!!gl.getExtension('WEBGL_depth_texture')&&gl.getParameter(gl.MAX_COMBINED_TEXTURE_IMAGE_UNITS)>=9;
+  const sceneBuffer=gl.createFramebuffer();
+  const oldView=new Float32Array(9);
+  let oldEye=null,filter=false,sceneWidth=0,sceneHeight=0;
+  function screenTexture(unit,depth=false){
+    const t=gl.createTexture();
+    gl.activeTexture(gl.TEXTURE0+unit);
+    gl.bindTexture(gl.TEXTURE_2D,t);
+    for(const key of [gl.TEXTURE_WRAP_S,gl.TEXTURE_WRAP_T])gl.texParameteri(gl.TEXTURE_2D,key,gl.CLAMP_TO_EDGE);
+    for(const key of [gl.TEXTURE_MIN_FILTER,gl.TEXTURE_MAG_FILTER])gl.texParameteri(gl.TEXTURE_2D,key,depth?gl.NEAREST:gl.LINEAR);
+    return t;
+  }
+  const screen=temporal?[screenTexture(6),screenTexture(7),screenTexture(8,true)]:[];
+  function resizeTargets(width,height){
+    oldEye=null;
+    if(!temporal||width===sceneWidth&&height===sceneHeight)return;
+    sceneWidth=width;sceneHeight=height;
+    gl.bindFramebuffer(gl.FRAMEBUFFER,sceneBuffer);
+    for(let i=0;i<3;i++){
+      const format=i===2?gl.DEPTH_COMPONENT:i===1?gl.RGB:gl.RGBA;
+      gl.activeTexture(gl.TEXTURE0+6+i);
+      gl.texImage2D(gl.TEXTURE_2D,0,format,width,height,0,format,i===2?gl.UNSIGNED_INT:gl.UNSIGNED_BYTE,null);
+    }
+    gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,screen[0],0);
+    gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.DEPTH_ATTACHMENT,gl.TEXTURE_2D,screen[2],0);
+    filter=gl.checkFramebufferStatus(gl.FRAMEBUFFER)===gl.FRAMEBUFFER_COMPLETE;
+    gl.bindFramebuffer(gl.FRAMEBUFFER,null);
+  }
+  texture(noiseTexture(),0,true);
+  texture(winterAtlas(),1);
+  texture(needles(),3);
+  // One planar reflection shared by the panes along the closest visible facade.
+  // The mirror camera reverses one world axis, so both views project a pane
+  // to the same screen coordinates, even at an oblique viewing angle.
+  const mirror=new Float32Array(4),frame=gl.createFramebuffer();
+  const image=gl.createTexture(),depth=gl.createRenderbuffer();
+  const mirrorW=512,mirrorH=320;
+  gl.activeTexture(gl.TEXTURE5);
+  gl.bindTexture(gl.TEXTURE_2D,image);
+  gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,mirrorW,mirrorH,0,gl.RGBA,gl.UNSIGNED_BYTE,null);
+  for(const key of [gl.TEXTURE_WRAP_S,gl.TEXTURE_WRAP_T])gl.texParameteri(gl.TEXTURE_2D,key,gl.CLAMP_TO_EDGE);
+  for(const key of [gl.TEXTURE_MIN_FILTER,gl.TEXTURE_MAG_FILTER])gl.texParameteri(gl.TEXTURE_2D,key,gl.LINEAR);
+  gl.bindRenderbuffer(gl.RENDERBUFFER,depth);
+  gl.renderbufferStorage(gl.RENDERBUFFER,gl.DEPTH_COMPONENT16,mirrorW,mirrorH);
+  gl.bindFramebuffer(gl.FRAMEBUFFER,frame);
+  gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,image,0);
+  gl.framebufferRenderbuffer(gl.FRAMEBUFFER,gl.DEPTH_ATTACHMENT,gl.RENDERBUFFER,depth);
+  const canReflect=gl.checkFramebufferStatus(gl.FRAMEBUFFER)===gl.FRAMEBUFFER_COMPLETE;
+  gl.bindFramebuffer(gl.FRAMEBUFFER,null);
+  let panes=[],reflecting=false;
+  function pickWindow(camera){
+    mirror.fill(0);
+    if(!canReflect)return false;
+    const range=camera.quality<1?12:23;
+    let best=0;
+    for(const p of panes){
+      const x=p.x-camera.x,z=p.z-camera.z;
+      if(Math.abs(x)>range||Math.abs(z)>range)continue;
+      const y=p.y-camera.y,d2=x*x+y*y+z*z;
+      if(d2>=range*range)continue;
+      const depth=x*view[2]+y*view[5]+z*view[8];
+      if(depth<.15)continue;
+      const u=Math.max(0,Math.abs(x*view[0]+z*view[6])-.95)*zoomX/depth;
+      const v=Math.max(0,Math.abs(x*view[1]+y*view[4]+z*view[7])-1.1)*zoomY/depth;
+      const edge=Math.max(u,v);
+      if(edge>1.08)continue;
+      const axis=p.alongX?x:z;
+      const weight=Math.min(1,(range-Math.sqrt(d2))*.22,(1.08-edge)*4,Math.abs(axis)*.9);
+      const score=p.area*weight*Math.abs(axis)/((1+d2)*Math.sqrt(d2)*(1+2*u*u+v*v));
+      if(score<=best)continue;
+      best=score;
+      const sign=-Math.sign(axis);
+      mirror[0]=p.alongX?sign:0;mirror[1]=p.alongX?0:sign;
+      mirror[2]=-sign*(p.alongX?p.x:p.z);
+      mirror[3]=weight;
+    }
+    return best>0;
+  }
+  // Keep a high resolution patch of the last few metres. Update only on
+  // footfall, independent of framerate and of the low-res baked light map.
+  const patch=surface(1024), prints=[],center=new Float32Array(2);
+  const imprint=texture(patch.canvas,4);
+  function stamp(x,z,heading,side){
+    center.set([x,z]);
+    if(side){
+      prints.push([x+.105*side*Math.cos(heading),z+.105*side*Math.sin(heading),heading+.12*side]);
+      if(prints.length>48)prints.shift();
+    }else prints.length=0;
+    patch.setTransform(64,0,0,64,512,512);
+    patch.clearRect(-8,-8,16,16);
+    for(const [px,pz,a] of prints){
+      for(const [offset,width,length] of [[-.061,.062,.102],[.083,.053,.058]]){
+        patch.save();
+        patch.translate(px-x,pz-z);
+        patch.rotate(a);
+        patch.beginPath();
+        patch.ellipse(0,offset,width,length,0,0,Math.PI*2);
+        patch.lineWidth=.026;
+        patch.strokeStyle='#00cb00';
+        patch.stroke();
+        patch.fillStyle='#ca0000';
+        patch.fill();
+        patch.clip();
+        patch.fillStyle='#820000';
+        for(let j=-4;j<=4;j++)patch.fillRect(-width,offset+j*.028,2*width,.012);
+        patch.restore();
+      }
+    }
+    gl.activeTexture(gl.TEXTURE4);
+    gl.bindTexture(gl.TEXTURE_2D,imprint);
+    gl.texSubImage2D(gl.TEXTURE_2D,0,0,0,gl.RGBA,gl.UNSIGNED_BYTE,patch.canvas);
+    gl.generateMipmap(gl.TEXTURE_2D);
+  }
+  let world,lights,flakes,ground,settings;
+  const moving=buffer(new Float32Array(0),{pos:3,normal:3,tint:3,tex:3});
+  const selfMesh=buffer(new Float32Array(0),moving.layout);
+  const self=World.movingObjects();
+  const movingLights=buffer(new Float32Array(0),{pos:3,tint:3,bulb:2});
+  function upload(buf,stream){
+    buf.count=stream?stream.n/buf.stride:0;
+    if(!buf.count)return;
+    gl.bindBuffer(gl.ARRAY_BUFFER,buf.b);
+    gl.bufferData(gl.ARRAY_BUFFER,stream.array(),gl.DYNAMIC_DRAW);
+  }
+  function load(scene,style){
+    if(world?.grid)gl.deleteBuffer(world.grid.b);
+    for(const prev of [world,lights,flakes]) if(prev) gl.deleteBuffer(prev.b);
+    if(ground) gl.deleteTexture(ground);
+    settings=style;
+    oldEye=null;
+    panes=scene.windows||[];
+    world=buffer(scene.data.array(),{pos:3,normal:3,tint:3,tex:3});
+    if(gl.getExtension('OES_element_index_uint'))world.grid=sections(scene.data.array());
+    lights=buffer(scene.lights.array(),{pos:3,tint:3,bulb:2});
+    flakes=buffer(scene.flakes.array(),{pos:3,random:2});
+    ground=texture(scene.ground.canvas,2);
+  }
+  let zoomX,zoomY;
+  let enabledAttributes=0;
+  const view=new Float32Array(9);
+  function draw(s,buf,mode,camera,time) {
+    gl.useProgram(s.p);
+    const {x,y,z}=camera;
+    gl.uniform3f(s.eye,x,y,z);
+    gl.uniformMatrix3fv(s.view,false,view);
+    gl.uniform2f(s.zoom,zoomX,zoomY);
+    gl.uniform1f(s.scale,(reflecting?mirrorH:canvas.height)*zoomY*.5);
+    if(s===mesh||s===reflected)gl.uniform4fv(s.mirror,mirror);
+    if(s===mesh)gl.uniform1i(s.mirrorImage,5);
+    if(s.pixel)gl.uniform2f(s.pixel,1/canvas.width,1/canvas.height);
+    if(s===snow||s===resolveEdges)gl.uniform1i(s.sceneDepth,filter?8:0);
+    if(s===snow)gl.uniform1i(s.checkDepth,filter?1:0);
+    if(s===resolveEdges){
+      gl.uniform1i(s.currentFrame,6);
+      gl.uniform1i(s.previousFrame,7);
+      gl.uniformMatrix3fv(s.oldView,false,oldEye?oldView:view);
+      const prev=oldEye||camera;
+      gl.uniform3f(s.delta,x-prev.x,y-prev.y,z-prev.z);
+      gl.uniform1f(s.history,oldEye&&Math.hypot(x-prev.x,y-prev.y,z-prev.z)<1.8?1:0);
+    }
+    if(s===sparks){
+      if(reflecting)gl.uniform3f(s.clipPlane,mirror[0],mirror[1],mirror[2]-.14);
+      else gl.uniform3f(s.clipPlane,0,0,1);
+    }
+    gl.uniform1f(s.density,settings.fog*175/(camera.visibility||105));
+    gl.uniform1f(s.curb,settings.edge);
+    gl.uniform1f(s.expanded,settings.id===1?1:0);
+    gl.uniform3fv(s.haze,settings.haze);
+    gl.uniform3fv(s.zenith,settings.sky);
+    gl.uniform3fv(s.horizon,settings.horizon);
+    gl.uniform3fv(s.tintColor,settings.tint);
+    gl.uniform1f(s.ambient,settings.ambient);
+    gl.uniform1f(s.mist,settings.mist);
+    gl.uniform1f(s.seconds,time);
+    gl.uniform1i(s.grain,0);gl.uniform1i(s.signs,1);gl.uniform1i(s.bounce,2);gl.uniform1i(s.firLeaf,3);
+    gl.uniform1i(s.tracks,4);gl.uniform2fv(s.trailCenter,center);
+    gl.uniform2fv(s.breeze,settings.wind);
+    gl.bindBuffer(gl.ARRAY_BUFFER,buf.b);
+    let offset=0;
+    let used=0;
+    for(const [name,count] of Object.entries(buf.layout)){
+      const loc=s.attributes[name];
+      const bit=1<<loc;
+      if(!(enabledAttributes&bit))gl.enableVertexAttribArray(loc);
+      used|=bit;
+      gl.vertexAttribPointer(loc,count,gl.FLOAT,false,buf.stride*4,offset);
+      offset+=count*4;
+    }
+    let unused=enabledAttributes&~used;
+    for(let loc=0;unused;loc++,unused>>>=1)if(unused&1)gl.disableVertexAttribArray(loc);
+    enabledAttributes=used;
+    if(buf.grid)drawSections(buf.grid,camera);
+    else gl.drawArrays(mode,0,buf.count);
+  }
+  function render(camera,time,actors) {
+    const w=canvas.clientWidth,h=canvas.clientHeight;
+    const quality=camera.quality||1;
+    const ratio=Math.min(devicePixelRatio,1.6,Math.sqrt(2350000/(w*h)))*quality;
+    const width=Math.max(1,Math.round(w*ratio)),height=Math.max(1,Math.round(h*ratio));
+    if(canvas.width!==width||canvas.height!==height){
+      canvas.width=width; canvas.height=height;
+      gl.viewport(0,0,width,height);
+    }
+    if(sceneWidth!==width||sceneHeight!==height)resizeTargets(width,height);
+    zoomY=Math.min(1.88,1.42*width/height); zoomX=zoomY*height/width;
+    const sy=Math.sin(camera.yaw),cy=Math.cos(camera.yaw);
+    const sp=Math.sin(camera.pitch),cp=Math.cos(camera.pitch);
+    // Keep the eye's small weight shifts out of collisions and network poses.
+    const rise=(camera.bob||0)+(camera.breath||0);
+    if(Math.abs(camera.sway)+Math.abs(rise)>.00001){
+      camera={...camera,x:camera.x+cy*camera.sway,z:camera.z+sy*camera.sway,y:camera.y+rise};
+    }
+    view.set([cy,-sy*sp,sy*cp, 0,cp,sp, sy,cy*sp,-cy*cp]);
+    upload(moving,actors?.data);
+    upload(movingLights,actors?.lights);
+    if(pickWindow(camera)){
+      const virtual={...camera},axis=mirror[0]?'x':'z',column=mirror[0]?0:6;
+      virtual[axis]=-2*mirror[2]*(mirror[0]||mirror[1])-camera[axis];
+      for(let i=column;i<column+3;i++)view[i]*=-1;
+      self.data.n=self.lights.n=0;
+      actors?.paintSelf?.(self);
+      upload(selfMesh,self.data);
+      reflecting=true;
+      gl.bindFramebuffer(gl.FRAMEBUFFER,frame);
+      gl.viewport(0,0,mirrorW,mirrorH);
+      drawScene(virtual,time);
+      gl.bindFramebuffer(gl.FRAMEBUFFER,null);
+      gl.viewport(0,0,width,height);
+      reflecting=false;
+      for(let i=column;i<column+3;i++)view[i]*=-1;
+    }
+    if(filter)gl.bindFramebuffer(gl.FRAMEBUFFER,sceneBuffer);
+    drawScene(camera,time);
+    if(filter){
+      gl.bindFramebuffer(gl.FRAMEBUFFER,null);
+      gl.disable(gl.DEPTH_TEST);
+      draw(resolveEdges,backdrop,gl.TRIANGLES,camera,time);
+      gl.activeTexture(gl.TEXTURE7);
+      gl.copyTexSubImage2D(gl.TEXTURE_2D,0,0,0,0,0,width,height);
+      oldView.set(view);
+      oldEye={x:camera.x,y:camera.y,z:camera.z};
+    }
+    gl.enable(gl.BLEND);
+    gl.depthMask(false);
+    gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);
+    draw(snow,flakes,gl.POINTS,camera,time);
+    gl.depthMask(true);
+    gl.disable(gl.BLEND);
+  }
+  function drawScene(camera,time){
+    gl.clear(gl.DEPTH_BUFFER_BIT);
+    gl.disable(gl.DEPTH_TEST);
+    draw(sky,backdrop,gl.TRIANGLES,camera,time);
+    gl.enable(gl.DEPTH_TEST);
+    const material=reflecting?reflected:mesh;
+    draw(material,world,gl.TRIANGLES,camera,time);
+    if(moving.count)draw(material,moving,gl.TRIANGLES,camera,time);
+    if(reflecting&&selfMesh.count)draw(material,selfMesh,gl.TRIANGLES,camera,time);
+    gl.enable(gl.BLEND);
+    gl.depthMask(false);
+    gl.blendFunc(gl.ONE,gl.ONE);
+    draw(sparks,lights,gl.POINTS,camera,time);
+    if(movingLights.count)draw(sparks,movingLights,gl.POINTS,camera,time);
+    gl.depthMask(true);
+    gl.disable(gl.BLEND);
+  }
+  return {load,render,stamp};
+}

@@ -1,0 +1,348 @@
+'use strict';
+
+// The outer blocks can be approached from every side. Use the window atlas
+// for the upper floors and spend the extra geometry on the shop fronts.
+function snowBlock(g,x,z,w,d,levels,shop,roof=false){
+  const h=3.7+3.11*levels;
+  const wall=[0x776b65,0x607389,0x71504b,0x425666,0x847e72][Math.floor(g.r()*5)];
+  const awning=[0x396d62,0x984335,0x5b3a39,0x2c4a62][shop%4];
+  g.block(x,z,w+.32,d+.32,h);
+  g.box(x,h/2,z,w,h,d,wall);
+  g.box(x,.28,z,w+.27,.56,d+.28,slate);
+  g.box(x,h,z,w+.46,.27,d+.49,iron);
+  if(roof){
+    const peak=h+Math.min(5,w*.19);
+    for(const side of [-1,1]){
+      const a=x+side*(w*.5+.58),b=z+d*.5+.66,c=z-d*.5-.66;
+      g.face([a,h,b],[x,peak,b],[x,peak,c],[a,h,c],ice,0,[side*.37,.93,0]);
+      g.box(a,h-.08,z,.19,.27,d+1.38,iron);
+      const end=z+side*d*.5;
+      g.face([x-w*.5,h,end],[x+w*.5,h,end],[x,peak,end],null,wall,0,[0,0,side]);
+      g.panel(x,h+1.07,end+side*.04,1.18,1.16,1,0,.73);
+      if(shop!==0){
+        for(let j=0;j<28;j++){
+          const t=j/28;
+          for(const edge of [-1,1])g.point(x+t*edge*(w*.5+.58),peak-(peak-h)*t,z+side*(d*.5+.71),white,.069,.89);
+        }
+      }
+    }
+    g.box(x+w*.19,peak-1,z-d*.22,.86,3.52,1.06,0x67483d);
+    g.box(x+w*.19,peak+.82,z-d*.22,1.05,.19,1.28,ice);
+  }else{
+    g.box(x,h+.225,z,w+.49,.22,d+.54,ice);
+    g.box(x-w*.22,h+1.29,z+d*.14,w*.21,2.13,d*.34,slate);
+    g.box(x-w*.22,h+2.45,z+d*.14,w*.23,.24,d*.36,ice);
+    if(levels>=6){
+      g.box(x,h+1.9,z,.12,3.82,.12,iron);
+      g.point(x,h+3.9,z,0xff412e,.18,1.28);
+    }
+    for(let j=1;j<=levels;j++){
+      const y=j*3.11+.62;
+      g.box(x,y,z,w+.28,.23,d+.3,slate);
+      g.box(x,y+.15,z,w+.32,.09,d+.36,ice);
+    }
+  }
+  for(let face=0;face<4;face++){
+    const side=[0,1,0,-1][face],dir=face<2?1:-1;
+    const length=side?d:w,depth=(side?w:d)/2;
+    const at=(u,y,o)=>[x+(side?side*(depth+o):u),y,z+(side?-side*u:dir*(depth+o))];
+    const box=(u,y,o,W,H,D,c,m=0)=>g.box(...at(u,y,o),side?D:W,H,side?W:D,c,m);
+    // A negative span flips lettering on north-facing panels.
+    const panel=(u,y,o,W,H,i,b)=>g.panel(...at(u,y,o),face===2?-W:W,H,i,side,b);
+    const store=shop!==0&&(face%2===0||Math.sign(x)===-side);
+    const cols=Math.max(3,Math.round(length/3.64)),bay=length/cols;
+    for(let i=0;i<cols;i++){
+      const u=bay*(i+.5)-length/2;
+      const entry=i===Math.floor(cols/2);
+      panel(u,entry?1.42:1.72,.043,entry?1.65:bay*(store?.91:.61),
+        entry?2.82:store?2.61:1.68,entry?11:store?(i%2===0?3:14):(i%3===1?1:0),.91);
+      if(entry){
+        box(u,.09,.37,2.04,.18,.87,slate);
+        box(u,2.93,.43,2.34,.13,.93,iron);
+        g.point(...at(u,2.84,.81),0xffcc86,.163,1.09);
+        const [px,,pz]=at(u,0,1.16);
+        g.pool(px,pz,side?5:3.8,side?3.8:5,store?'#ffb159':'#ffe4b5',.68);
+      }else if(store){
+        box(u,1.77,.069,.063,2.7,.091,iron);
+        box(u,2.5,.069,bay,.066,.093,iron);
+      }
+      for(let j=0;j<levels;j++){
+        const bright=g.r();
+        panel(u,5.33+j*3.11,.048,bay*(levels>=5?.85:.57),levels>=5?2.33:1.74,
+          bright<.43?0:bright<.69?14:bright<.84?2:1,.62+.38*g.r());
+      }
+      if(!roof||store)box(u-bay*.48,h*.5,.085,.16,h,.23,slate);
+    }
+    if(store){
+      box(0,3.41,.25,length+.23,.78,.56,awning);
+      box(0,3.87,.46,length+.34,.17,1.13,ice);
+      panel(0,3.4,.54,3.63,.72,shop,1.09);
+      for(let j=0;j<length*1.72;j++)g.point(...at(j/1.72-length*.5,3.03,.58),white,.044,.81);
+    }
+  }
+}
+
+// A snow-capped compact car. Its longitudinal axis follows the curb.
+function parkedCar(g,x,z,across,body){
+  const at=(u,y,v)=>[x+(across?v:u),y,z+(across?-u:v)];
+  const box=(u,y,v,w,h,d,c,m=0)=>g.box(...at(u,y,v),across?d:w,h,across?w:d,c,m);
+  g.block(x,z,across?4.44:1.93,across?1.93:4.44,1.72);
+  g.shadow(x,z,across?3.3:1.66,across?1.66:3.3);
+  box(0,.62,0,1.83,.59,4.2,body);
+  box(0,.39,-.03,1.86,.13,4.28,iron);
+  box(0,.78,0,1.92,.073,4.12,0x94999f);
+  box(0,1.524,-.24,1.64,.094,2.19,body);
+  g.drift(...at(0,1.562,-.24),across?1.35:.99,.166,across?.99:1.35);
+  g.drift(...at(0,.911,1.71),across?.51:1.04,.12,across?1.04:.51);
+  for(const side of [-1,1]){
+    const lower=side*1.69-.22,upper=side*1.063-.24;
+    g.face(at(-.9,.91,lower),at(.9,.91,lower),at(.8,1.5,upper),at(-.8,1.5,upper),0x354953,0,[0,.57,.53]);
+    g.face(at(side*.909,.91,-1.91),at(side*.909,.91,1.47),at(side*.803,1.5,.823),at(side*.803,1.5,-1.303),0x263b51);
+    g.rod(at(side*.914,.91,-.19),at(side*.805,1.5,-.19),.041,body,4);
+    box(side*.996,1.013,1.07,.24,.119,.16,body);
+    box(side*.996,1.097,1.07,.25,.06,.18,ice);
+    for(const dir of [-1,1]){
+      g.rod(at(.907*dir,.91,lower),at(.8*dir,1.5,upper),.064,body,5);
+      g.rod(at(.76*dir,.347,side*1.343),at(.97*dir,.347,side*1.343),.341,0x131824,12);
+      g.rod(at(.973*dir,.347,side*1.343),at(.979*dir,.347,side*1.343),.337,0x191c26,12,.001);
+      g.rod(at(.981*dir,.347,side*1.343),at(.985*dir,.347,side*1.343),.194,0xa2abb0,8,.001);
+      box(.641*dir,.697,side*2.129,.449,.17,.092,side>0?0xb8c5d1:0xb82432,side<0?1:0);
+      box(.926*dir,.824,side*.623,.055,.057,.221,0xb4b6b7);
+    }
+    box(0,.56,side*2.117,.45,.219,.056,white);
+    box(0,.744,side*2.12,.756,.107,.054,iron);
+    g.drift(...at(.59*side,.01,2.073*side),.63,.228,.563,ice,7);
+  }
+}
+
+function illuminationWalk(g){
+  // A walk-through vault lit in ice blue above warm shop lights.
+  const center=98.4;
+  for(let i=0;i<10;i++){
+    const x=132+i*3.36;
+    const arch=t=>[x,2.71+3.09*Math.sin(t),center+3.16*Math.cos(t)];
+    for(const side of [-1,1]){
+      const z=center+side*3.16;
+      g.block(x,z,.204,.204,3.05);
+      g.box(x,1.386,z,.17,2.772,.17,iron);
+      g.box(x,.36,z,.52,.72,.52,slate);
+      g.box(x,.764,z,.58,.1,.58,ice);
+      g.point(x,.965,z,white,.144,1.1);
+      g.pool(x,z,2.83,3.53,i%2?'#70cfff':'#ffd280',.63);
+      for(let j=0;j<11;j++)g.point(x-.1,.846+.183*j,z,0xb3e4ff,.05,.94);
+    }
+    for(let j=0;j<24;j++)g.rod(arch(j*tau/48),arch((j+1)*tau/48),.047,slate,4);
+    for(let j=0;j<=56;j++){
+      const [px,py,pz]=arch(j*tau/112);
+      g.point(px-.061,py,pz,i%3?0x6ecbff:white,.077,.94);
+      if(i===9||j%7!==0)continue;
+      g.rod([px,py,pz],[px+3.36,py,pz],.021,iron,4);
+      for(let k=1;k<13;k++)g.point(px+3.36*k/13,py-.038,pz,white,.046,.87);
+    }
+      if(i%3===0)snowflake(g,x,4.67,center,.73,true);
+  }
+}
+
+function lanternSquare(g){
+  // The path winds between the two rings of lanterns. Leave four entrances.
+  const x=-78,z=-75;
+  for(let i=0;i<32;i++){
+    const t=tau*i/32,s=Math.sin(t),c=Math.cos(t);
+    if(i%8===0)continue;
+    snowLantern(g,x+15*s,z+15*c,.48+.38*g.r());
+    g.drift(x+16*s,-.08,z+16*c,1.94,.384+.51*g.r(),1.96,ice,9);
+    if(i%4===2)fir(g,x+17*s,z+17*c,5.12+g.r()*2.46,i%3?1:0);
+  }
+  for(const r of [3.06,1.92,.79]){
+    const y=(3.1-r)*1.33+.58;
+    g.rod([x,0,z],[x,y,z],r*.68,0x557a84,20,r*.76);
+    g.rod([x,y-.29,z],[x,y,z],r*.74,slate,20,r);
+    g.rod([x,y,z],[x,y+.067,z],r,ice,20,.001);
+    for(let j=0;j<36;j++){
+      const a=tau*j/36;
+      for(let k=0;k<9;k++){
+        const u=k/9,rad=r+.94*u;
+        g.point(x+rad*Math.sin(a),y+.067+u*(1-2.5*u),z+rad*Math.cos(a),k%2?0x73ffee:0xe6fff2,.06,1.1);
+      }
+    }
+  }
+  g.pool(x,z,8,8,'#65eff0',.85);
+  g.block(x,z,5.82,5.82,1);
+  g.block(x,z,2.47,2.47,4.1);
+  star(g,x,4.48,z,.71);
+  for(const side of [-1,1]){
+    bench(g,x+side*9,z-4,side);
+    bench(g,x+side*9,z+4,side);
+  }
+}
+
+// Secondary roads use a shorter lantern on a tapered post.
+function laneLight(g,x,z,blue=false){
+  g.block(x,z,.25,.25,4.45);
+  g.box(x,2,z,.135,4,.135,iron);
+  g.box(x,.33,z,.29,.66,.29,slate);
+  g.box(x,3.62,z,.51,.106,.51,iron);
+  g.box(x,3.97,z,.38,.61,.38,blue?0xc0ebff:white,1);
+  g.box(x,4.32,z,.62,.112,.62,iron);
+  g.drift(x,4.37,z,.397,.185,.397,ice,7);
+  g.glow(x,4,z,blue?0x73bfff:0xffb361,6,.32);
+  for(const dir of [-1,1])g.point(x,4,z+dir*.21,blue?0x95c9ff:0xffc376,.33,1.31);
+  g.pool(x,z,5.53,5.53,blue?'#66bdff':'#ffca81',.7);
+  g.drift(x,-.04,z,.59,.33,.52,ice,7);
+}
+
+function streetside(g){
+  const paint=[0x9a3740,0x395675,0xbac4ca,0x415451,0x6e7479,0x844a4a];
+  // Alternating parking bays and light pools leave sight lines through the
+  // intersections and several ways to approach a snowbank.
+  for(const side of [-1,1]){
+    for(const [i,z] of [-174,-145,-84,-63,-31,29,52,84,132,161,181].entries()){
+      const x=side*119;
+      laneLight(g,x+side*9.4,z,i%4===0);
+      laneLight(g,x-side*8.9,z+5);
+      if(i%4===1)kiosk(g,x+side*10.1,z+2.41);
+      if(i%3!==1)parkedCar(g,x+side*(i%2?7.4:-7.4),z-4,false,paint[(i+side+2)%6]);
+      else bench(g,x-side*9.95,z-.94,-side);
+      const sign=i%2?1:-1;
+      g.drift(x+sign*6.5,-.085,z+2.5,1.04,.41+g.r()*.34,3.52,ice,9);
+    }
+    for(const z of [-104,0,108]){
+      for(const [i,u] of [28,53,78,98,141,166,188].entries()){
+        if(z===0&&u<98)continue;
+        const x=side*u;
+        if(z!==108||side<0||u<126||u>166){
+          laneLight(g,x,z-9.84,z<0);
+          g.drift(x+2.92,-.09,z-7.38,3.98,.393+.42*g.r(),.864,ice,8);
+        }
+        laneLight(g,x-4,z+9.54);
+        if(i%2===0)parkedCar(g,x+2.08,z+7.68,true,paint[(i+Math.abs(z)+1)%6]);
+        if(i%3===2)g.drift(x,0,z+9.91,2.04,.82,.91,ice,8);
+      }
+    }
+    for(let j=0;j<6;j++){
+      const z=82+j*19.7;
+      if(Math.abs(z-108)<10)continue;
+      const x=side*10.4;
+      laneLight(g,x,z);
+      if(j%2===0)parkedCar(g,x-side*2.4,z-3,false,paint[j]);
+      else fir(g,x+side*1.48,z-4,5.3+g.r()*1.9,1);
+    }
+    for(const u of [64,72,86])parkedCar(g,u*side,8.01,true,paint[(u+side)%6]);
+    for(const z of [-56,-89])parkedCar(g,side*22.94,z,false,paint[(side-z)%6]);
+  }
+}
+
+// The glass centre gives way to hotel blocks, a lantern garden, a covered
+// arcade, and small houses. Space between parcels forms walkable alleys.
+function neighbourhoods(g){
+  for(const side of [-1,1]){
+    const lot=(u,z,w,d,levels,shop=0,roof=false)=>snowBlock(g,u*side,z,w,d,levels,shop,roof);
+    lot(100,36,13,24,4,7);
+    lot(73,74,31,30,side<0?5:9,side<0?4:5);
+    lot(101,79,11,25,2,6,true);
+    if(side>0){
+      lot(69,-74,19,28,6,5);
+      lot(94,-79,22,24,3,7,true);
+      lot(103,-36,9,23,3,6);
+    }else{
+      lot(103,-36,9,22,3,4);
+      lot(103,-73,9,31,2,5,true);
+    }
+    // Leave a gap between the chapel grounds and the steeper north roofs.
+    for(let j=0;j<3;j++){
+      const x=36+j*30;
+      if(j>0)lot(x,-132,19,21,j+1,4+j,true);
+      lot(x,-174+g.r()*5,19+g.r()*5,24,1+j,0,true);
+      lot(x,136+g.r()*3,25,21,1+j%2,5+j,true);
+      lot(x,174,21,18,1+Math.floor(g.r()*3),0,true);
+    }
+    for(const z of [134,154,175]){
+      lot(18,z,9,16,1,z===154?0:4,true);
+      g.drift(side*12.9,0,z-5,.86,.45,2.2,ice,9);
+    }
+    // Low cedar houses to the east, taller glass-and-brick hotels west.
+    for(const [i,z] of [-176,-133,-77,-35,35,78,136,175].entries()){
+      const low=side>0||i===0||i===7;
+      const roof=low&&i!==5;
+      const floors=low?1+Math.floor(g.r()*3):4+Math.floor(g.r()*6);
+      const shop=i===0||i===7?0:4+(i+1)%4;
+      lot(145,z,23,26+g.r()*4,floors,shop,roof);
+      lot(184+g.r()*2,z-1,23+g.r()*5,21+g.r()*9,low?1+i%2:3+i%4,shop&&4+i%4,low);
+      const lx=side*(162+g.r()*6);
+      laneLight(g,lx,z+3.6,side<0);
+      if(i%2===0){
+        g.drift(lx,-.16,z-4,1.76,.9,2.43,ice,10);
+        fir(g,lx,z-4,6.37+g.r()*2.36,i===4?1:0);
+      }else if(i!==5){
+        bench(g,lx,z-2.39,side);
+      }
+    }
+  }
+  // A narrow string-lit lane runs behind the south shop fronts.
+  for(let j=0;j<7;j++){
+    const x=-92+j*31;
+    if(Math.abs(x)<10)continue;
+    laneLight(g,x,155.4);
+    if(j!==2)cable(g,[x,4.31,155.4],[x+31,4.31,155.4],.66,51,j,true);
+  }
+}
+
+// Staggered rooftops and birch silhouettes across the snow beyond the last
+// playable block. Street axes carry on into the mist through gaps in the row.
+function outskirts(g){
+  for(let edge=0;edge<4;edge++){
+    const across=edge%2===0,sign=edge<2?-1:1;
+    const at=(u,y,v)=>across?[u,y,v*sign]:[v*sign,y,u];
+    const box=(u,y,v,w,h,d,c)=>g.box(...at(u,y,v),across?w:d,h,across?d:w,c);
+    for(let j=-11;j<=11;j++){
+      const u=j*20+g.r()*3,near=214+g.r()*7;
+      const axis=across?119:sign>0?108:104;
+      if(Math.abs(u)<11||Math.abs(Math.abs(u)-axis)<13)continue;
+      const h=7+g.r()*18;
+      box(u,h*.5,near+7,17,h,14,slate);
+      box(u,h+.11,near+7,17.56,.28,14.61,ice);
+      for(let i=-2;i<=2;i++){
+        for(let f=0;f<(h-2.3)/3.14;f++){
+          g.panel(...at(u+i*3.23,1.9+3.14*f,near-.061),2.18,1.71,g.r()<.55?1:0,across?0:-sign,.77);
+        }
+      }
+      const [x,,z]=at(u,0,near-3);
+      g.drift(x,-.16,z,across?8:2.4,.95+g.r()*.52,across?2.4:8,ice,8);
+    }
+    // Let the roads continue past the walking limit, with receding
+    // streetlights, staggered stands of firs and low wooded ridges.
+    for(const axis of (across?[-119,0,119]:[-104,0,108])){
+      if(across&&axis===0&&sign<0)continue;
+      for(let i=0;i<8;i++)for(const dir of [-1,1]){
+        const v=204+i*13.4,u=axis+dir*6.65;
+        box(u,2.44,v,.105,4.88,.105,slate);
+        g.point(...at(u,4.8,v),i%3?white:0x84baff,.45,1.16);
+        g.glow(...at(u,4.8,v),0xffb15c,6,.18);
+      }
+    }
+    for(let row=0;row<2;row++){
+      const v=259+row*30;
+      let last;
+      for(let j=-282;j<=282;j++){
+        const u=j*1.11;
+        const y=3+row*6+2.2*Math.cos(u*.069+edge)+1.4*Math.sin(u*.13)+g.r()*.7;
+        const top=at(u,y,v);
+        if(last)g.face(last,top,at(u,-1,v),at(u-1.11,-1,v),0x435b76);
+        last=top;
+        const h=1.5+g.r()*4.9;
+        for(let k=0;k<4;k++){
+          const r=h*(.255-.039*k),b=y-.59+k*h*.187;
+          g.face(at(u-r,b,v),at(u+r,b,v),at(u,b+h*.51,v),null,0x2f445c);
+        }
+      }
+    }
+  }
+}
+
+function outerDistricts(g){
+  illuminationWalk(g);
+  lanternSquare(g);
+  neighbourhoods(g);
+  streetside(g);
+  outskirts(g);
+}

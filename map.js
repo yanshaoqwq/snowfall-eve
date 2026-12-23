@@ -1,0 +1,57 @@
+'use strict';
+function streetMap(camera,company){
+  const card=document.querySelector('#mapCard'),map=document.querySelector('#atlas');
+  const pen=map.getContext('2d');
+  const city=document.createElement('canvas');
+  city.width=city.height=920;
+  const g=city.getContext('2d');
+  function setup(t){t.setTransform(2.12,0,0,2.12,460,470)}
+  function dot(ctx,x,z,r,color){
+    ctx.beginPath();ctx.arc(x,z,r,0,tau);ctx.fillStyle=color;ctx.fill();
+  }
+  function label(x,z,name,offset=0){
+    dot(g,x,z,3.25,'#fff1cb');
+    g.font='bold 11px "Microsoft YaHei", sans-serif';
+    g.textAlign='center';g.lineWidth=3.4;g.strokeStyle='#11243a';g.lineJoin='round';
+    g.strokeText(name,x+offset,z-7);g.fillText(name,x+offset,z-7);
+  }
+  function load(world){
+    card.hidden=true;
+    if(world.s.id!==1)return;
+    setup(g);
+    g.fillStyle='#263e56';
+    g.fillRect(-217,-222,435,436);
+    g.fillStyle='#50677a';
+    for(const [l,k,r,f] of world.obstacles){
+      if(Math.min(r-l,f-k)>4)g.fillRect(l,k,r-l,f-k);
+    }
+    g.fillStyle='#849eb1';
+    for(const x of [-119,0,119])g.fillRect(x-4,x?-202:-134,8,x?394:326);
+    for(const z of [-104,0,108])g.fillRect(-206,z-4,412,8);
+    g.fillStyle='#d5e9ef';g.font='11px Georgia';g.textAlign='center';
+    g.fillText('↑ N',185,-193);
+    g.fillRect(-197,190,50,1);g.fillText('50 m',-172,185);
+    label(-.9,-151,'教堂');
+    label(-78,-75,'雪灯广场');
+    label(-9,-32,'电车热可可',-27);
+    label(22,-25.6,'市集敲铃',24);
+    label(-7.68,-63,'围炉',16);
+    label(11.9,-18,'圣诞树',-3);
+    label(146,98.4,'星光廊');
+    label(0,146,'木屋街');
+    label(164,-40,'东街');
+    label(-148,45,'旅馆街');
+  }
+  function draw(){
+    if(card.hidden)return;
+    pen.setTransform(1,0,0,1,0,0);
+    pen.drawImage(city,0,0);setup(pen);
+    for(const p of company.people())dot(pen,p.x,p.z,3.7,'#75e6ff');
+    pen.translate(camera.x,camera.z);pen.rotate(camera.yaw);
+    pen.beginPath();pen.moveTo(0,-11);pen.lineTo(6.9,7.2);pen.lineTo(0,4);
+    pen.lineTo(-6.9,7.2);pen.closePath();
+    pen.strokeStyle='#1a2c41';pen.lineWidth=2.3;pen.stroke();
+    pen.fillStyle='#ffc563';pen.fill();
+  }
+  return {load,draw,show:on=>{card.hidden=!on}};
+}
