@@ -1,0 +1,175 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#14233b">
+  <title>雪落之夜 · Snowfall Eve</title>
+  <link rel="stylesheet" href="style.css">
+  <link rel="icon" href="snow.svg">
+</head>
+<body>
+  <main id="app">
+    <canvas id="world" tabindex="-1" aria-label="第一人称三维雪镇"></canvas>
+    <div class="lens"></div>
+    <section id="intro" aria-label="选择雪夜场景">
+      <header>
+        <div class="logo">
+          <img src="snow.svg" alt="">
+          <h1>雪落之夜<small>SNOWFALL EVE</small></h1>
+        </div>
+        <nav aria-label="设置">
+          <button id="help" aria-haspopup="dialog" aria-controls="settings" type="button" aria-label="设置与操作说明" title="设置与操作说明 · Esc">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M3 6h9m4 0h5M3 12h3m4 0h11M3 18h12m4 0h2"/>
+              <circle cx="14" cy="6" r="2"/><circle cx="8" cy="12" r="2"/><circle cx="17" cy="18" r="2"/>
+            </svg>
+            设置
+          </button>
+        </nav>
+      </header>
+      <div class="dock">
+        <div class="picker" role="group" aria-label="选择场景">
+          <button data-scene="0" aria-pressed="false" type="button">
+            <img src="clock.jpg" alt=""><span>雾中钟塔</span>
+          </button>
+          <button data-scene="1" aria-pressed="true" type="button">
+            <img src="glass.jpg" alt=""><span>玻璃街区</span>
+          </button>
+          <button data-scene="2" aria-pressed="false" type="button">
+            <img src="square.jpg" alt=""><span>彩灯交叉口</span>
+          </button>
+        </div>
+        <div class="launch">
+          <p><span id="locationName" aria-live="polite">玻璃街区</span> <span class="line"></span> <span id="counter">02 / 03</span></p>
+          <button id="enterButton" type="button">开始漫步
+            <svg viewBox="0 0 28 24" aria-hidden="true"><path d="M2 12h23m-8-7 8 7-8 7"/></svg>
+          </button>
+        </div>
+      </div>
+    </section>
+    <dialog id="settings" aria-labelledby="guide">
+      <div class="settings-body">
+        <button class="close" aria-label="关闭设置" type="button">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M6 18 18 6"/></svg>
+        </button>
+        <h2 id="guide"><img src="snow.svg" alt="">设置 <small>SNOWFALL EVE</small></h2>
+        <div class="settings-columns">
+          <section>
+            <h3>画面与视角</h3>
+            <div class="option"><span>显示模式</span>
+              <button id="full" type="button" aria-pressed="false">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5"/></svg>
+                <span>进入全屏</span>
+              </button>
+            </div>
+            <div class="option"><span id="quality-label">画质</span>
+              <div class="choices" role="radiogroup" aria-labelledby="quality-label">
+                <label><input type="radio" name="quality" value="0.72"><span>流畅</span></label>
+                <label><input type="radio" name="quality" value="1" checked><span>标准</span></label>
+                <label><input type="radio" name="quality" value="1.25"><span>精细</span></label>
+              </div>
+            </div>
+            <label class="option" for="sensitivity">鼠标灵敏度 <output id="lookValue" for="sensitivity">1.00×</output></label>
+            <input id="sensitivity" type="range" min="0.5" max="2" step="0.05" value="1">
+            <div class="mixer">
+              <div>
+                <label class="option" for="walkSpeed">步速 <output id="walkValue" for="walkSpeed">2.6 m/s</output></label>
+                <input id="walkSpeed" type="range" min="1.5" max="5.6" step="0.1" value="2.6">
+              </div>
+              <div>
+                <label class="option" for="headMotion">视角起伏 <output id="motionValue" for="headMotion">40%</output></label>
+                <input id="headMotion" type="range" min="0" max="100" step="5" value="40">
+              </div>
+            </div>
+            <label class="option" for="visibility">能见度 <output id="visibilityValue" for="visibility">105 米</output></label>
+            <input id="visibility" type="range" min="50" max="200" step="5" value="105">
+            <div class="fog-scale" aria-hidden="true"><span>浓雾</span><span>清晰</span></div>
+            <h3>音乐</h3>
+            <div class="option">
+              <button id="musicToggle" type="button" aria-label="播放音乐" aria-pressed="false">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 17V5l12-2v12M9 9l12-2"/><ellipse cx="6" cy="17.5" rx="3" ry="2.5"/><ellipse cx="18" cy="15.5" rx="3" ry="2.5"/></svg>
+                <span>音乐</span>
+              </button>
+              <span id="nowPlaying" aria-live="polite"></span>
+              <button id="nextTrack" type="button" title="下一首 · N">
+                下一首 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5v14l11-7zM19 5v14"/></svg>
+              </button>
+            </div>
+            <div class="mixer">
+              <div>
+                <label class="option" for="volume">音量 <output id="volumeValue" for="volume">30%</output></label>
+                <input id="volume" aria-label="音乐音量" type="range" min="0" max="100" step="5">
+              </div>
+              <div>
+                <label class="option" for="reverb">空间混响 <output id="reverbValue" for="reverb">42%</output></label>
+                <input id="reverb" aria-label="音乐混响" type="range" min="0" max="100" step="1" value="42">
+              </div>
+            </div>
+            <button hidden type="button" id="gift" aria-pressed="false">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 8h20v4H2zM4 12v9h16v-9M12 8v13M12 8C3 8 4 3 7 3c2 0 4 3 5 5 1-2 3-5 5-5 3 0 4 5-5 5Z"/></svg>
+              作者的礼物 <span>拆开听听</span>
+            </button>
+            <details class="credits"><summary>音乐与授权</summary>
+            <p>随漫步播放 · Kevin MacLeod（incompetech.com）<br>
+          <a href="https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1100075" target="_blank" rel="noopener">Silent Night</a> ·
+          <a href="https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1100191" target="_blank" rel="noopener">It Came Upon a Midnight Clear</a> ·
+          <a href="https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1100188" target="_blank" rel="noopener">Jingle Bells (Calm)</a><br>
+          <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a> · 播放时调节音量与混响</p>
+            </details>
+          </section>
+          <section>
+            <h3>操作说明</h3>
+            <dl>
+              <div><dt>移动与环视</dt><dd><kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> · 鼠标</dd></div>
+              <div><dt>奔跑 / 慢步 / 跳跃</dt><dd><kbd>Shift</kbd> <kbd>Ctrl</kbd> <kbd>空格</kbd></dd></div>
+              <div><dt>长椅坐下 / 起身</dt><dd><kbd>F</kbd> · 移动也能起身</dd></div>
+              <div><dt>按住捧雪</dt><dd><kbd>E</kbd> 或鼠标右键</dd></div>
+              <div><dt>蓄力抛雪</dt><dd>按住左键或 <kbd>Q</kbd> 后松开</dd></div>
+              <div><dt>地图 / 回到起点</dt><dd>按住 <kbd>Tab</kbd> / <kbd>R</kbd></dd></div>
+              <div><dt>换景 / 设置</dt><dd><kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> / <kbd>Esc</kbd></dd></div>
+              <div><dt>播放暂停 / 换曲</dt><dd><kbd>M</kbd> / <kbd>N</kbd></dd></div>
+            </dl>
+            <h3>街区小游戏</h3>
+            <dl>
+              <div><dt>加入或离开</dt><dd>靠近按 <kbd>F</kbd></dd></div>
+              <div><dt>市集 · 重听铃声</dt><dd><kbd>G</kbd></dd></div>
+              <div><dt>可可铺 · 换单与选料</dt><dd><kbd>Q</kbd> <kbd>E</kbd> / <kbd>↑</kbd> <kbd>↓</kbd></dd></div>
+              <div><dt>可可铺 · 制作与交杯</dt><dd><kbd>空格</kbd></dd></div>
+            </dl>
+          </section>
+        </div>
+      </div>
+      <div class="settings-footer">
+        <button id="backToScenes" type="button" hidden>返回选景</button>
+        <button id="resume" type="button" autofocus>完成</button>
+      </div>
+    </dialog>
+    <aside id="mapCard" hidden>
+      <h2>玻璃街区 <small>SNOWFALL EVE</small></h2>
+      <canvas id="atlas" width="920" height="920" aria-label="街区地图，北方在上"></canvas>
+      <p>金色箭头是你　·　蓝点是朋友　·　松开 Tab 收起</p>
+    </aside>
+    <div id="seatHint" hidden><kbd>F</kbd> 坐下</div>
+    <div id="toast" role="status"></div>
+    <div id="failure" role="alert" hidden></div>
+  </main>
+  <script src="textures.js"></script>
+  <script src="renderer.js"></script>
+  <script src="geometry.js"></script>
+  <script src="architecture.js"></script>
+  <script src="town.js"></script>
+  <script src="festival.js"></script>
+  <script src="districts.js"></script>
+  <script src="snowplay.js"></script>
+  <script src="bells.js"></script>
+  <script src="cocoa.js"></script>
+  <script src="activities.js"></script>
+  <script src="company.js"></script>
+  <script src="map.js"></script>
+  <script src="music.js"></script>
+  <script src="settings.js"></script>
+  <script src="frost.js"></script>
+  <script src="main.js"></script>
+</body>
+</html>

@@ -1,0 +1,188 @@
+'use strict';
+
+// Separate the melody from a wide, slow swell. Independent channels keep the
+// diffuse tail spread across the stereo field instead of doubling the lead.
+function winterRoom(context){
+  const rate=context.sampleRate;
+  const buffer=context.createBuffer(2,Math.ceil(rate*4.2),rate);
+  for(let channel=0;channel<2;channel++){
+    const samples=buffer.getChannelData(channel);
+    let energy=0;
+    for(let i=Math.ceil(rate*.068);i<samples.length;i++){
+      const t=i/rate-.068;
+      const value=(Math.random()*2-1)*(1-Math.exp(-t*15))*Math.exp(-t*1.7);
+      samples[i]=value;
+      energy+=value*value;
+    }
+    const scale=1.15/Math.sqrt(energy);
+    for(let i=0;i<samples.length;i++)samples[i]*=scale;
+    for(const [ms,level] of [[48,.15],[67,-.1],[89,.07],[116,.06]]){
+      samples[Math.round(rate*(ms+channel*(level>0?8:-7))*.001)]+=level;
+    }
+  }
+  return buffer;
+}
+
+function soundtrack(flash){
+  const tracks=[['silent','平安夜'],['midnight','午夜报佳音'],['bells','铃儿响叮当 · 慢板']];
+  const player=new Audio();
+  const gift=document.querySelector('#gift'),giftFile='music/gift.mp3';
+  let special=false;
+  const title=()=>special?'星座の見分け方は':tracks[index][1];
+  if(!document.documentElement.hasAttribute('data-static'))fetch(giftFile,{method:'HEAD',cache:'no-store'}).then(response=>{
+    if(response.ok&&response.headers.get('content-type')?.startsWith('audio/'))gift.hidden=false;
+  }).catch(()=>{});
+  const toggle=document.querySelector('#musicToggle'),slider=document.querySelector('#volume');
+  const reverb=document.querySelector('#reverb'),mixLabel=document.querySelector('#reverbValue');
+  const AudioEngine=window.AudioContext||window.webkitAudioContext;
+  let room;
+  let enabled=true,volume=30,index=0,animation,started=false;
+  try{
+    enabled=localStorage.getItem('eve.music')!=='off';
+    volume=Number(localStorage.getItem('eve.volume')??30);
+    reverb.value=localStorage.getItem('eve.reverb')??42;
+  }catch{}
+  slider.value=volume;
+  function mix(){
+    const amount=Number(reverb.value)/100;
+    mixLabel.value=reverb.disabled?'不可用':reverb.value+'%';
+    if(!room)return;
+    const {context,dry,wet}=room;
+    dry.gain.setTargetAtTime(1-.32*amount,context.currentTime,.025);
+    wet.gain.setTargetAtTime(1.22*amount,context.currentTime,.025);
+  }
+  reverb.disabled=!AudioEngine;
+  reverb.oninput=()=>{
+    mix();
+    try{localStorage.setItem('eve.reverb',reverb.value)}catch{}
+  };
+  mix();
+  function enableRoom(){
+    if(reverb.disabled)return;
+    if(!room){
+      let context;
+      try{
+        context=new AudioEngine();
+        const dry=context.createGain(),wet=context.createGain();
+        wet.gain.value=0;
+        const low=context.createBiquadFilter(),high=context.createBiquadFilter();
+        low.type='highpass';low.frequency.value=230;
+        high.type='lowpass';high.frequency.value=6300;
+        const tail=context.createConvolver();
+        tail.normalize=false;
+        tail.buffer=winterRoom(context);
+        dry.connect(context.destination);
+        low.connect(high).connect(tail).connect(wet).connect(context.destination);
+        // Lateral reflections arrive at different times. The direct signal
+        // stays centred, and both the taps and the hall fade out at zero.
+        for(const [time,pan,level] of [[.021,-.94,.39],[.034,.93,.36],[.073,.72,.21],[.106,-.79,.15]]){
+          const path=context.createDelay(.2),side=context.createStereoPanner(),gain=context.createGain();
+          path.delayTime.value=time;side.pan.value=pan;gain.gain.value=level;
+          high.connect(path).connect(side).connect(gain).connect(wet);
+        }
+        const source=context.createMediaElementSource(player);
+        source.connect(dry);
+        source.connect(low);
+        room={context,dry,wet};
+        mix();
+      }catch{
+        context?.close().catch(()=>{});
+        reverb.disabled=true;mix();
+        return;
+      }
+    }
+    if(room.context.state==='suspended')room.context.resume().catch(()=>{});
+  }
+  function sync(){
+    const on=started&&enabled;
+    toggle.setAttribute('aria-pressed',String(on));
+    toggle.setAttribute('aria-label',on?'暂停音乐':'播放音乐');
+    toggle.querySelector('span').textContent=on?'暂停':'音乐';
+    toggle.title=(on?title():'音乐')+' · M';
+    gift.setAttribute('aria-pressed',String(special));
+    gift.querySelector('span').textContent=special?'单曲循环 · 返回歌单':'拆开听听';
+    gift.title=special?'SMEE, SONO MAKERS - 星座の見分け方は':'作者的礼物';
+    try{
+      localStorage.setItem('eve.music',enabled?'on':'off');
+      localStorage.setItem('eve.volume',volume);
+    }catch{}
+  }
+  function ramp(target,ms){
+    cancelAnimationFrame(animation);
+    const start=performance.now(),from=player.volume;
+    function tick(now){
+      const t=Math.max(0,Math.min(1,(now-start)/ms));
+      player.volume=from+(target-from)*t;
+      if(t<1)animation=requestAnimationFrame(tick);
+      else if(!enabled)player.pause();
+    }
+    animation=requestAnimationFrame(tick);
+  }
+  function begin(){
+    if(!enabled||started||document.hidden)return;
+    enableRoom();
+    started=true;
+    if(!player.src)player.src='music/'+tracks[index][0]+'.mp3';
+    player.volume=0;
+    sync();
+    player.play().then(()=>{if(enabled)ramp(volume/100,1700)}).catch(error=>{
+      if(error.name==='AbortError')return;
+      started=false;
+      sync();
+      flash(error.name==='NotAllowedError'?'点击画面或按 M 播放音乐':'音乐加载失败，按 N 切换曲目');
+    });
+  }
+  function pauseOrPlay(){
+    enabled=!started;
+    started=false;
+    if(enabled){
+      if(!volume)volume=Number(slider.value=30);
+      begin();
+    }else ramp(0,320);
+    sync();
+    flash(enabled?'♫  '+title():'音乐已暂停');
+  }
+  function switchTrack(useGift,manual){
+    cancelAnimationFrame(animation);
+    special=useGift;
+    player.loop=special;
+    player.src=special?giftFile:'music/'+tracks[index][0]+'.mp3';
+    started=false;
+    if(manual){
+      enabled=true;
+      if(!volume)volume=Number(slider.value=30);
+    }
+    sync();
+    begin();
+    if(manual)flash('♫  '+title());
+  }
+  function next(manual){
+    if(!special)index=(index+1)%tracks.length;
+    switchTrack(false,manual);
+  }
+  function level(n){
+    volume=Math.min(100,Math.max(0,n));
+    slider.value=volume;
+    if(started)ramp(volume/100,100);
+    sync();
+  }
+  slider.oninput=()=>level(Number(slider.value));
+  toggle.onclick=pauseOrPlay;
+  gift.onclick=()=>switchTrack(!special,true);
+  player.onended=()=>{if(!special)next(false)};
+  document.addEventListener('visibilitychange',()=>{
+    if(!started)return;
+    if(document.hidden)player.pause();
+    else {started=false;begin()}
+  });
+  sync();
+  return {begin,key(e){
+    if(e.code==='KeyM'){if(!e.repeat)pauseOrPlay()}
+    else if(e.code==='KeyN'){if(!e.repeat)next(true)}
+    else if(['Minus','Equal','NumpadAdd','NumpadSubtract'].includes(e.code)){
+      level(volume+(['Minus','NumpadSubtract'].includes(e.code)?-5:5));
+      flash('音乐音量  '+volume+'%');
+    }else return false;
+    return true;
+  }};
+}

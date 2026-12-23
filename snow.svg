@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-28 -28 56 56" fill="none" stroke="#fff9e8" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round">
+  <g id="stem">
+    <path d="M0 0V-25M-5-20l5 5 5-5M-6.4-14 0-8l6.4-6M0-8l-5.2-1-1.73 5"/>
+    <circle cy="-25" r="1"/>
+    <path d="m-8-14-1.8-3"/>
+  </g>
+  <use href="#stem" transform="rotate(60)"/><use href="#stem" transform="rotate(120)"/>
+  <use href="#stem" transform="rotate(180)"/><use href="#stem" transform="rotate(240)"/>
+  <use href="#stem" transform="rotate(300)"/>
+</svg>

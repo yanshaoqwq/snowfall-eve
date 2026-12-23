@@ -1,0 +1,33 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {runInNewContext} from 'node:vm';
+import {createBellsGame} from './bells.mjs';
+import {createCocoaGame} from './cocoa.mjs';
+
+test('static play runs both activities without a server and releases the previous game',()=>{
+  const source=readFileSync(new URL('./solo.js',import.meta.url),'utf8');
+  const setup=runInNewContext(source+'\nsoloActivities',{createBellsGame,createCocoaGame});
+  const boards={};
+  const solo=setup((name,state)=>boards[name]=state);
+  assert.ok(solo.send('bells',{type:'join'}));
+  solo.update(.1);
+  assert.equal(boards.bells.phase,'listen');
+  solo.update(3.8);
+  const [note]=boards.bells.notes;
+  solo.update(1);
+  assert.equal(boards.bells.phase,'play');
+  solo.send('bells',{type:'hit',token:boards.bells.token,note});
+  solo.update(.1);
+  assert.equal(boards.bells.step,1);
+  solo.send('cocoa',{type:'join'});
+  solo.update(.49);
+  assert.equal(boards.bells,null);
+  const {round,orders}=boards.cocoa;
+  solo.send('cocoa',{type:'brew',round,slot:0,ticket:orders[0].id,step:0,ingredient:0});
+  solo.update(.1);
+  assert.equal(boards.cocoa.orders[0].step,1);
+  solo.clear();
+  solo.update(1);
+  assert.equal(boards.cocoa,null);
+});

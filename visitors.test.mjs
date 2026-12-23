@@ -1,0 +1,193 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import http from 'node:http';
+import { once } from 'node:events';
+import { readFileSync } from 'node:fs';
+import { runInNewContext } from 'node:vm';
+import { setTimeout as delay } from 'node:timers/promises';
+import { WebSocket } from 'ws';
+import { shareTown } from './visitors.mjs';
+
+async function until(check){
+  const end=performance.now()+3000;
+  while(!check()){
+    if(performance.now()>end)assert.fail('Timed out waiting for '+check);
+    await delay(10);
+  }
+}
+
+// Real WebSockets and network ticks, with the wall clock advanced explicitly
+// for note cues, recipe timing and melting snow.
+async function town(t){
+  let now=Date.now();
+  t.mock.method(Date,'now',()=>now);
+  const server=http.createServer();
+  const hub=shareTown(server);
+  server.listen(0,'127.0.0.1');
+  await once(server,'listening');
+  const origin='http://127.0.0.1:'+server.address().port;
+  t.after(async()=>{
+    for(const socket of hub.clients)socket.terminate();
+    server.close();
+    await once(server,'close');
+  });
+  class BrowserSocket extends WebSocket{
+    constructor(url){super(url,{origin})}
+  }
+  async function player(x,z,scene=1){
+    const socket=new BrowserSocket(origin.replace('http:','ws:')+'/visitors');
+    const peer={};
+    socket.on('message',data=>{
+      const msg=JSON.parse(data);
+      if(msg.type==='activity')peer[msg.name]=msg.state;
+      else peer[msg.type]=msg;
+    });
+    await once(socket,'open');
+    function post(packet){socket.send(JSON.stringify(packet))}
+    function move(x,z,scene=1){post({type:'move',x,z,scene,y:1.62,yaw:0})}
+    function action(name,type,extra){post({type:'activity',name,payload:{type,...extra}})}
+    move(x,z,scene);
+    await until(()=>peer.guests);
+    return Object.assign(peer,{move,action,post,close:()=>socket.close(),id:peer.guests.self.id});
+  }
+  return {player,advance:ms=>{now+=ms},origin,BrowserSocket};
+}
+
+test('one visitor per seat, with seats freed on standing or disconnecting',async t=>{
+  const {player}=await town(t);
+  const a=await player(-6.25,-62.5),b=await player(-6.2,-63.5);
+  const sit=(person,seat)=>person.post({type:'move',x:-5.17,z:-62.5-seat,y:1.33,yaw:0,scene:1,seat,seatYaw:-Math.PI/2});
+  sit(a,0);
+  await until(()=>b.guests.guests[0]?.seat===0);
+  sit(b,0);
+  await until(()=>b.seatTaken?.seat===0);
+  sit(b,1);
+  await until(()=>a.guests.guests[0]?.seat===1);
+  a.move(-6.25,-62.5);
+  await until(()=>b.guests.guests[0]?.seat===undefined);
+  sit(b,0);
+  await until(()=>a.guests.guests[0]?.seat===0);
+  b.close();
+  await until(()=>!a.guests.guests.length);
+  const c=await player(-6.2,-63.5);
+  sit(c,0);
+  await until(()=>a.guests.guests[0]?.seat===0);
+});
+
+test('the bell stall shares cues and rotates turns only for guests at the stall',async t=>{
+  const {player,advance}=await town(t);
+  const a=await player(18,-25.6);
+  const b=await player(19,-25.6,2);
+  b.action('bells','join');
+  await until(()=>b.bells===null);
+  b.move(16,-25.6);
+  b.bells=undefined;
+  b.action('bells','join');
+  await until(()=>b.bells===null);
+  a.action('bells','join');
+  await until(()=>a.bells?.joined);
+  b.move(16.1,-25.6);
+  b.action('bells','join');
+  await until(()=>b.bells?.joined&&a.bells.players.length===2);
+  assert.equal(a.bells.me,a.id);
+  assert.equal(b.bells.me,b.id);
+  assert.deepEqual(a.bells.players,[a.id,b.id]);
+  advance(3700);
+  await until(()=>a.bells.notes[2]!==null);
+  const melody=a.bells.notes;
+  advance(1000);
+  await until(()=>b.bells.phase==='play');
+  const hit={note:melody[0],token:b.bells.token};
+  b.action('bells','hit',hit);
+  a.action('bells','hit',hit);
+  a.action('bells','hit',hit);
+  await until(()=>b.bells.step===1);
+  assert.equal(b.bells.turn,b.id);
+  assert.equal(b.bells.event.by,a.id);
+  b.close();
+  await until(()=>a.bells.players.length===1&&a.bells.turn===a.id);
+  a.move(22.91,-25.6);
+  await until(()=>a.bells===null);
+  a.move(18,-25.6);
+  a.action('bells','join');
+  await until(()=>a.bells?.phase==='listen');
+  assert.equal(a.bells.step,0);
+});
+
+test('the cocoa counter shares brewing steps and frees seats on leave or scene change',async t=>{
+  const {player,advance}=await town(t);
+  const a=await player(-6,-33),b=await player(-7,-33);
+  a.action('cocoa','join');
+  await until(()=>a.cocoa?.joined);
+  b.action('cocoa','join');
+  await until(()=>b.cocoa?.joined&&a.cocoa.crew.length===2);
+  const {round,orders}=a.cocoa;
+  const order={slot:0,round,ticket:orders[0].id,ingredient:orders[0].recipe[0],step:0};
+  b.action('cocoa','pick',{slot:0,round});
+  advance(500);
+  await until(()=>b.cocoa.orders[0].gauge.phase>.24);
+  a.action('cocoa','brew',order);
+  await until(()=>b.cocoa.orders[0].step===1);
+  b.action('cocoa','brew',order);
+  b.action('cocoa','leave');
+  await until(()=>b.cocoa===null&&a.cocoa.crew.length===1);
+  assert.equal(a.cocoa.orders[0].step,1);
+  b.action('cocoa','join');
+  await until(()=>b.cocoa?.crew.length===2);
+  a.move(-6,-33,0);
+  await until(()=>a.cocoa===null&&b.cocoa.crew.length===1&&!b.guests.guests.length);
+  assert.equal(b.cocoa.crew[0].id,b.id);
+});
+
+test('the browser mirror shares the server outfit, jump and five most recent snow marks',async t=>{
+  const {player,advance,origin,BrowserSocket}=await town(t);
+  const observer=await player(-6,-30);
+  const source=readFileSync(new URL('company.js',import.meta.url),'utf8');
+  const actors=[];
+  const visitors=runInNewContext(source+'\nvisitors',{
+    location:new URL(origin),window:{WebSocket:BrowserSocket},URL,WebSocket:BrowserSocket,
+    setTimeout,clearTimeout,tau:2*Math.PI,white:0xffedc5,
+    paintFrost(g,p){actors.push(p)}
+  });
+  const mesh={face(){},rod(a,b){assert.ok([...a,...b].every(Number.isFinite))}};
+  const camera={x:-6,y:2.68,z:-33,yaw:Math.PI/2};
+  const activities={};
+  const company=visitors(camera,()=>{},(name,state)=>{activities[name]=state});
+  assert.equal(company.send('cocoa',{type:'join'}),false);
+  company.enter(1);
+  t.after(()=>company.clear());
+  await until(()=>observer.guests.guests.length===1&&[...company.people()].length===1);
+  const guest=()=>observer.guests.guests[0];
+  assert.equal(guest().y,2.68);
+  assert.equal(company.send('cocoa',{type:'join'}),true);
+  await until(()=>activities.cocoa?.joined);
+  company.throwBall({x:-6,y:2.59,z:-33,vx:14,vy:.82,vz:0});
+  await until(()=>observer.snow);
+  assert.equal(observer.snow.owner,guest().id);
+  for(let i=0;i<6;i++)company.mark({x:-5.65,y:2+i*.1,z:-33});
+  company.mark({x:44,y:2,z:-33});
+  function mirror(){
+    actors.length=0;
+    company.paintSelf(mesh);
+    return actors[0];
+  }
+  await until(()=>guest().marks.length===5&&mirror().marks.length===5);
+  assert.equal(mirror().id,guest().id);
+  assert.equal(mirror().id,activities.cocoa.me);
+  assert.deepEqual(JSON.parse(JSON.stringify(mirror().marks)),guest().marks);
+  assert.ok(Math.abs(mirror().jump-1.06)<.001);
+  assert.ok(Math.abs(guest().marks[0].y-1.04)<.001);
+  assert.ok(Math.abs(guest().marks[4].angle)<.001);
+  camera.yaw=0;
+  camera.x+=.12;
+  company.update(.1,mesh);
+  assert.ok(mirror().walk>0);
+  advance(11900);
+  await until(()=>guest().marks[0]?.age===11.9);
+  assert.ok(Math.abs(guest().marks[4].angle)<.001);
+  advance(100);
+  await until(()=>!guest().marks.length&&!mirror().marks.length);
+  company.clear();
+  assert.equal(activities.cocoa,null);
+  assert.equal(mirror(),undefined);
+});

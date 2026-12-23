@@ -1,0 +1,14 @@
+{
+  "name": "snowfall-eve-art-demo",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Walkable desktop art direction study for Snowfall Eve",
+  "scripts": {
+    "start": "node serve.mjs",
+    "build": "node pages.mjs",
+    "test": "node --test *.test.mjs"
+  },
+  "dependencies": {
+    "ws": "^8.23.4"
+  }
+}
