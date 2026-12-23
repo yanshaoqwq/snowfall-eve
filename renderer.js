@@ -19,10 +19,7 @@ class Stream {
   array(){ return this.data.subarray(0,this.n); }
 }
 
-function renderer(canvas) {
-  const gl = canvas.getContext('webgl',{antialias:false,alpha:false,powerPreference:'high-performance'});
-  if (!gl) throw Error('需要支持 WebGL 的桌面浏览器，请打开硬件加速。');
-  function program(vertex,fragment) {
+function buildProgram(gl,vertex,fragment) {
     const p = gl.createProgram();
     for(const [type,src] of [[gl.VERTEX_SHADER,vertex],[gl.FRAGMENT_SHADER,fragment]]) {
       const shader = gl.createShader(type);
@@ -45,7 +42,11 @@ function renderer(canvas) {
       locations[name]=gl.getUniformLocation(p,name);
     }
     return {p,attributes,...locations};
-  }
+}
+function renderer(canvas) {
+  const gl = canvas.getContext('webgl',{antialias:false,alpha:false,powerPreference:'high-performance'});
+  if (!gl) throw Error('需要支持 WebGL 的浏览器，请打开硬件加速。');
+  const program=(v,f)=>buildProgram(gl,v,f);
   const globals = `
     uniform vec3 eye;
     uniform mat3 view;
@@ -89,24 +90,37 @@ function renderer(canvas) {
     attribute vec3 normal;
     attribute vec3 tint;
     attribute vec3 tex;
+    uniform float attributeScale;
     varying vec3 world, col, N, tile;
     void main(){
       world=pos;
-      col=tint;
-      tile=tex;
+      col=tint*attributeScale;
+      tile=tex*attributeScale;
       N=normal;
       gl_Position=project(view*(pos-eye));
     }
   `;
+  const snowMark=`
+    vec3 snowMark(vec2 p,vec3 normal){
+      vec3 grit=texture2D(grain,p*.43).rgb;
+      float rim=length(p)+.24*(grit.g-.5)+.09*sin(p.x*13.+3.*sin(p.y*8.));
+      float powder=grit.r*.58+grit.b*.42;
+      if(rim>.57+powder*.57)discard;
+      float light=.83+normal.y*.08+normal.x*.05+.19*powder-.16*smoothstep(.36,.95,rim);
+      return vec3(.88,.94,1.)*light;
+    }
+  `;
   // The reflected scene uses the same world geometry but skips fine surface detail.
-  const reflected=program(meshVertex,globals+`
+  const reflected=program(meshVertex,globals+winterMaterial+snowMark+`
     uniform vec4 mirror;
     uniform sampler2D signs, firLeaf, bounce;
     varying vec3 world, col, N, tile;
     void main(){
       if(dot(mirror.xyz,vec3(world.xz,1.))<.14)discard;
       vec3 c=col;
-      if(tile.z<-.5)c=texture2D(bounce,groundUv(world.xz)).rgb;
+      if(tile.z>4.5)c=costume(col,tile,N,eye-world);
+      else if(tile.z<-2.5)c=snowMark(tile.xy,N);
+      else if(tile.z<-.5)c=texture2D(bounce,groundUv(world.xz)).rgb;
       else if(tile.z>3.5){
         vec4 needle=texture2D(firLeaf,tile.xy);
         if(needle.a<.45)discard;
@@ -120,7 +134,7 @@ function renderer(canvas) {
       gl_FragColor=vec4(mix(haze,c,exp(-fog*(.27+fog))),1.);
     }
   `);
-  const mesh = program(meshVertex,globals+`
+  const mesh = program(meshVertex,globals+winterMaterial+snowMark+`
     uniform sampler2D signs;
     uniform sampler2D firLeaf;
     uniform sampler2D bounce;
@@ -256,8 +270,12 @@ function renderer(canvas) {
       float kind=tile.z;
       float absorb=1.;
       vec3 c;
-      if(kind<-.5) {
+      if(kind<-2.5) {
+        c=snowMark(tile.xy,N);
+      } else if(kind<-.5) {
         c=snow(dist);
+      } else if(kind>4.5) {
+        c=costume(col,tile,N,-d);
       } else if(kind>3.5) {
         vec4 needle=texture2D(firLeaf,tile.xy,-.55);
         if(needle.a<.41) discard;
@@ -535,6 +553,29 @@ function renderer(canvas) {
     const stride=Object.values(layout).reduce((a,b)=>a+b);
     return {b,layout,stride,count:data.length/stride};
   }
+  // Keep positions precise enough for glass and narrow mouldings. On touch
+  // devices stream the other attributes in small batches, 28 bytes per vertex
+  // overall instead of 48. Animated meshes retain their float layout.
+  function mobileBuffer(data){
+    const count=data.length/12,b=gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER,b);
+    gl.bufferData(gl.ARRAY_BUFFER,count*28,gl.STATIC_DRAW);
+    const batch=32768,f=new Float32Array(batch*7);
+    const n=new Int8Array(f.buffer),s=new Int16Array(f.buffer);
+    for(let base=0;base<count;base+=batch){
+      const length=Math.min(count-base,batch);
+      for(let j=0;j<length;j++){
+        const i=(base+j)*12;
+        for(let k=0;k<3;k++){
+          f[j*7+k]=data[i+k];
+          n[j*28+12+k]=Math.round(Math.max(-1,Math.min(1,data[i+3+k]))*127);
+        }
+        for(let k=0;k<6;k++)s[j*14+8+k]=Math.round(data[i+6+k]*4096);
+      }
+      gl.bufferSubData(gl.ARRAY_BUFFER,base*28,n.subarray(0,length*28));
+    }
+    return {b,count,packed:true,stride:7,layout:{pos:3,normal:3,tint:3,tex:3}};
+  }
   function texture(image,unit,repeat=false){
     const t=gl.createTexture();
     gl.activeTexture(gl.TEXTURE0+unit);
@@ -568,6 +609,7 @@ function renderer(canvas) {
     for(let i=0;i<3;i++){
       const format=i===2?gl.DEPTH_COMPONENT:i===1?gl.RGB:gl.RGBA;
       gl.activeTexture(gl.TEXTURE0+6+i);
+      gl.bindTexture(gl.TEXTURE_2D,screen[i]);
       gl.texImage2D(gl.TEXTURE_2D,0,format,width,height,0,format,i===2?gl.UNSIGNED_INT:gl.UNSIGNED_BYTE,null);
     }
     gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,screen[0],0);
@@ -578,6 +620,7 @@ function renderer(canvas) {
   texture(noiseTexture(),0,true);
   texture(winterAtlas(),1);
   texture(needles(),3);
+  const faces=texture(portraitAtlas(),7);
   // One planar reflection shared by the panes along the closest visible facade.
   // The mirror camera reverses one world axis, so both views project a pane
   // to the same screen coordinates, even at an oblique viewing angle.
@@ -671,14 +714,14 @@ function renderer(canvas) {
     gl.bindBuffer(gl.ARRAY_BUFFER,buf.b);
     gl.bufferData(gl.ARRAY_BUFFER,stream.array(),gl.DYNAMIC_DRAW);
   }
-  function load(scene,style){
+  function load(scene,style,touch=false){
     if(world?.grid)gl.deleteBuffer(world.grid.b);
     for(const prev of [world,lights,flakes]) if(prev) gl.deleteBuffer(prev.b);
     if(ground) gl.deleteTexture(ground);
     settings=style;
     oldEye=null;
     panes=scene.windows||[];
-    world=buffer(scene.data.array(),{pos:3,normal:3,tint:3,tex:3});
+    world=touch?mobileBuffer(scene.data.array()):buffer(scene.data.array(),{pos:3,normal:3,tint:3,tex:3});
     if(gl.getExtension('OES_element_index_uint'))world.grid=sections(scene.data.array());
     lights=buffer(scene.lights.array(),{pos:3,tint:3,bulb:2});
     flakes=buffer(scene.flakes.array(),{pos:3,random:2});
@@ -696,6 +739,7 @@ function renderer(canvas) {
     gl.uniform1f(s.scale,(reflecting?mirrorH:canvas.height)*zoomY*.5);
     if(s===mesh||s===reflected)gl.uniform4fv(s.mirror,mirror);
     if(s===mesh)gl.uniform1i(s.mirrorImage,5);
+    if(s.portraits)gl.uniform1i(s.portraits,7);
     if(s.pixel)gl.uniform2f(s.pixel,1/canvas.width,1/canvas.height);
     if(s===snow||s===resolveEdges)gl.uniform1i(s.sceneDepth,filter?8:0);
     if(s===snow)gl.uniform1i(s.checkDepth,filter?1:0);
@@ -725,6 +769,7 @@ function renderer(canvas) {
     gl.uniform1i(s.tracks,4);gl.uniform2fv(s.trailCenter,center);
     gl.uniform2fv(s.breeze,settings.wind);
     gl.bindBuffer(gl.ARRAY_BUFFER,buf.b);
+    if(s.attributeScale)gl.uniform1f(s.attributeScale,buf.packed?1/4096:1);
     let offset=0;
     let used=0;
     for(const [name,count] of Object.entries(buf.layout)){
@@ -732,8 +777,9 @@ function renderer(canvas) {
       const bit=1<<loc;
       if(!(enabledAttributes&bit))gl.enableVertexAttribArray(loc);
       used|=bit;
-      gl.vertexAttribPointer(loc,count,gl.FLOAT,false,buf.stride*4,offset);
-      offset+=count*4;
+      const type=!buf.packed||name==='pos'?gl.FLOAT:name==='normal'?gl.BYTE:gl.SHORT;
+      gl.vertexAttribPointer(loc,count,type,type===gl.BYTE,buf.stride*4,offset);
+      offset+=type===gl.FLOAT?count*4:type===gl.BYTE?4:count*2;
     }
     let unused=enabledAttributes&~used;
     for(let loc=0;unused;loc++,unused>>>=1)if(unused&1)gl.disableVertexAttribArray(loc);
@@ -744,7 +790,8 @@ function renderer(canvas) {
   function render(camera,time,actors) {
     const w=canvas.clientWidth,h=canvas.clientHeight;
     const quality=camera.quality||1;
-    const ratio=Math.min(devicePixelRatio,1.6,Math.sqrt(2350000/(w*h)))*quality;
+    const pixels=camera.touch?1350000:2350000;
+    const ratio=Math.min(devicePixelRatio,camera.touch?1.35:1.6,Math.sqrt(pixels/(w*h)))*quality;
     const width=Math.max(1,Math.round(w*ratio)),height=Math.max(1,Math.round(h*ratio));
     if(canvas.width!==width||canvas.height!==height){
       canvas.width=width; canvas.height=height;
@@ -762,6 +809,9 @@ function renderer(canvas) {
     view.set([cy,-sy*sp,sy*cp, 0,cp,sp, sy,cy*sp,-cy*cp]);
     upload(moving,actors?.data);
     upload(movingLights,actors?.lights);
+    // The history pass and the character material share texture unit 7.
+    gl.activeTexture(gl.TEXTURE7);
+    gl.bindTexture(gl.TEXTURE_2D,faces);
     if(pickWindow(camera)){
       const virtual={...camera},axis=mirror[0]?'x':'z',column=mirror[0]?0:6;
       virtual[axis]=-2*mirror[2]*(mirror[0]||mirror[1])-camera[axis];
@@ -782,6 +832,8 @@ function renderer(canvas) {
     drawScene(camera,time);
     if(filter){
       gl.bindFramebuffer(gl.FRAMEBUFFER,null);
+      gl.activeTexture(gl.TEXTURE7);
+      gl.bindTexture(gl.TEXTURE_2D,screen[1]);
       gl.disable(gl.DEPTH_TEST);
       draw(resolveEdges,backdrop,gl.TRIANGLES,camera,time);
       gl.activeTexture(gl.TEXTURE7);

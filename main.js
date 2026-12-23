@@ -7,6 +7,7 @@
   const cards=[...document.querySelectorAll('[data-scene]')];
   const keys=new Set();
   const camera={x:0,y:1.62,z:0,yaw:0,pitch:0,sway:0,bob:0};
+  let pendingYaw=0,pendingPitch=0;
   let still=0,breathTime=0,breathStrength=0;
   function breathe(dt,travel){
     const seated=rest&&!rest.leaving&&rest.progress===1;
@@ -21,9 +22,10 @@
     camera.breath=-Math.cos(cycle+.31*(1-Math.cos(cycle)))*breathStrength*
       (seated?.022:.017)*settings.motion()/.4;
   }
-  let index=0, walking=false, obstacles=[], device, elapsed=0, dragging=false;
+  let index=0, walking=false, slide, device, elapsed=0, dragging=false;
   let previous=0, tipTimer;
   const music=soundtrack(flash);
+  const studio=wardrobe(camera);
   const settings=createSettings({music,flash,leave,resume(){
     if(walking){canvas.focus();lock()}
   }});
@@ -40,8 +42,17 @@
       else if(!activities.hit(id))flash('雪球落在了朋友身上');
     }
   });
+  const pad=mobileControls({canvas,settings:openSettings,
+    look:(x,y)=>turn(x,y,.0038),press:code=>keyDown({code,preventDefault(){}}),release:code=>keyUp({code})});
+  const touch=app.classList.contains('touch-layout');
+  camera.touch=touch;
+  if(touch){
+    canvas.addEventListener('pointerdown',()=>music.begin());
+    $('#touchPad').addEventListener('pointerdown',()=>music.begin());
+  }
   function releaseControls(){
     keys.clear();dragging=false;
+    pendingYaw=pendingPitch=0;
     vx=vz=0;
     snow.releaseControls();map.show(false);
   }
@@ -77,10 +88,11 @@
     camera.seat=seat.id;
     camera.seatYaw=seat.yaw;
     seatHint.hidden=true;
-    flash('F、空格或移动起身');
+    flash(touch?'点起身或推动摇杆':'F、空格或移动起身');
   }
   function rise(){
     rest.leaving=true;
+    pendingYaw=pendingPitch=0;
     delete camera.seat;
     delete camera.seatYaw;
     $('#toast').classList.remove('show');
@@ -123,8 +135,8 @@
   function select(i,view){
     const style=scenes[i];
     const town=makeTown(style);
-    device.load(town,style);
-    obstacles=town.obstacles;
+    device.load(town,style,touch);
+    slide=walkingSurface(style,town.obstacles);
     seats=town.seats;
     index=i;
     snow.reset(town);
@@ -144,7 +156,7 @@
     tipTimer=setTimeout(()=>tip.classList.remove('show'),3000);
   }
   function lock(){
-    if(!walking||settings.isOpen()||document.pointerLockElement===canvas)return;
+    if(touch||!walking||settings.isOpen()||document.pointerLockElement===canvas)return;
     try{canvas.requestPointerLock?.()?.catch(()=>{});}catch{}
   }
   function enter(preview=false){
@@ -154,7 +166,10 @@
     app.classList.add('walking');
     $('#intro').hidden=true;
     canvas.focus();
-    if(!preview){
+    if(touch){
+      if(!preview)music.begin();
+      flash('左侧摇杆移动 · 右侧滑动环视 · 按住抛雪蓄力');
+    }else if(!preview){
       music.begin();
       flash('WASD 移动　 空格跳跃　 E 捧雪　 左键抛球　 Esc 设置');
       lock();
@@ -169,11 +184,6 @@
     $('#intro').hidden=false;
     $('#toast').classList.remove('show');
     home();
-  }
-  function blocked(x,z){
-    const area=scenes[index];if(Math.abs(x)>area.maxX||z>area.front||z<area.far)return true;
-    if(index!==1&&Math.abs(x)>area.edge+area.sidewalk+1.8 && Math.abs(z)>area.cross+area.sidewalk)return true;
-    return obstacles.some(([l,k,r,f])=>x>l&&x<r&&z>k&&z<f);
   }
   // Footfalls follow actual distance, so bobbing never pulls the player
   // forward or brakes them mid-stride. Ease input changes independently.
@@ -192,15 +202,16 @@
       velocity=lift?velocity-16*dt:0;
       camera.y=1.62+lift;
     }
-    const a=Number(keys.has('KeyW'))-Number(keys.has('KeyS'));
-    const b=Number(keys.has('KeyD'))-Number(keys.has('KeyA'));
+    const axes=pad.axes();
+    const a=Number(keys.has('KeyW'))-Number(keys.has('KeyS'))+axes.y;
+    const b=Number(keys.has('KeyD'))-Number(keys.has('KeyA'))+axes.x;
     const input=Math.hypot(a,b);
     if(!input&&Math.hypot(vx,vz)<.015){vx=vz=0;settle(dt);return}
     const run=keys.has('ShiftLeft')||keys.has('ShiftRight');
     const slow=keys.has('ControlLeft')||keys.has('ControlRight')||keys.has('KeyC');
     const gait=slow?slowWalk:run?sprint:walk;
     const speed=gait===walk?settings.walkSpeed():gait.speed;
-    const scale=speed/(input||1);
+    const scale=speed/Math.max(1,input);
     const targetX=scale*(Math.sin(camera.yaw)*a+Math.cos(camera.yaw)*b);
     const targetZ=scale*(-Math.cos(camera.yaw)*a+Math.sin(camera.yaw)*b);
     const rate=input?13:24, response=1-Math.exp(-rate*dt);
@@ -208,14 +219,8 @@
     const dz=targetZ*dt+(vz-targetZ)*response/rate;
     vx+=(targetX-vx)*response;
     vz+=(targetZ-vz)*response;
-    const distance=Math.hypot(dx,dz);
     const {x,z}=camera;
-    // Substeps keep a hitch during a sprint from skipping thin posts.
-    const steps=Math.max(1,Math.ceil(distance/.24));
-    for(let i=0;i<steps;i++){
-      if(dx&&!blocked(camera.x+dx/steps,camera.z))camera.x+=dx/steps;
-      if(dz&&!blocked(camera.x,camera.z+dz/steps))camera.z+=dz/steps;
-    }
+    slide(camera,dx,dz);
     const moved=Math.hypot(camera.x-x,camera.z-z);
     if(lift||moved<.00001){settle(dt);return}
     const next=pace+Math.min(moved/speed,dt*1.1)/gait.period;
@@ -237,17 +242,20 @@
       actors.data.n=actors.lights.n=0;
       if(walking){
         const x=camera.x,z=camera.z;
+        updateLook(dt);
         if(rest)sitting(dt);
         else move(dt);
         breathe(dt,Math.hypot(camera.x-x,camera.z-z));
         seatHint.hidden=!!rest||!closestSeat();
         if(index===1)activities.update(dt,actors);
-        snow.update(dt,actors);
         company.update(dt,actors);
+        snow.update(dt,actors);
         map.draw();
       }
       camera.quality=settings.quality();
       camera.visibility=settings.visibility();
+      pad.update({walking,scene:index,menu:settings.isOpen(),seated:!!rest&&!rest.leaving,game:activities.active()});
+      studio.update(elapsed,settings.isOpen());
       device.render(camera,elapsed,actors);
     }
     requestAnimationFrame(frame);
@@ -266,7 +274,7 @@
   $('#help').onclick=openSettings;
   cards.forEach((card,i)=>card.addEventListener('click',()=>{if(i!==index)select(i)}));
   $('#enterButton').onclick=()=>enter();
-  window.addEventListener('keydown',e=>{
+  function keyDown(e){
     if(settings.isOpen())return;
     if(e.code==='Escape'){e.preventDefault();if(!e.repeat)openSettings();return}
     if(music.key(e))return;
@@ -311,14 +319,16 @@
       select(+e.code.slice(-1)-1);
       if(walking)flash(scenes[index].name);
     }
-  });
-  window.addEventListener('keyup',e=>{
+  }
+  function keyUp(e){
     keys.delete(e.code);
     if(!walking)return;
     if(e.code==='Tab')map.show(false);
     if(index===1&&activities.key(e.code,false))return;
     if(e.code==='KeyE'||e.code==='KeyQ')snow.input(e.code==='KeyE'?'gather':'throw',false);
-  });
+  }
+  window.addEventListener('keydown',keyDown);
+  window.addEventListener('keyup',keyUp);
   window.addEventListener('blur',releaseControls);
   window.addEventListener('pagehide',()=>company.clear());
   window.addEventListener('pageshow',e=>{if(e.persisted&&walking)company.enter(index)});
@@ -343,11 +353,30 @@
     dragging=false;
   };
   canvas.onclick=()=>{music.begin();lock()};
+  function turn(dx,dy,rate){
+    if(!walking||settings.isOpen()||(rest&&(rest.turn!==null||rest.leaving)))return;
+    const gain=settings.sensitivity()*rate;
+    // Limit the queued angle so a fast swipe cannot keep turning after release.
+    pendingYaw=Math.max(-.39,Math.min(.39,pendingYaw+dx*gain));
+    pendingPitch=Math.max(-.24,Math.min(.24,pendingPitch-dy*gain));
+  }
+  function updateLook(dt){
+    if(!pendingYaw&&!pendingPitch)return;
+    const blend=1-Math.exp(-dt*24);
+    const scale=Math.min(blend,dt/Math.hypot(pendingYaw/3.65,pendingPitch/2.55));
+    camera.yaw+=pendingYaw*scale;
+    camera.pitch=Math.min(1.08,Math.max(-1.29,camera.pitch+pendingPitch*scale));
+    if(rest){
+      const diff=camera.yaw-rest.seat.yaw;
+      camera.yaw=rest.seat.yaw+Math.max(-1.49,Math.min(1.49,Math.atan2(Math.sin(diff),Math.cos(diff))));
+    }
+    pendingYaw*=1-scale;
+    pendingPitch*=1-scale;
+    if(Math.abs(pendingYaw)+Math.abs(pendingPitch)<.00001)pendingYaw=pendingPitch=0;
+  }
   document.addEventListener('mousemove',e=>{
-    if(!walking||settings.isOpen()||(!dragging&&document.pointerLockElement!==canvas))return;
-    const gain=settings.sensitivity()*.00212;
-    camera.yaw+=e.movementX*gain;
-    camera.pitch=Math.min(1.53,Math.max(-1.5,camera.pitch-e.movementY*gain));
+    if(!dragging&&document.pointerLockElement!==canvas)return;
+    turn(e.movementX,e.movementY,.0016);
   });
   canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();leave();error('图形设备连接中断，请刷新页面。')});
 })();

@@ -3,7 +3,7 @@
 // One snowball in hand, no inventory or combat state. Simulation units are m, s.
 function createSnowplay({canvas,camera,flash,onThrow,onImpact,targets}){
   const radius=.094,gravity=9.81,turn=2*Math.PI;
-  const hand=canvas?.ownerDocument ? snowMittens(canvas.ownerDocument) : null;
+  let hand,handLook,surfaces;
   const balls=[],splashes=[];
   let cover=[],phase='empty',timer=0,charging=false,charge=0,repeat=false;
   let eyeHeight=camera.y;
@@ -18,6 +18,11 @@ function createSnowplay({canvas,camera,flash,onThrow,onImpact,targets}){
   }
   function reset(world){
     clear();
+    cover=[];surfaces=null;
+    if(world.data){
+      surfaces=streetSurfaces(world.data);
+      return;
+    }
     // Walk bounds include .27 m of player clearance. Only inflate by the
     // snowball radius here so a ball can pass through a narrow opening.
     const pad=.27-radius;
@@ -56,7 +61,7 @@ function createSnowplay({canvas,camera,flash,onThrow,onImpact,targets}){
         balls.push({...shot,age:0,local:true});
         onThrow(shot);
       }else if(down&&phase==='empty'){
-        flash('按 E 或鼠标右键捧雪');
+        flash(canvas?.closest?.('.touch-layout')?'按住捧雪，揉好雪球再抛出':'按 E 或鼠标右键捧雪');
       }
     }
   }
@@ -73,6 +78,11 @@ function createSnowplay({canvas,camera,flash,onThrow,onImpact,targets}){
     const dx=b.vx*dt,dy=(b.vy-gravity*dt/2)*dt,dz=b.vz*dt;
     let t=dy<0&&b.y+dy<=radius?(radius-b.y)/dy:Infinity;
     let nx=0,ny=1,nz=0,id;
+    const contact=surfaces?.sweep([b.x,b.y,b.z],[dx,dy,dz],radius,t);
+    if(contact){
+      t=contact.time;
+      [nx,ny,nz]=contact.normal;
+    }
     for(const box of cover){
       const l=box[0],k=box[1],r=box[2],f=box[3],h=box[4];
       if(Math.min(b.y,b.y+dy)>h||Math.min(b.x,b.x+dx)>r||Math.max(b.x,b.x+dx)<l||
@@ -98,12 +108,20 @@ function createSnowplay({canvas,camera,flash,onThrow,onImpact,targets}){
       const near=Math.max(0,(-dot-Math.sqrt(disc))/length2);
       if(near>1||near>=t)continue;
       t=near;id=o.id;
-      nx=0;ny=1;nz=0;
+      const distance=Math.hypot(x+dx*t,y+dy*t,z+dz*t)||1;
+      nx=(x+dx*t)/distance;ny=(y+dy*t)/distance;nz=(z+dz*t)/distance;
     }
     const step=Math.min(1,t);
     b.x+=dx*step;b.y+=dy*step;b.z+=dz*step;
     b.vy-=gravity*dt*step;b.age+=dt*step;
-    if(t<=1)return {x:b.x,y:b.y,z:b.z,nx,ny,nz,id,age:0};
+    if(t<=1){
+      const hit={x:b.x,y:b.y,z:b.z,nx,ny,nz,id,age:0};
+      if(id!==undefined||contact){
+        hit.x-=radius*nx;hit.y-=radius*ny;hit.z-=radius*nz;
+        hit.surface=id===undefined;
+      }
+      return hit;
+    }
   }
 
   // Smooth, slightly hand-packed ball shared by all in-flight projectiles.
@@ -128,14 +146,19 @@ function createSnowplay({canvas,camera,flash,onThrow,onImpact,targets}){
     const {x,y,z,nx,ny,nz,age}=hit;
     const grounded=ny===1&&hit.id===undefined;
     const flakes=age<.52?22:0;
-    const flecks=hit.id===undefined?9:0;
+    const flecks=hit.id===undefined&&!hit.surface?9:0;
+    if(hit.surface){
+      const shrink=1/Math.max(.01,Math.min(1,8-age));
+      for(const [p,n,u,v] of hit.patch)mesh.vertex(p,n,0xeaf6ff,u*shrink,v*shrink,-3);
+    }
+    const horizontal=Math.hypot(nx,nz),ux=horizontal?nz/horizontal:1,uz=horizontal?-nx/horizontal:0;
     for(let i=0;i<flakes+flecks;i++){
       const a=i*2.4,dx=Math.sin(a),dz=Math.cos(a);
       const spread=i<flecks?.245*Math.sqrt(i/9):age*(.78+1.82*(i%7)/6);
       const lift=i<flecks?-.078:age*(.56+.37*(i%6));
-      const px=x+nx*lift+(nx?0:spread*dx);
-      const pz=z+nz*lift+(nz?0:spread*dz);
-      const py=y+ny*lift+(ny?0:spread*(nx?dx:dz))-(i<flecks?0:age*age*4.905);
+      const px=x+nx*lift+spread*(ux*dx+ny*uz*dz);
+      const pz=z+nz*lift+spread*(uz*dx-ny*ux*dz);
+      const py=y+ny*lift+spread*horizontal*dz-(i<flecks?0:age*age*4.905);
       if(py<.002)continue;
       const r=i<flecks?(.076+.013*(i%4))*Math.min(1,8-age):
         (.024+.009*(i%4))*(1-age/.52);
@@ -163,9 +186,16 @@ function createSnowplay({canvas,camera,flash,onThrow,onImpact,targets}){
     }
     if(charging)charge=Math.min(1,charge+dt/.82);
     if(phase==='empty')hand?.hide();
-    else hand?.draw(phase,timer,charge,charging);
+    else if(canvas?.ownerDocument){
+      if(!hand||handLook!==camera.look){
+        hand?.remove();
+        handLook=camera.look;
+        hand=snowMittens(canvas.ownerDocument,winterStyles[handLook??0]);
+      }
+      hand.draw(phase,timer,charge,charging);
+    }
     if(!balls.length&&!splashes.length&&!charging)return;
-    const objects=targets();
+    const objects=balls.length||charging?targets():[];
     if(charge>.2&&charging){
       const arc={...launch(),age:0,local:true};
       for(let i=0;i<13;i++){
@@ -183,6 +213,7 @@ function createSnowplay({canvas,camera,flash,onThrow,onImpact,targets}){
       if(hit||b.age>6){
         balls.splice(i,1);
         if(hit){
+          if(hit.surface)hit.patch=surfaces.imprint([hit.x,hit.y,hit.z],[hit.nx,hit.ny,hit.nz]);
           if(splashes.length>=20)splashes.shift();
           splashes.push(hit);
           if(hit.id!==undefined&&(b.local||hit.id==='self'))onImpact(hit.id,hit);
@@ -205,7 +236,7 @@ function createSnowplay({canvas,camera,flash,onThrow,onImpact,targets}){
 
 // Cache the wool, sleeve and snow textures independently. The thumb folds over
 // the ball during packing, then opens as the wrist follows through.
-function snowMittens(doc){
+function snowMittens(doc,style){
   const layer=doc.createElement('div'),view=doc.createElement('canvas');
   layer.style.cssText='position:fixed;inset:0;pointer-events:none;user-select:none';
   layer.setAttribute('aria-hidden','true');
@@ -249,14 +280,15 @@ function snowMittens(doc){
     g.restore();
     g.strokeStyle='#f0fbff53';g.lineWidth=1;g.stroke(shape);
   }
-  const yarn=['#f7ad9b','#c13f4a','#912435','#59162b','#2e1427'];
+  const woolShade=(color,f)=>'rgb('+rgb(color).map(c=>Math.round(255*(f<1?c*f:c+(1-c)*(f-1)))).join(',')+')';
+  const yarn=[1.52,1.08,.82,.53,.31].map(f=>woolShade(style.mitt,f));
   const glove=paint(g=>{
     wool(g,'M111 239 Q155 199 230 196 L349 347 H143Z',[134,285],[279,206],
-      ['#182235','#3d5570','#2b394d','#111723']);
+      [.47,1.1,.77,.34].map(f=>woolShade(style.coat,f)));
     wool(g,'M122 260 Q91 201 68 180 C28 144 35 85 82 87 Q123 93 189 132 Q222 157 232 208Z',
       [73,109],[153,238],yarn);
     wool(g,'M117 224 Q160 193 232 174 L250 221 Q202 227 137 269Z',
-      [119,237],[239,191],['#84293a','#c54043','#9e2939','#5c1527']);
+      [119,237],[239,191],[yarn[2],yarn[1],yarn[2],yarn[3]]);
     g.translate(117,224);g.rotate(-.405);
     g.fillStyle='#ffe5be';
     for(const y of [4,39])g.fillRect(1,y,124,2.5);
@@ -335,5 +367,5 @@ function snowMittens(doc){
       sight.style.maskImage='radial-gradient(circle,#000 4px,transparent 5px 9px,#000 10px)';
     }
   }
-  return {draw,hide(){layer.hidden=true}};
+  return {draw,hide(){layer.hidden=true},remove(){layer.remove()}};
 }

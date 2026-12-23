@@ -4,6 +4,8 @@ function createCocoa({camera,flash,send}){
   const ingredients=[['黑巧','白巧','榛果巧'],['热牛奶','燕麦奶','豆乳'],['棉花糖','肉桂','薄荷']];
   const stages=['融巧克力','加热奶','加装饰','趁热送出'];
   const hud=document.createElement('canvas');
+  hud.className='activity-card cocoa-hud';
+  const solo=document.documentElement?.hasAttribute('data-static');
   const w=564,h=284;
   hud.width=w*2;hud.height=h*2;
   hud.hidden=true;
@@ -106,17 +108,17 @@ function createCocoa({camera,flash,send}){
     text(people?'同单伙伴 × '+people:o.helpers?'已做 '+o.step+' 步':'待制作',x+10,123,11,people?mint:dim);
     if(selected)text('当前',x+160,123,11,gold,'right');
   }
-  function draw(){
+  function draw(touch){
     const p=board.crew.find(entry=>entry.id===board.me);
     const {left,crew,score,cups,combo,event,orders}=board;
     if(!left){
       rect(76,83,412,191,19,'#0a1d32f5');
       cup(115,129,3);
       text('今夜打烊  ·  全店 '+score+' 分',151,119,19,gold);
-      text('送出 '+cups+' 杯    合作 '+board.teamwork+' 杯    超时 '+board.lost+' 单',151,150,14);
+      text('送出 '+cups+' 杯'+(solo?'':'    合作 '+board.teamwork+' 杯')+'    超时 '+board.lost+' 单',151,150,14);
       text('最长连单 × '+board.longest+'      你完成了 '+p.steps+' 步',151,178,14,dim);
       rect(98,205,368,1,0,'#e7d7c344');
-      text('空格  再开一班        F  离开',282,238,15,gold,'center');
+      text(touch?'点「制作 / 交杯」再开一班，或点「离开」':'空格  再开一班        F  离开',282,238,15,gold,'center');
       return;
     }
     rect(2,2,w-4,h-4,21,'#091a30f2');
@@ -125,13 +127,13 @@ function createCocoa({camera,flash,send}){
     text(crew.length+' 人  ·  '+cups+' 杯  ·  连单 ×'+combo,124,29,13,dim);
     text(score+' 分',355,28,16,mint,'right');
     text(Math.ceil(left)+' 秒',452,28,16,left<=12?rose:milk,'right',650);
-    text('F  离开',544,28,13,dim,'right');
+    text(touch?'点「离开」':'F  离开',544,28,13,dim,'right');
     orders.forEach(ticket);
     const o=orders[slot];
     cup(43,177,o.step);
     if(o.step===3){
-      text('完成了！按空格送出这一杯',78,161,16,gold);
-      text('队友也可以帮忙交付，多人完成同一单有额外奖励',78,191,14,dim);
+      text(touch?'完成了！点「制作 / 交杯」送出这一杯':'完成了！按空格送出这一杯',78,161,16,gold);
+      text(solo?'送出这杯后会收到下一份订单':'队友也可以帮忙交付，多人完成同一单有额外奖励',78,191,14,dim);
     }else{
       const options=ingredients[o.step],gauge=o.gauge;
       text('需要 '+options[o.recipe[o.step]],78,161,15,gold);
@@ -150,15 +152,18 @@ function createCocoa({camera,flash,send}){
       rect(point-7,184,14,19,7,'#302220');
       rect(point-5,185,10,16,5,milk);
     }
-    const hint=o.step===3?'趁热送出，别让它凉掉':o.recipe[o.step]===choice?'光点进金区按空格加工，正中额外 +8':'按 ↑ ↓ 选中订单需要的材料';
+    const hint=o.step===3?'趁热送出，别让它凉掉':o.recipe[o.step]===choice?
+      '光点进金区'+(touch?'点制作':'按空格加工')+'，正中额外 +8':'按 ↑ ↓ 选中订单需要的材料';
     text(p.note||event||hint,282,225,14,p.note||event?gold:milk,'center');
-    text('Q / E 换单    ↑ ↓ 换料    空格 制作或交付    合作同单 +25',282,258,13,dim,'center');
+    const controls=touch?'左侧换单    右侧选料、制作与交杯':'Q / E 换单    ↑ ↓ 换料    空格 制作或交付';
+    text(controls+(solo?'':'    合作同单 +25'),282,258,13,dim,'center');
   }
   function update(dt,mesh){
     time+=dt;age+=dt;
+    const touch=hud.parentElement?.classList.contains('touch-layout');
     if(waiting){
       waiting=Math.max(0,waiting-dt);
-      if(!waiting&&!board?.joined)flash('暂未连上可可铺，按 F 重试');
+      if(!waiting&&!board?.joined)flash(touch?'暂未连上可可铺，点加入重试':'暂未连上可可铺，按 F 重试');
     }
     if(!nearby()){
       if(board?.joined)clear();
@@ -167,12 +172,15 @@ function createCocoa({camera,flash,send}){
     }
     hud.hidden=false;
     ctx.clearRect(0,0,w,h);
-    if(board?.joined)draw();
+    if(board?.joined)draw(touch);
     else{
       rect(153,235,258,42,21,'#0c1b30ee');
-      rect(167,244,24,24,6,gold);
-      text('F',179,256,14,'#342920','center');
-      text(waiting?'正在连接…':'电车咖啡铺 · 合作做热可可',202,256,14);
+      if(touch)text(waiting?'正在连接…':'电车可可铺　点「加入」',282,256,15,gold,'center');
+      else{
+        rect(167,244,24,24,6,gold);
+        text('F',179,256,14,'#342920','center');
+        text(waiting?'正在连接…':'电车咖啡铺 · '+(solo?'做热可可':'合作做热可可'),202,256,14);
+      }
     }
     if(board?.orders&&mesh){
       board.orders.forEach((o,i)=>{

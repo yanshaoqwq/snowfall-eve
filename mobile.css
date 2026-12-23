@@ -1,0 +1,167 @@
+/* The touch layout is opt-in so compact desktop windows stay keyboard-driven. */
+.touch-layout {
+  --left:env(safe-area-inset-left,0px);
+  --right:env(safe-area-inset-right,0px);
+  --top:env(safe-area-inset-top,0px);
+  --bottom:env(safe-area-inset-bottom,0px);
+  --edge:clamp(12px,4vmin,30px);
+  --key:clamp(51px,14.6vmin,68px);
+  --stick:clamp(108px,30vmin,154px);
+  --gap:clamp(7px,2.4vmin,14px);
+  -webkit-tap-highlight-color:transparent;
+  -webkit-text-size-adjust:100%;
+}
+.touch-layout #world,.touch-layout #touchPad {
+  touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;
+}
+#touchPad { position:fixed;inset:0;pointer-events:none;z-index:3 }
+#touchPad button,#touchPad [data-input=move] {
+  pointer-events:auto;touch-action:none;position:relative;
+  color:#fffdf5;background:linear-gradient(145deg,#3954709c,#081a31a6);
+  border:1px solid #dfedff82;border-radius:50%;
+  text-shadow:0 1px 4px #06172b;box-shadow:0 2px 9px #00102842,inset 0 0 12px #a0c8ff15;
+}
+#touchPad button {
+  display:flex;align-items:center;justify-content:center;gap:3px;
+  font:500 12px/1.15 system-ui,sans-serif;
+}
+#touchPad button[hidden],#touchPad:not([data-game=bells]) [data-input=KeyG],
+#touchPad[data-game=bells] [data-input=Space],
+#touchPad.seated .touch-actions button:not([data-input=KeyF]),
+#touchPad.seated [data-input=ShiftLeft],#touchPad[data-game=cocoa] .touch-move,
+#touchPad[data-game=cocoa] .touch-actions {display:none}
+#touchPad button.pressed,#touchPad button[aria-pressed=true] {
+  background:#ffebc8e6;border-color:#fff6e4;color:#102743;text-shadow:none;
+}
+#touchPad button svg {width:19px;height:19px;stroke-width:1.7;filter:drop-shadow(0 1px 2px #00182c42)}
+#touchPad>button {
+  position:absolute;top:calc(var(--top) + 10px);
+  gap:6px;padding-inline:13px;height:44px;border-radius:24px;
+}
+#touchPad [data-input=settings] {right:calc(var(--right) + var(--edge))}
+#touchPad [data-input=Tab] {left:calc(var(--left) + var(--edge))}
+.touch-actions,.touch-move,.touch-orders,.touch-brew {
+  position:absolute;bottom:calc(var(--bottom) + var(--edge));
+  display:grid;gap:var(--gap);align-items:center;
+}
+.touch-move,.touch-orders {left:calc(var(--left) + var(--edge))}
+.touch-actions,.touch-brew {right:calc(var(--right) + var(--edge))}
+.touch-move {justify-items:center}
+#touchPad [data-input=ShiftLeft] {padding:0 13px;height:44px;gap:5px;border-radius:25px}
+#touchPad [data-input=move] {
+  width:var(--stick);aspect-ratio:1;display:grid;place-items:center;
+  background:radial-gradient(circle,#11284022 49%,#d5ebff60 50%,#132d4a42 52%,#0921397a);
+}
+#touchPad i {
+  width:41%;aspect-ratio:1;border-radius:50%;border:1px solid #fff8;
+  box-shadow:0 3px 14px #051d3959,inset 0 1px 4px #fff4;
+  background:linear-gradient(#e9f4ffba,#b8d7f984);
+}
+#touchPad .pressed i {background:#fff4d4da}
+.touch-actions {grid-template-columns:repeat(2,var(--key))}
+#touchPad .touch-actions button {
+  width:var(--key);height:var(--key);display:flex;flex-direction:column;
+}
+#touchPad .touch-actions [data-input=KeyQ]:not(.pressed) {background:#1b3f60bb;border-color:#fff4caab;color:#fff3d5}
+#touchPad.seated .touch-actions {grid-template-columns:auto}
+.touch-orders,.touch-brew {display:none}
+#touchPad[data-game=cocoa] :is(.touch-orders,.touch-brew) {display:grid}
+#touchPad :is(.touch-orders,.touch-brew) button {width:clamp(92px,29vmin,134px);height:44px;border-radius:22px;font-size:14px}
+#touchPad .touch-brew [data-input=Space] {background:var(--cream);color:#15283b;text-shadow:none}
+#touchPad .touch-brew [data-input=Space].pressed {background:#ffbf67}
+
+/* Leave the centre sight and both thumbs clear of notices and activity cards. */
+.touch-layout #toast,.touch-layout #failure {
+  max-width:min(92vw,440px);width:max-content;white-space:normal;
+  padding:8px 14px;font-size:12px;text-align:center;line-height:1.55;
+}
+.touch-layout #toast {top:calc(var(--top) + 64px);bottom:auto;z-index:2}
+.touch-layout #seatHint,.touch-layout>div[aria-hidden=true]>span {display:none}
+.touch-layout>div[aria-hidden=true]>canvas[width="640"] {
+  right:50%!important;transform:translateX(50%);width:min(37vw,42vh,270px)!important;
+}
+.touch-layout #mapCard {width:min(94vw,calc(100dvh - var(--top) - var(--bottom) - 72px),580px);padding:12px}
+.touch-layout #mapCard h2 {font-size:17px}
+.touch-layout #mapCard small {line-height:2}
+.touch-layout #mapCard p {font-size:11px}
+.touch-layout .activity-card {
+  bottom:calc(var(--bottom) + var(--stick) + var(--gap) + var(--edge) + 52px)!important;
+}
+.touch-layout .cocoa-hud {width:min(564px,144vw)!important}
+.touch-layout[data-touch-game=bells] .bells-hud {
+  top:calc(var(--top) + 64px);bottom:auto!important;width:min(96vw,412px)!important;
+}
+.touch-layout[data-touch-game=cocoa] .cocoa-hud {
+  top:48%;bottom:auto!important;transform:translate(-50%,-50%)!important;
+  width:min(98vw,600px)!important;
+}
+.touch-layout[data-touch-game=bells] #toast {top:auto;bottom:calc(var(--bottom) + var(--stick) + var(--edge) + 58px)}
+.touch-layout header,.touch-layout .dock {
+  left:calc(var(--left) + var(--edge));right:calc(var(--right) + var(--edge));
+}
+.touch-layout header {top:calc(var(--top) + var(--edge))}
+.touch-layout .dock {bottom:calc(var(--bottom) + var(--edge) + 6px)}
+.touch-layout .picker {gap:13px}
+.touch-layout .picker button:hover {transform:none}
+.touch-layout #settings {
+  max-height:calc(100dvh - var(--top) - var(--bottom) - 24px);
+  max-width:calc(100vw - var(--left) - var(--right) - 24px);
+  inset:var(--top) var(--right) var(--bottom) var(--left);
+}
+.touch-layout .settings-body {min-height:0}
+.touch-layout .settings-footer {flex:none}
+.touch-layout #settings input[type=range] {height:28px}
+.touch-layout .option button {flex:none;min-height:38px;padding-inline:8px}
+.touch-layout .mixer {gap:14px}
+.touch-layout #settings dd {text-align:right}
+.touch-layout #settings dt {flex:none}
+.touch-layout #settings dl div {min-height:42px}
+.touch-layout #nowPlaying {overflow-wrap:anywhere}
+.touch-layout #settings #guide {gap:8px}
+.touch-layout #changeLook {margin-left:0;padding:8px 10px;white-space:nowrap}
+@media (orientation:portrait) and (max-width:620px) {
+  .touch-layout .picker {width:100%;display:grid;grid-template-columns:repeat(3,1fr)}
+  .touch-layout .picker button {width:100%;aspect-ratio:1.36}
+  .touch-layout .launch {width:min(100%,340px)}
+  .touch-layout #enterButton {height:50px;font-size:16px}
+  .touch-layout .dock {gap:24px}
+}
+@media (orientation:landscape) {
+  .touch-layout .dock {flex-direction:row;align-items:flex-end;gap:16px}
+  .touch-layout .picker {flex:1 1 66%;max-width:calc(3 * var(--thumb) + 26px)}
+  .touch-layout .picker button {width:100%;min-width:0}
+  .touch-layout .launch {min-width:132px;flex:0 0 28%;max-width:234px}
+  .touch-layout #enterButton {padding-inline:10%;letter-spacing:.06em}
+  .touch-layout #enterButton svg {width:22px}
+  .touch-layout .activity-card {bottom:calc(var(--bottom) + var(--edge))!important}
+  .touch-layout[data-touch-game=bells] .bells-hud {
+    top:calc(var(--top) + 6px);width:min(412px,60vw,122dvh)!important;
+  }
+  .touch-layout[data-touch-game=cocoa] .cocoa-hud {
+    width:min(580px,calc(100vw - var(--left) - var(--right) - clamp(232px,70vmin,350px)),154dvh)!important;
+  }
+  .touch-layout #toast,.touch-layout[data-touch-game=bells] #toast {
+    top:calc(var(--top) + 12px);bottom:auto;max-width:min(440px,calc(100vw - var(--left) - var(--right) - 236px));
+  }
+  .touch-layout[data-touch-game=bells] #toast {top:auto;bottom:calc(var(--bottom) + var(--edge))}
+}
+@media (orientation:landscape) and (max-height:540px) {
+  .touch-layout #settings:has(#wardrobe:not([hidden])) .settings-body {padding-block:8px}
+  .touch-layout #settings:has(#wardrobe:not([hidden])) #guide {margin-bottom:6px;font-size:20px}
+  .touch-layout #settings:has(#wardrobe:not([hidden])) .settings-footer {padding-block:6px}
+  .touch-layout #portrait {height:clamp(152px,54dvh,258px)}
+  .touch-layout .looks button {padding:4px}
+  .touch-layout .looks {gap:6px}
+  .touch-layout #settings .clothes h3 {margin:5px 0}
+}
+@media (max-width:365px),(max-height:335px) {
+  .touch-layout {--edge:10px;--key:48px;--stick:98px;--gap:6px}
+  .touch-layout .picker span {font-size:11px;letter-spacing:0}
+  .touch-layout .settings-footer button:not([hidden]) {padding-inline:10px;min-width:96px}
+  .touch-layout .option,.touch-layout #settings dl div {font-size:12px}
+  .touch-layout #settings h2 small {display:none}
+  .touch-layout #settings #guide {font-size:22px}
+  .touch-layout #settings #guide img {width:28px}
+  .touch-layout #changeLook {font-size:12px}
+  .touch-layout #musicToggle span {display:none}
+}

@@ -2,12 +2,14 @@
 // Street façades use a local horizontal axis and outward depth. The same
 // treatment wraps around the intersection instead of leaving blank side walls.
 function facade(g,x,z,side,width,floors,type,sign,shop) {
+  const block=(u,out,w,d,h)=>g.block(x+(side?out*side:u),z+(side?-side*u:out),side?d:w,side?w:d,h);
   const box=(u,y,out,w,h,d,c,m=0)=>g.box(x+(side?out*side:u),y,z+(side?-side*u:out),side?d:w,h,side?w:d,c,m);
   const pane=(u,y,out,w,h,t,b)=>g.panel(x+(side?out*side:u),y,z+(side?-side*u:out),w,h,t,side,b);
   const cols=Math.round(width/(type===1?2.72:3.23)), bay=width/cols;
   const wall=type===1?0x61778a:0x8995a2;
   const tower=type===1 && floors>=9 && g.s.id===1;
   const height=4.05+floors*3.12;
+  block(0,.06,width,.12,3.3);
   for(let i=0;i<cols;i++){
     const u=(i+.5)*bay-width/2;
     const kind=tower?(i%4===2?14:i%3===0?3:1):shop?(sign===6?14:sign===5?2:i%3===2?1:3):g.r()>.53?2:0;
@@ -16,6 +18,8 @@ function facade(g,x,z,side,width,floors,type,sign,shop) {
     pane(u,1.65,.108,bay-.24,2.82,kind,tower?1.17:kind?.87:.72);
     if(entry){
       const door=bay*.69;
+      block(u,.106,door,.212,2.6);
+      block(u,.265,.26,.13,1.4);
       box(u,1.31,.148,door,2.58,.11,iron);
       pane(u,1.32,.211,door-.12,2.38,kind===3?14:2,.92);
       box(u,1.32,.24,.072,2.48,.091,iron);
@@ -28,6 +32,8 @@ function facade(g,x,z,side,width,floors,type,sign,shop) {
     box(u,1.65,.122,.058,2.91,.06,iron);
     box(u,2.57,.125,bay,.074,.07,iron);
     box(u-bay*.5,1.72,.16,.15,3.33,.38,wall);
+    if(tower)block(u-bay*.5,.315,.32,.63,4);
+    else block(u-bay*.5,.175,.15,.35,3.38);
     if(!entry){
       box(u,.23,.26,bay,.23,.39,slate);
       box(u,.37,.26,bay,.10,.42,ice);
@@ -126,6 +132,7 @@ function building(g,sign,x,z,w,d,floors,type,front,shop) {
     for(let i=0;i<4;i++){
       const p=z+((i+.5)/4-.5)*d;
       g.box(sx-inner*1.32,1.72,p,.11,3.42,.13,0x72393e);
+      g.block(sx-inner*1.32,p,.11,.13,3.43);
       g.box(sx-inner*.7,3.54,p,1.44,.24,d/4,0x9b3943);
       g.box(sx-inner*.70,3.72,p,1.47,.13,d/4+.08,ice);
       g.box(sx-inner*1.41,3.40,p,.08,.16,d/4,0xffb56b,1);
@@ -137,6 +144,7 @@ function building(g,sign,x,z,w,d,floors,type,front,shop) {
     for(let j=-1;j<=1;j++){
       const sx=x+j*w*.31;
       g.box(sx,1.59,far-.051,w*.29,2.82,.14,iron);
+      g.block(sx,far-.065,w*.29,.13,3);
       g.panel(sx,1.6,far-.13,w*.29-.22,2.55,shop?3:j===0?2:0,0,.83);
       g.box(sx,1.6,far-.18,.095,2.68,.11,iron);
       for(let k=0;k<floors;k++){
@@ -148,7 +156,7 @@ function building(g,sign,x,z,w,d,floors,type,front,shop) {
     g.box(x,4.13,far-.47,w+.14,.14,.64,ice);
     g.box(x,3.1,far-.56,w,.11,.09,0xffdda8,1);
   }
-  g.block(x,z,w+.62,d+.62,h);
+  g.block(x,z,w,d,h);
 }
 
 // A house row has a separate exterior shell and individual thresholds.
@@ -198,7 +206,7 @@ function residentialRow(g,x,z,w,d){
     g.box(facadeX-side*.49,2.93,door,1.18,.16,1.73,ice);
     g.point(facadeX-side*.9,2.48,door-.62,0xffbc8a,.15,1);
     g.pool(facadeX-side*1.3,lower,3.13,2.3,'#ffc689',.48);
-    g.block(cx,zz,width+.35,depth+.13,h+1.2);
+    g.block(cx,zz,width+.088,depth+.13,h+1.2);
     g.shadow(facadeX,zz,2.8,depth*.62);
   }
 }
@@ -281,15 +289,15 @@ function church(g,x,z,h,chapels=false){
   const pane=(u,y,o,w,t,id)=>g.panel(x+u,y,z+o,w,t,id);
   const nave=7.3;
   box(0,4.33,-7.7,nave*2,8.66,15.4,stone);
-  g.block(x,z-7.7,14.8,15.6);
-  g.block(x,z,5.6,4.4);
+  g.block(x,z-7.7,14.6,15.4,8.66);
+  g.block(x,z-.64,5.10,5.47,h*.684);
   g.shadow(x,z,12,5);
   for(const side of [-1,1]){
     const a=side*nave;
     if(chapels){
       const u=side*8.38;
       box(u,4.85,-3.11,3.92,9.7,6.32,stone);
-      g.block(x+u,z-3.11,3.92,6.32);
+      g.block(x+u,z-3.1,4.24,6.81,9.7);
       cupola(g,x+u,9.77,z-2.01,1.96);
       for(const y of [.6,2.44,7.77,9.49]){
         box(u,y,-3.1,4.12,.32,6.76,slate);
@@ -312,6 +320,7 @@ function church(g,x,z,h,chapels=false){
       const o=-1.7-3.9*j;
       g.panel(x+a+side*.04,5,z+o,1.72,4.77,9,side);
       box(a,3.65,o-1.66,.75,7.3,.71,slate);
+      g.block(x+a,z+o-1.66,.75,.71,7.3);
     }
     for(let u of [3.55,4.95,6.35]){
       box(u*side,2.79,.09,1.23,.24,.3,trim);
@@ -326,6 +335,8 @@ function church(g,x,z,h,chapels=false){
     g.drift(x+side*5.14,-.02,z+.49,2.78,.42,.79);
     box(a,4.33,.14,.63,8.66,.93,slate);box(a,8.76,.14,.78,.24,1.04,ice);
     box(a,3.3,.69,.46,6.6,.48,stone);
+    g.block(x+side*5.14,z+.19,4.67,.38,1.09);
+    g.block(x+a,z+.30,.63,1.26,8.66);
   }
   const b=h*.684;
   box(0,b*.50,-.68,5.10,b,5.45,chapels?0xafbccb:0x576277);
@@ -335,6 +346,8 @@ function church(g,x,z,h,chapels=false){
   }
   for(const side of [-1,1]){
     const u=2.38*side;
+    g.block(x+u,z+2.26,.65,1.06,6.5);
+    g.block(x+side*1.67,z+2.23,.2,.34,3.54);
     box(u,b*.5,2.08,.53,b,.69,trim);
     box(u,3.25,2.46,.62,6.5,.46,slate);
     box(u,6.58,2.46,.72,.22,.56,ice);

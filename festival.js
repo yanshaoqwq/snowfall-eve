@@ -5,7 +5,11 @@ function coffeeTram(g,x,z){
   const paint=0x982c34,cream=0xf5d99d,brass=0xba8546;
   const box=(u,y,v,w,h,d,c,m)=>g.box(x+u,y,z+v,w,h,d,c,m);
   const rod=(a,b,r,c)=>g.rod([x+a[0],a[1],z+a[2]],[x+b[0],b[1],z+b[2]],r,c,8);
-  g.block(x,z,3.18,11.82,3.57);
+  g.block(x,z,3.08,11.46,3.57,.09);
+  for(const side of [-1,1]){
+    g.block(x,z+side*5.79,3,.42,.9,.055);
+    for(const door of [-1,1])g.block(x+side*1.58,z+door*3.624,.59,1.3,.56);
+  }
   g.pool(x+1.7,z,5.6,8,'#ffca71',.8);
   g.shadow(x,z,3.3,8.98);
   for(const side of [-1,1]){
@@ -72,7 +76,7 @@ function coffeeTram(g,x,z){
   box(0,4.98,0,1.85,.078,.36,slate);
   box(0,5.05,0,1.88,.085,.38,ice);
   box(1.77,1.21,0,.68,.13,5.83,0x935733);
-  g.block(x+1.83,z,.53,5.82,1.34);
+  g.block(x+1.77,z,.68,5.83,1.28);
   for(let j=-3;j<=3;j++){
     const v=j*.68+Math.sin(j*12.7)*.26;
     if(j%2===0){
@@ -114,14 +118,14 @@ function snowLantern(g,x,z,h){
   }
   g.glow(x,h,z,0xff9434,1.52,.20);
   g.pool(x,z,1.81,2.15,'#ffb04e',.82);
-  g.block(x,z,.42,.42,h+.075);
+  g.post(x,z,.255,h+.075);
 }
 
 function bench(g,x,z,side){
   for(const offset of [-.5,.5]){
     g.seats.push({id:g.seats.length,x:x-side*.12,z:z+offset,yaw:-side*Math.PI/2});
   }
-  g.block(x,z,.89,2.74,1.19);
+  g.block(x+side*.052,z,.9,2.72,1.215,.065);
   g.shadow(x,z,1.18,2.3);
   for(const v of [-1.03,1.03]){
     for(const u of [-.27,.27])g.rod([x+u,0,z+v],[x+u,.53,z+v],.053,iron);
@@ -141,7 +145,7 @@ function bench(g,x,z,side){
 
 function snowFriend(g,x,z,angle){
   g.shadow(x,z,1.25,1.17);
-  g.block(x,z,1.15,1.15,2.5);
+  g.post(x,z,.68,2.55);
   const at=(u,y,v)=>[x+Math.cos(angle)*u+Math.sin(angle)*v,y,z+Math.cos(angle)*v-Math.sin(angle)*u];
   const scarf=0xb32239;
   for(const [y,r] of [[.51,.68],[1.22,.51],[1.92,.39]]){
@@ -177,7 +181,7 @@ function snowFriend(g,x,z,angle){
 
 
 function hearth(g,x,z){
-  g.block(x,z,1.96,1.96,.95);
+  g.post(x,z,1.07,.95);
   g.shadow(x,z,2.15,2.38);
   g.pool(x,z,6,5.7,'#ff8d36',.95);
   g.shadow(x,z,1.67,1.6);
@@ -223,7 +227,7 @@ function snowflake(g,x,y,z,size,across=false){
 // Snow collects in clumps on evergreen beds. Leave openings at each crossing.
 function winterBed(g,x,z,length){
   const timber=0x65413a;
-  g.block(x,z,.94,length,1);
+  g.block(x,z,1.01,length+.053,1,.04);
   g.shadow(x,z,1.28,length*.79);
   g.box(x,.21,z,.94,.42,length,timber);
   for(const y of [.12,.39])g.box(x,y,z,.99,.053,length+.053,iron);
@@ -244,7 +248,8 @@ function winterBed(g,x,z,length){
 }
 
 function cafeBoard(g,x,z){
-  g.block(x,z,1.22,.81,1.55);
+  g.block(x,z+.15,1.14,.22,1.55);
+  for(const side of [-1,1])g.block(x+side*.53,z,.088,.77,1.55,.044);
   g.shadow(x,z,1.13,.87);
   for(const u of [-.53,.53]){
     for(const dir of [-1,1])g.rod([x+u,.03,z+dir*.39],[x+u,1.53,z],.044,0xb58a62,5);
@@ -317,7 +322,7 @@ function festival(g){
     for(const side of [-1,1]){
       const x=side*16.78;
       g.rod([x,0,z],[x,h+.21,z],.084,slate,8,.058);
-      g.block(x,z,.17,.17);
+      g.post(x,z,.084,h+.21);
       g.drift(x,0,z,.43,.32,.54);
     }
     cable(g,[-16.78,h,z],[16.78,h,z],1.32,112,0,true,true);
@@ -333,7 +338,7 @@ function festival(g){
       for(const dir of [-1,1]){
         const z=dir*9.6;
         g.rod([x,0,z],[x,8.93,z],.092,iron,7,.064);
-        g.block(x,z,.21,.21);
+        g.post(x,z,.092,8.93);
         g.drift(x,0,z,.64,.39,.57);
       }
       cable(g,[x,8.88,-9.6],[x,8.88,9.6],1.48,59,0,true,true);
@@ -345,7 +350,7 @@ function festival(g){
         continue;
       }
       g.rod([x,0,z],[x,7.6,z],.082,iron,8,.064);
-      g.block(x,z,.21,.21);
+      g.post(x,z,.082,7.6);
       g.box(x+side*.56,5.19,z,1.24,2.84,.074,0x852d3a);
       g.panel(x+side*.56,5.19,z+.05,1.23,2.84,15);
       g.box(x+side*.56,6.65,z,1.48,.091,.116,iron);

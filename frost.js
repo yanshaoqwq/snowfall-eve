@@ -1,67 +1,43 @@
 'use strict';
 
-// The coordinates in this routine follow the rings of the coat, scarf and
-// knitted hat in paintGuest. Marks rotate with the wearer as they turn.
-function paintFrost(g,p,dist,at,lift,walk){
+// Attach powder to the same joints used to draw the moving outfit.
+function paintFrost(g,p,dist,at,lift,walk,{limbs,head,chest,hem,back}){
   if(dist>45)return;
-  const close=dist<18;
-  const powder=(u,y,v,w,h,d)=>g.drift(...at(u,y+lift,v),w,h,d,ice,7);
+  const close=dist<13;
   if(close){
-    powder(0,1.887,0,.086,.032,.087);
-    powder(-.004,1.964,.005,.039,.016,.038);
+    g.drift(...head(.075,2.022,-.05),.042,.016,.044,ice,7);
+    g.drift(...head(-.054,1.905,-.041),.065,.028,.058,ice,7);
     for(const side of [-1,1]){
-      powder(side*.245,1.353,-.024,.087,.029,.072);
-      powder(side*.254,1.349,.052,.048,.017,.041);
-      powder(side*.126,1.802,.058,.026,.019,.029);
+      g.drift(...chest(side*.205,1.408,-.013),.071,.029,.064,ice,7);
+      g.drift(...chest(side*.257,1.385,.014),.027,.016,.04,ice,6);
+      g.drift(...head(side*.127,1.815,.153),.035,.016,.03,ice,7);
     }
   }
   for(const {angle,y,age} of p.marks||[]){
     if(age>=12)continue;
-    const side=Math.sin(angle)<0?-1:1;
-    const leg=y<.72,hat=y>1.6,scarf=y>=1.455&&!hat;
+    const limb=limbs[Math.sin(angle)<0?0:1];
+    const leg=y<hem,hat=y>1.54,scarf=y>=1.35&&!hat;
     const sleeve=!leg&&y>.89&&y<1.36&&Math.abs(Math.sin(angle))>.77;
-    const center=hat?Math.max(1.744,Math.min(1.819,y)):
-      scarf?1.502:leg?Math.max(.17,y):Math.min(1.362,Math.max(.8,y));
-    const scale=(leg||sleeve?.067:hat||scarf?.062:.108)*Math.min(1,(12-age)/4);
-    const r0=leg?.09:sleeve?.11:hat?.165:scarf?.195:.255;
+    const center=hat?1.784:scarf?1.403:leg?Math.max(.18,y):Math.min(1.316,Math.max(hem+.06,y));
+    const scale=(leg||sleeve?.051:hat?.039:scarf?.057:.082)*Math.min(1,(12-age)/4);
     function surface(u,v,depth){
-      let h=center+v,up=h+lift,x=0,z=0,r;
-      if(hat){
-        h=Math.max(1.69,Math.min(1.865,h));
-        up=h+lift;
-        r=h<1.758?.18:.174-(h-1.758)*.486;
-      }else if(scarf){
-        h=Math.max(1.44,Math.min(1.554,h));
-        up=h+lift;
-        r=.208-(h-1.438)*.279;
-      }else if(leg){
-        const upper=h>.49;
-        const f=upper?(h-.49)/.372:Math.max(0,(h-.155)/.335);
-        const step=side*walk;
-        const jump=p.jump||0;
-        const sit=Number.isInteger(p.seat)?Math.max(0,Math.min(1,-lift/.29)):0;
-        const knee=.052+.14*step+(jump-lift)*.42+sit*.24;
-        x=.119*side;
-        z=upper?knee*(1-f):(step*.28+sit*.47)*(1-f)+knee*f;
-        const bend=upper?.42+.58*f:.42*f;
-        up=h+jump+(lift-jump)*bend+(!upper?Math.max(0,step)*.098*(1-f):0);
-        up+=sit*.18*(upper?1-f:f);
-        r=h<.25?.095:upper?.085+.024*f:.064+.021*f;
-      }else if(sleeve){
-        const reach=side>0?(p.throwTime||0)/.42:0;
-        const f=Math.min(1,Math.max(0,(h-1.092)/.259));
-        const hand=Math.min(1,Math.max(0,(1.092-h)/.207));
-        x=side*(.293-.09*f+.002*hand);
-        z=-side*walk*.13*(1-f)+(.115-side*walk*.11+reach*.32)*hand;
-        up=Math.min(1.351,Math.max(.885,h))+lift+reach*(.25*(1-f)+.43*hand);
-        r=.098+f*.029-.009*hand;
-      }else{
-        h=Math.max(.73,Math.min(1.438,h));up=h+lift;
-        r=h<1.176?.285-(h-.746)*.114:
-          h<1.372?.236+(h-1.176)*.158:.267-(h-1.372)*1.318;
+      const h=center+v;
+      if(hat)return head((.22+depth)*Math.sin(angle+u/.22),Math.max(1.754,Math.min(1.81,h)),(.222+depth)*Math.cos(angle+u/.22));
+      if(leg||sleeve){
+        const upper=leg?h>.49:h>1.103;
+        const a=leg?(upper?limb.knee:limb.ankle):(upper?limb.elbow:limb.hand);
+        const b=leg?(upper?limb.hip:limb.knee):(upper?limb.shoulder:limb.elbow);
+        const f=leg?(upper?(h-.49)/.348:(h-.186)/.304):(upper?(h-1.103)/.228:(h-.902)/.201);
+        const r=(leg?(upper?.082:.067):.101)+depth;
+        const theta=angle+u/r;
+        return at(a[0]+(b[0]-a[0])*f+Math.sin(theta)*r,a[1]+(b[1]-a[1])*f,a[2]+(b[2]-a[2])*f+Math.cos(theta)*r);
       }
-      const a=angle+u/r0;
-      return at(x+(r+depth)*Math.sin(a),up,z+(r+depth)*Math.cos(a));
+      const flare=Math.max(0,Math.min(1,(1-h)/(1-hem-.073)));
+      const bust=Math.min(1,Math.max(0,(h-1.076)/.173));
+      const r=scarf?.226:.179+flare*.087+bust*.034;
+      const d=scarf?.188:.133+flare*.059+bust*.026;
+      const theta=angle+u/r;
+      return chest((r+depth)*Math.sin(theta),h,(d+depth)*Math.cos(theta)+(scarf?.009:flare*back+bust*.011));
     }
     function patch(u,v,size,steps){
       const middle=surface(u,v,.007+.21*size);

@@ -49,7 +49,7 @@ function star(g,x,y,z,r){
 function fir(g,x,z,h,decor=0){
   const radius=h*.248;
   g.shadow(x,z,radius*1.5,radius*1.35);
-  g.block(x,z,radius*1.18,radius*1.18,h);
+  g.post(x,z,radius*.59,h);
   g.rod([x,0,z],[x,h*1.03,z],h*.029,0x302b2a,9,.012);
   g.drift(x,-.02,z,radius*.77,.46,radius*.72);
   const tiers=Math.round(h+6);
@@ -104,7 +104,7 @@ function fir(g,x,z,h,decor=0){
 
 function lamp(g,x,z,side,flag=false){
   const h=5.86, u=x+side*.96;
-  g.block(x,z,.33,.33,h+.43);
+  g.post(x,z,.16,h+.43);
   g.shadow(x,z,1.12,1.08);
   g.rod([x,0,z],[x,h+.43,z],.109,iron,9,.066);
   g.rod([x,0,z],[x,1,z],.17,iron,9,.12);
@@ -158,14 +158,14 @@ function festiveArch(g,z,h,sag,count,phase,icicles=false,gold=false){
   for(const sign of [-1,1]){
     const x=sign*span;
     g.rod([x,0,z],[x,h+.16,z],.094,iron,7,.067);
-    g.block(x,z,.24,.24);
+    g.post(x,z,.094,h+.16);
     g.drift(x,0,z,.39,.29,.44);
   }
   cable(g,[-span,h,z],[span,h,z],sag,count,phase,gold,icicles);
 }
 
 function crossingSignal(g,x,z,dir){
-  g.block(x,z,.31,.33);
+  g.post(x,z,.109,6.31);
   g.rod([x,0,z],[x,6.31,z],.109,slate,10);
   g.rod([x,5.25,z],[x+dir*3.37,5.25,z],.075,slate);
   const sx=x+2.62*dir;
@@ -186,7 +186,7 @@ function crossingSignal(g,x,z,dir){
 }
 
 function rail(g,x,z,length){
-  g.block(x,z,.12,length,1.1);
+  g.block(x,z,.122,length+.12,1.1,.061);
   g.shadow(x,z,.48,length*.71);
   for(let i=0;i<=length;i+=2){
     g.rod([x,0,z-length/2+i],[x,1.04,z-length/2+i],.061,iron);
@@ -199,7 +199,7 @@ function rail(g,x,z,length){
 function poles(g,x,start=10){
   for(let z of [start,start-21,start-42,start-63]){
     g.rod([x,0,z],[x,10.49,z],.16,slate,8,.109);
-    g.block(x,z,.31,.31);
+    g.post(x,z,.16,10.49);
     for(let y of [8.08,9.67,10.14]){
       g.box(x,y,z,2.1,.079,.105,iron);
       for(let i of [-1,0,1]){
@@ -237,7 +237,8 @@ function marketStand(g,x,z,side,variant){
   g.panel(front-side*.071,.63,z,1.74,.44,4+variant%4,-side,.93);
   for(let j=0;j<15;j++)g.point(front-side*1.38,2.16,z-1.86+j*.265,colors[(j+variant)%colors.length],.046,.88);
   g.pool(front-side*1.22,z,2.65,2.74,'#ffaf79',.64);
-  g.block(x-side*.15,z,2.92,4.27);
+  g.block(x,z,2.62,3.98,2.38);
+  g.block(front-side*.22,z,.72,4.14,1.23);
 }
 
 function bellStreet(g){
@@ -268,7 +269,8 @@ function marketChalet(g,x,z,variant){
   const cloth=[0x99293e,0x226052,0x404d63][variant%3];
   const box=(u,y,v,w,h,d,c,m=0)=>g.box(x+v,y,z+u,d,h,w,c,m);
   const at=(u,y,v)=>[x+v,y,z+u];
-  g.block(x-.32,z,3.26,5.25,3.23);
+  g.block(x+.33,z,1.85,5.21,2.56);
+  g.block(x-1.37,z,1.05,5.23,1.01);
   g.pool(x-2,z,4.4,4.25,'#ffbc67',.85);
   g.shadow(x,z,2.7,3.48);
   box(0,1.28,1.12,5.1,2.56,.15,frame);
@@ -378,7 +380,7 @@ function treeIsland(g,x,z){
   g.pool(x-2,z+3,11,10,'#ffa881',.71);
   for(let i=0;i<10;i++)g.pool(x-6+i*1.16,z+6,1.08,6+2*Math.sin(i),i%3?'#ffe1ac':'#ff8d7d',.37);
   g.drift(x,-.14,z,6,.56,5.7);
-  g.block(x,z,7.2,7.2);
+  g.post(x,z,3.6,.42);
   fir(g,x,z,18.7,3);
   for(let i=0;i<12;i++){
     const f=i/12;
@@ -504,7 +506,7 @@ function winterTree(g,x,z,h,lit){
   const seed=g.r()*tau;
   const cool=lit==='blue'||lit==='frost';
   const led=lit==='blue'?[0x2094ff,0x40d3ff,0x2778ff,0xa6eaff]:[0x74caff,0xdcffff,0x69adff,0xa8dfff];
-  g.block(x,z,.43,.43,h);
+  g.post(x,z,.21,h);
   g.shadow(x,z,1.46,1.83);
   g.drift(x,0,z,.64,.31,.63);
   function branch(a,len,angle,lean,width,depth){
