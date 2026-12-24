@@ -55,6 +55,15 @@ function starRelay(){
     Object.assign(state,initial(state.round+1),{last:null,best});
     return true;
   }
-  return {routes,initial,step,next,advance,reset};
+  // Both the browser and the room sample the same path at impact time.
+  // A second hit makes the hare dash for the far side of the crossing.
+  function hare(chase,now){
+    const t=Math.max(0,(now-chase.start)*.001);
+    const sprint=chase.second?Math.max(0,(now-chase.second)*.001):0;
+    const a=t*.62+sprint*.32,u=Math.sin(a);
+    return {x:5.9-4.5*u,z:-13.08-2.92*Math.cos(a)+1.9*Math.max(0,-u),
+      y:1.02+.21*Math.abs(Math.sin(t*6.8)),r:.78,id:'golden-hare'};
+  }
+  return {routes,initial,step,next,advance,reset,hare};
 }
 if(typeof module!=='undefined')module.exports=starRelay;

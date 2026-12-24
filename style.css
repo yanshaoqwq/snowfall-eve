@@ -286,6 +286,9 @@ kbd { font:12px system-ui; display:inline-block;padding:2px 6px; min-width:23px;
 #starWalk{position:fixed;top:18px;right:20px;background:#0c233ccc;border:1px solid #c9edff70;color:#effaff;border-radius:21px 13px 23px 10px;padding:9px 16px;font:13px/1.65 system-ui;pointer-events:none;max-width:60vw}
 #starWalk strong{display:block;color:#ffe3aa;letter-spacing:.05em}
 #starWalk span{font-variant-numeric:tabular-nums}
+#appleStatus:not([hidden]){display:block;width:fit-content;max-width:100%;margin-top:5px;padding:6px 12px;border-radius:7px 16px 12px 19px;border:1px solid #ffd7bf70;background:#401a32da;color:#ffebcf;font-size:13px}
+#chat:has(form:not([hidden])) #appleStatus{display:none}
+.touch-layout #appleStatus{font-size:12px;max-width:145px}
 #eve:not([hidden]){position:fixed;left:50%;top:21%;transform:translateX(-50%);text-align:center;background:linear-gradient(100deg,transparent,#0a233edb 22% 78%,transparent);padding:10px 44px;white-space:nowrap;pointer-events:none;text-shadow:0 1px 4px #061326;color:#dbf1ff;font:13px/1.6 system-ui}
 #eve strong{color:#ffe0a2;letter-spacing:.08em;margin-left:10px;font-variant-numeric:tabular-nums}
 #eve small{display:block;font-size:12px}

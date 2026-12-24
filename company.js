@@ -2,7 +2,7 @@
 
 // Render winter coats and hats in the world mesh so nearby walls occlude
 // other visitors. Positions are interpolated between server snapshots.
-function visitors(camera,receive,sync=()=>{},seatTaken=()=>{},notice=()=>{},onChat=()=>{},onRoomChange=()=>{},onRelay=()=>{},voice){
+function visitors(camera,receive,sync=()=>{},seatTaken=()=>{},notice=()=>{},onChat=()=>{},onRoomChange=()=>{},onRelay=()=>{},voice,onApple=()=>{}){
   const solo=typeof soloActivities==='function'?soloActivities(sync):null;
   const square=solo&&location.origin==='https://yanshaoqwq.github.io';
   let ws,scene,timer,sendIn=0,retries=0,localGame=false;
@@ -66,7 +66,8 @@ function visitors(camera,receive,sync=()=>{},seatTaken=()=>{},notice=()=>{},onCh
   }
   function move(){
     return post({type:'move',scene,x:camera.x,y:camera.y,z:camera.z,yaw:camera.yaw,pitch:camera.pitch,listen:voice?.listening(),
-      base:camera.base||undefined,look:camera.look,hair:camera.hair,nickname:camera.nickname,meeting:camera.meeting,seat:camera.seat,seatYaw:camera.seatYaw,
+      base:camera.base||undefined,look:camera.look,hair:camera.hair,buddy:camera.inside?undefined:camera.buddy||undefined,
+      nickname:camera.nickname,meeting:camera.meeting,seat:camera.seat,seatYaw:camera.seatYaw,
       lieYaw:camera.lieYaw,other:camera.other,support:camera.support,lean:camera.lean});
   }
   function send(name,payload){
@@ -96,11 +97,12 @@ function visitors(camera,receive,sync=()=>{},seatTaken=()=>{},notice=()=>{},onCh
         p.marks=pose.marks;
         p.seat=pose.seat;p.seatYaw=pose.seatYaw;p.lieYaw=pose.lieYaw;
         p.other=pose.other;p.support=pose.support;p.lean=pose.lean;
-        p.look=pose.look;p.hair=pose.hair;
+        p.look=pose.look;p.hair=pose.hair;p.buddy=pose.buddy;
       }
     }
   }
   function offline(){
+    onApple(null);
     present.clear();
     poses.clear();
     self.marks=[];self.wave=0;
@@ -121,6 +123,7 @@ function visitors(camera,receive,sync=()=>{},seatTaken=()=>{},notice=()=>{},onCh
       if(socket!==ws)return;
       if(typeof data!=='string')return voice?.receive(data,present);
       const msg=JSON.parse(data);
+      if(msg.type==='apple')onApple(msg);
       if(msg.type==='relay')onRelay(msg.state,msg.now);
       if(msg.type==='chat')onChat(msg,msg.id===self.id);
       if(msg.type==='rooms')rooms(msg);
@@ -141,6 +144,7 @@ function visitors(camera,receive,sync=()=>{},seatTaken=()=>{},notice=()=>{},onCh
     socket.onclose=()=>{
       if(socket===ws){
         voice?.disconnect();
+        onApple(null);
         onRelay(null);
         if(!localGame)offline();
         else{present.clear();poses.clear()}
@@ -252,6 +256,7 @@ function visitors(camera,receive,sync=()=>{},seatTaken=()=>{},notice=()=>{},onCh
     return all;
   }
   const relay=id=>move()&&post({type:'relay',id});
-  return {enter,clear,wave,relay,chat:text=>post({type:'chat',text}),update,throwBall,mark,send,paintSelf,targets,
+  const apple=(action,to)=>move()&&post({type:'apple',action,to});
+  return {enter,clear,wave,relay,apple,chat:text=>post({type:'chat',text}),update,throwBall,mark,send,paintSelf,targets,
     people:()=>present.values(),waveLeft:()=>self.wave||0};
 }

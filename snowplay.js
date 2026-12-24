@@ -231,7 +231,7 @@ function createSnowplay({canvas,camera,flash,onThrow,onImpact,targets}){
     repeat=charging=false;
     charge=0;
   }
-  return {reset,input,update,receive,clear,releaseControls,scooping:()=>phase==='scoop'};
+  return {reset,input,update,receive,clear,releaseControls,scooping:()=>phase==='scoop',ready:()=>phase==='ready'};
 }
 
 // Cache the wool, sleeve and snow textures independently. The thumb folds over

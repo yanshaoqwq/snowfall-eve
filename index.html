@@ -56,6 +56,7 @@
             <div id="meetOptions" hidden>
               <label>昵称<input id="nickname" maxlength="12" placeholder="街上旅人" autocomplete="off"></label>
               <label>约见地点<select id="meeting"><option value="">不约地点</option></select></label>
+              <label>雪伙伴<select id="buddy"><option value="0">独自散步</option></select></label>
               <label>公共房间<select id="townRoom"><option value="0">自动分配</option></select></label>
               <span id="roomCount" role="status">开始漫步后联机</span>
               <small>同区域可见 · 按 H 招手 · 地图上看约见点</small>
@@ -77,6 +78,7 @@
               </button>
             </div>
             <label class="option">星灯接力 · 显示路线和星靶<input type="checkbox" id="showRelay" checked></label>
+            <label class="option">雪伙伴 · 雪堆、提示和跟随<input type="checkbox" id="showBuddies" checked></label>
             <label class="option">节日灯会 · 报时、烟花和提示<input type="checkbox" id="showEve" checked></label>
             <div class="option"><span id="quality-label">画质</span>
               <div class="choices" role="radiogroup" aria-labelledby="quality-label">
@@ -197,6 +199,7 @@
     <aside id="chat" aria-label="街区聊天">
       <button type="button" id="chatButton" aria-expanded="false" aria-controls="composer">聊天 <kbd>Enter</kbd></button>
       <button type="button" id="talk" aria-pressed="false" hidden></button>
+        <small id="appleStatus" hidden></small>
       <small id="speaking" hidden></small>
       <div id="messages" role="log" aria-live="polite" aria-relevant="additions"></div>
       <form id="composer" hidden autocomplete="off">
@@ -226,6 +229,7 @@
   <script src="activities.js"></script>
   <script src="relay.js"></script>
   <script src="starwalk.js"></script>
+    <script src="buddies.js"></script>
   <script src="eve.js"></script>
   <script src="portraits.js"></script>
   <script src="character.js"></script>

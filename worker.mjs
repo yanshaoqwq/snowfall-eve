@@ -15,7 +15,15 @@ export default {
 
 export class SnowTown extends DurableObject{
   clients=new Set();
-  town=createTown(this.clients,{roomSize:40,publicSquare:true});
+  constructor(ctx,env){
+    super(ctx,env);
+    const basket={count:0,gold:0,save:value=>ctx.waitUntil(ctx.storage.put('apples',value))};
+    ctx.blockConcurrencyWhile(async()=>{
+      const value=await ctx.storage.get('apples');
+      if(value){basket.count=value.count;basket.gold=value.gold}
+    });
+    this.town=createTown(this.clients,{roomSize:40,publicSquare:true,appleBasket:basket});
+  }
   timer=null;
   fetch(){
     if(this.clients.size>=40)return new Response('Full',{status:503});

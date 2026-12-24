@@ -1,10 +1,10 @@
 'use strict';
 const meetingPlaces={
-  tree:['圣诞树',11.9,-25],fire:['围炉',-7.68,-63],church:['教堂',-.9,-151],
+  tree:['平安树',11.9,-25],fire:['围炉',-7.68,-63],church:['教堂',-.9,-151],
   bells:['市集敲铃',22,-25.6],cocoa:['电车热可可',-9,-32],harbour:['港湾圣诞树',0,190],
   park:['雪灯广场',-78,-75]
 };
-function streetMap(camera,company,relay){
+function streetMap(camera,company,relay,buddies){
   const card=document.querySelector('#mapCard'),map=document.querySelector('#atlas');
   const pen=map.getContext('2d');
   const city=document.createElement('canvas');
@@ -63,7 +63,7 @@ function streetMap(camera,company,relay){
     label(22,-25.6,'市集敲铃',24);
     label(-7.68,-63,'围炉',16);
     label(0,190,'港湾圣诞树');
-    label(11.9,-25,'圣诞树',-3);
+    label(11.9,-25,'平安树 · 摘苹果',-3);
     label(146,98.4,'星光廊');
     label(streetLine('south',146),146,'木屋街');
     label(-72,streetLine('quay',-72),'雪松弯');
@@ -86,6 +86,7 @@ function streetMap(camera,company,relay){
       pen.restore();
     }
     relay.drawMap(pen);
+    buddies?.drawMap(pen);
     meeting(camera);
     for(const p of company.people()){
       meeting(p);
