@@ -69,13 +69,22 @@ function createSettings({music,flash,resume,leave}){
     clearTimeout(copyTimer);
     copyTimer=setTimeout(()=>copy.textContent='复制',2400);
   };
+  // Lock the non-modifier keys used by browser shortcuts. Keep Alt and Tab
+  // out of this list so the OS can always switch to another application.
+  const reservedKeys=[
+    ...Array.from('ABCDEFGHIJKLMNOPQRSTUVWXYZ',letter=>'Key'+letter),
+    ...Array.from('0123456789',digit=>'Digit'+digit),
+    ...Array.from({length:12},(_,i)=>'F'+(i+1)),
+    'Escape','ArrowLeft','ArrowRight','ArrowUp','ArrowDown','Home','End',
+    'PageUp','PageDown','Backspace','Space','Minus','Equal','Slash','Enter',
+    'NumpadAdd','NumpadSubtract','BrowserBack','BrowserForward','BrowserRefresh'
+  ];
   document.addEventListener('fullscreenchange',async()=>{
     display();
-    // Request every key the browser can deliver, including short Escape presses.
     if(!navigator.keyboard?.lock)return;
     if(document.fullscreenElement!==app){navigator.keyboard.unlock();return}
     try{
-      await navigator.keyboard.lock();
+      await navigator.keyboard.lock(reservedKeys);
     }catch{
       if(document.fullscreenElement===app)flash('浏览器可能保留 Esc，可按 P 打开设置');
     }

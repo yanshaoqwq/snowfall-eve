@@ -506,8 +506,34 @@
     if(activities.key(e.code,false))return;
     if(e.code==='KeyE'||e.code==='KeyQ')snow.input(e.code==='KeyE'?'gather':'throw',false);
   }
-  window.addEventListener('keydown',keyDown);
-  window.addEventListener('keyup',keyUp);
+  function keyboard(e){
+    if(e.code==='AltLeft'||e.code==='AltRight'||e.code==='MetaLeft'||e.code==='MetaRight')return;
+    if(e.code==='Tab'&&(e.altKey||e.metaKey)){
+      if(e.type==='keydown')releaseControls();
+      return;
+    }
+    if(e.isComposing)return;
+    const down=e.type==='keydown';
+    const inGame=walking&&composer.hidden&&!settings.isOpen();
+    const shortcut=e.altKey||e.ctrlKey||e.metaKey;
+    // Keep normal text editing and menu focus traversal. Block navigation
+    // shortcuts even when the game has released its pointer for chat.
+    if(!inGame){
+      if(walking&&(e.code==='F5'||e.code.startsWith('Browser')||
+        (shortcut&&['KeyW','KeyR','KeyT','KeyN','KeyL','F4'].includes(e.code))||
+        (e.altKey&&['ArrowLeft','ArrowRight'].includes(e.code)))){
+        consume(e);return;
+      }
+      if(settings.isOpen())return;
+    }else{
+      consume(e);
+      // Ctrl is also slow walk. Never turn Ctrl+R into a respawn.
+      if(down&&(e.altKey||e.metaKey||(e.ctrlKey&&!['ControlLeft','ControlRight','KeyW','KeyA','KeyS','KeyD','Space','KeyE','KeyQ','KeyF','ShiftLeft','ShiftRight','Escape'].includes(e.code))))return;
+    }
+    if(down)keyDown(e);else keyUp(e);
+  }
+  window.addEventListener('keydown',keyboard,true);
+  window.addEventListener('keyup',keyboard,true);
   window.addEventListener('blur',releaseControls);
   window.addEventListener('pagehide',()=>{ambient.stop();company.clear()});
   window.addEventListener('pageshow',e=>{if(e.persisted&&walking)company.enter(avenueMap.id)});
