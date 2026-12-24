@@ -1,10 +1,10 @@
 'use strict';
 
 const winterStyles=[
-  {name:'莓果红',coat:0xb52e49,trim:0xffecd1,scarf:0xffddad,mitt:0xb73844,hair:0x8a4f65,shine:0xf4b79a,iris:['#48213f','#b34530','#ffbd53']},
-  {name:'松针绿',coat:0x196965,trim:0xffefce,scarf:0xe86747,mitt:0xce513d,hair:0x394367,shine:0x9999dc,iris:['#16274a','#1b849a','#8effd2']},
-  {name:'月光蓝',coat:0x40519a,trim:0xf5f2ff,scarf:0xd9edff,mitt:0x5967a7,hair:0xbab2cc,shine:0xfffbec,iris:['#242359','#4466ba','#98efff']},
-  {name:'奶油白',coat:0xeee0ce,trim:0xfff7ec,scarf:0xa93557,mitt:0xa93557,hair:0xd97a66,shine:0xffe69f,iris:['#482345','#a3519e','#ffcdec']}
+  {name:'莓红斗篷',coat:0xac2444,trim:0xffedd9,scarf:0xffe3be,mitt:0x892038,hair:0x8a4f65,shine:0xf4b79a,iris:['#48213f','#b34530','#ffbd53']},
+  {name:'松林呢衣',coat:0x18605b,trim:0xf7e3b9,scarf:0xd85735,mitt:0x884832,hair:0x394367,shine:0x9999dc,iris:['#16274a','#1b849a','#8effd2']},
+  {name:'月光长衣',coat:0x344d91,trim:0xf1f4ff,scarf:0xaacff3,mitt:0x445ba0,hair:0xbab2cc,shine:0xfffbec,iris:['#242359','#4466ba','#98efff']},
+  {name:'初雪棉服',coat:0xf3e6db,trim:0xfff7ec,scarf:0xac2953,mitt:0xa93557,hair:0xd97a66,shine:0xffe69f,iris:['#482345','#a3519e','#ffcdec']}
 ];
 // HairSample_Female (CC0), see music/CREDITS.md. Positions relative to eye
 // level, blink offsets, normals, atlas UVs and material, then triangle indices.
