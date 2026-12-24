@@ -63,14 +63,13 @@
     settings.open(walking);
     if(document.pointerLockElement)document.exitPointerLock();
   }
-  const entrances=[
-    {id:3,name:'高层公寓',x:-26.6,z:-36.85,viewpoint:[-11,20,1]},
-    {id:4,name:'街角咖啡馆',x:-27.1,z:-61.9,viewpoint:[-6,0,-50]},
-    {id:5,name:'教堂',x:-.9,z:-148.6,viewpoint:[-.9,0,-174]}
-  ];
-  let outside,prepared,request,failedDoor,pendingEntry;
+  let entrances=[],prepared,request,failedDoor,pendingEntry,loading;
+  let opened=false,opening=0;
   function releaseRoom(){
+    loading?.abort();
     request=null;failedDoor=null;pendingEntry=null;
+    opened=false;opening=0;
+    delete camera.building;
     if(prepared)device.prepareRoom(null);
     prepared=null;
   }
@@ -79,55 +78,79 @@
     releaseRoom();
     if(!door)return;
     request=door;
-    import('./interiors.js').then(({furnishRoom})=>{
-      if(request!==door)return;
-      const model=furnishRoom(door.id);
+    loading=new AbortController();
+    const {signal}=loading;
+    import('./interiors.js').then(async ({furnishRoom,loadDecor})=>{
+      if(signal.aborted)return;
+      const assets=await loadDecor(door.kind,signal);
+      if(signal.aborted)return;
+      const model=furnishRoom(door.id,door.kind,assets);
       device.prepareRoom(model);
-      const area={id:1,maxX:4.64,far:-5.59,front:5.56};
-      prepared={door,seats:model.seats,slide:walkingSurface(area,model.obstacles)};
+      prepared=roomSurface(door,model);
       if(pendingEntry===door){
         pendingEntry=null;
         if(walking&&!settings.isOpen()&&!rest&&!lift&&!velocity&&!snow.scooping()&&doorway()===door)openDoor(door);
       }
     }).catch(error=>{
-      if(request!==door)return;
+      if(signal.aborted)return;
       failedDoor=door;
-      if(pendingEntry)flash("室内加载失败，请重试或检查本地服务版本");
+      if(pendingEntry)flash('室内加载失败，请再按一次开门');
       pendingEntry=null;
       console.warn(error);
     });
   }
   function doorway(){
-    if(camera.inside)return Math.hypot(camera.x,camera.z-5.9)<2.25?camera.inside:null;
-    const door=entrances.find(d=>Math.hypot(d.x-camera.x,d.z-camera.z)<(d===request?10:8));
-    preload(door||null);
-    if(door&&Math.hypot(camera.x-door.x,camera.z-door.z)<2.32)return door;
+    if(camera.inside)return Math.hypot(camera.x-camera.inside.x,camera.z-camera.inside.z)<2.25?camera.inside:null;
+    let distance=8,door=null;
+    for(const d of entrances){
+      const x=camera.x-d.x,z=camera.z-d.z;
+      if(Math.abs(x)>10||Math.abs(z)>10||d.nx*x+d.nz*z<-.08)continue;
+      const r=Math.hypot(x,z);
+      if(r<distance){door=d;distance=r}
+    }
+    if(!door&&request&&Math.hypot(camera.x-request.x,camera.z-request.z)<10)door=request;
+    preload(door);
+    if(door&&distance<2.32)return door;
     pendingEntry=null;
     return null;
   }
-  function exitRoom(reconnect=true){
-    if(!outside)return;
-    const {pose}=outside;
-    slide=outside.slide;seats=outside.seats;outside=null;
-    delete camera.inside;
-    home(pose);
-    // Keep the same buffers for immediate re-entry. Walking away releases them.
-    if(reconnect)company.enter(avenueMap.id);
-  }
   function openDoor(door){
-    if(camera.inside){exitRoom();flash('回到玻璃街区');return}
     if(prepared?.door!==door){
-      if(failedDoor===door){releaseRoom();preload(door);flash('正在重新加载室内')}
-      else flash('正在准备室内…');
-      pendingEntry=door;
+      if(failedDoor===door){releaseRoom();preload(door)}
+      pendingEntry=pendingEntry===door?null:door;
+      flash(pendingEntry?'正在准备室内…':'已取消开门');
       return;
     }
-    outside={slide,seats,pose:[camera.x,camera.z,camera.yaw+Math.PI,0]};
-    camera.inside=door;
-    slide=prepared.slide;seats=prepared.seats;
-    home([0,3.42,0,door.id===5 ? .052 : -.08]);
-    company.enter(door.id);
-    flash(door.name+' · 回到门边'+(touch?'点出门':'按 F 出门'));
+    if(opened){
+      const p=roomPoint(door,camera);
+      if(Math.abs(p.z-6)*door.length<.24){flash('往旁边退一步再关门');return}
+    }
+    opened=!opened;
+  }
+  function drawDoor(dt){
+    if(!request)return;
+    opening=Math.max(0,Math.min(1,opening+(opened?1:-1)*dt*2.4));
+    const d=request,inside=!!camera.inside;
+    const t=opening*opening*(3-2*opening);
+    camera.building=t>0||inside?d:null;
+    const {nx,nz,x,z}=d;
+    const box=(u,y,v,w,h,depth,c,m)=>actors.box(x+nz*u+nx*v,y,z-nx*u+nz*v,nx?depth:w,h,nx?w:depth,c,m);
+    const brass=0xe2b36e,wood=0x57392f,trim=0x2c2628;
+    for(const s of [-1,1]){
+      box(s*.975,1.32,0,.129,2.64,.14,trim);
+      const u=s*(.456+.923*t);
+      box(u,1.31,0,.914,2.62,.074,wood);
+      for(const v of [-1,1]){
+        box(u,1.62,v*.04,.758,1.64,.02,trim);
+        box(u,1.62,v*.052,.676,1.55,.013,v<0?0x668098:0xd39c60,1);
+        box(u,.49,v*.041,.74,.44,.018,0x84523c);
+        box(u,1.62,v*.062,.032,1.56,.018,brass);
+        for(const y of [1.39,2.02])box(u,y,v*.062,.68,.03,.018,brass);
+        box(u-s*.338,1.14,v*.085,.044,.45,.066,brass,1);
+      }
+    }
+    box(0,2.66,0,2.13,.13,.18,wood);
+    box(0,2.72,0,2.19,.034,.19,brass,1);
   }
 
   const seatHint=$('#seatHint');
@@ -135,7 +158,7 @@
   function closestSeat(){
     if(lift||velocity||snow.scooping()||activities.active()||settings.isOpen())return;
     let best,score=Infinity;
-    for(const seat of seats){
+    for(const seat of camera.inside?prepared.seats:seats){
       const dx=seat.x-camera.x,dz=seat.z-camera.z;
       if(Math.abs(dx)>2.1||Math.abs(dz)>2.1)continue;
       const distance=Math.hypot(dx,dz);
@@ -203,6 +226,7 @@
   }
   function loadTown(){
     const town=makeTown(avenueMap);
+    entrances=town.entrances;
     device.load(town,avenueMap,touch);
     slide=walkingSurface(avenueMap,town.obstacles);
     seats=town.seats;
@@ -242,7 +266,7 @@
   }
   function leave(){
     if(!walking)return;
-    exitRoom(false);releaseRoom();
+    delete camera.inside;releaseRoom();
     walking=dragging=false;
     ambient.stop();
     company.clear();
@@ -254,10 +278,12 @@
   }
   // Footfalls follow actual distance, so bobbing never pulls the player
   // forward or brakes them mid-stride. Ease input changes independently.
-  const slowWalk={speed:1.32,period:.56,sway:.024,rise:.025};
-  const walk={speed:2.6,period:.417,sway:.015,rise:.019};
-  const sprint={speed:6.7,period:.29,sway:.022,rise:.036};
+  const slowWalk={speed:1.32,period:.76,sway:.024,rise:.025};
+  const walk={speed:2.6,period:.575,sway:.015,rise:.019};
+  const sprint={speed:6.7,period:.365,sway:.022,rise:.036};
+  let stride=1,effort=0;
   function settle(dt){
+    effort=0;
     pace=0;
     const decay=Math.exp(-dt*16);
     camera.bob*=decay;
@@ -287,10 +313,12 @@
     vx+=(targetX-vx)*response;
     vz+=(targetZ-vz)*response;
     const {x,z}=camera;
-    slide(camera,dx,dz);
+    walkThrough(camera,dx,dz,slide,prepared,opened&&opening>.84&&!lift&&!velocity&&!snow.scooping()&&!activities.active());
     const moved=Math.hypot(camera.x-x,camera.z-z);
     if(lift||moved<.00001){settle(dt);return}
-    const next=pace+Math.min(moved/speed,dt*1.1)/gait.period;
+    effort+=dt;
+    const strideLength=gait.period*(gait.speed*.55+speed*.45)*stride;
+    const next=pace+moved/strideLength;
     const phase=next*Math.PI,blend=1-Math.exp(-dt*29);
     const weight=settings.motion()*Math.min(1,moved/(speed*dt));
     camera.sway+=(-foot*gait.sway*Math.sin(phase)*weight-camera.sway)*blend;
@@ -298,7 +326,9 @@
     camera.bob+=(height*weight-camera.bob)*blend;
     pace=next%1;
     if(next>=1){
-      ambient.step(moved/dt);
+      const force=(foot===1?1:.81)*(.88+Math.random()*.16)*Math.min(1,.52+effort*.52);
+      ambient.step(moved/dt,force);
+      stride=1+.028*foot+.07*(Math.random()-.5);
       if(!camera.inside)device.stamp(camera.x,camera.z,Math.atan2(camera.x-x,z-camera.z),foot);
       foot=-foot;
     }
@@ -316,8 +346,9 @@
         breathe(dt,Math.hypot(camera.x-x,camera.z-z));
         ambient.update();
         const door=doorway();
+        drawDoor(dt);
         const action=rest||lift||velocity||snow.scooping()||activities.active()||settings.isOpen()?''
-          :door?(camera.inside?'出门':'进入'+door.name):closestSeat()?'坐下':'';
+          :door?((opened?'关门':'开门')+' · '+door.name):closestSeat()?'坐下':'';
         seatHint.hidden=!action;
         if(seatHint.dataset.action!==action){
           seatHint.dataset.action=action;
@@ -330,7 +361,7 @@
       }
       camera.quality=settings.quality();
       camera.visibility=settings.visibility();
-      pad.update({walking,scene:camera.inside?.id??avenueMap.id,menu:settings.isOpen(),seated:!!rest&&!rest.leaving,game:activities.active()});
+      pad.update({walking,scene:avenueMap.id,indoors:!!camera.inside,menu:settings.isOpen(),seated:!!rest&&!rest.leaving,game:activities.active()});
       studio.update(elapsed,settings.isOpen());
       device.render(camera,elapsed,actors);
     }
@@ -357,7 +388,7 @@
       if(e.repeat)return;
       if(e.code==='Enter'&&document.activeElement.tagName!=='BUTTON')enter();
     }else{
-      if(!camera.inside&&e.code==='Tab'){e.preventDefault();map.show(true);return}
+      if(e.code==='Tab'){e.preventDefault();map.show(true);return}
       if(['KeyW','KeyA','KeyS','KeyD','ControlLeft','ControlRight','Space','KeyE','KeyQ','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.code))e.preventDefault();
       if(e.repeat)return;
       if(rest&&['KeyF','Space','KeyW','KeyA','KeyS','KeyD','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.code)){
@@ -390,7 +421,7 @@
       }
       if(!e.repeat&&['KeyW','KeyA','KeyS','KeyD'].includes(e.code))music.begin();
       if(e.code==='KeyH'){company.wave();return}
-      if(e.code==='KeyR'){if(camera.inside)exitRoom();else home()}
+      if(e.code==='KeyR'){delete camera.inside;releaseRoom();home()}
       keys.add(e.code);
     }
   }
@@ -405,7 +436,7 @@
   window.addEventListener('keyup',keyUp);
   window.addEventListener('blur',releaseControls);
   window.addEventListener('pagehide',()=>{ambient.stop();company.clear()});
-  window.addEventListener('pageshow',e=>{if(e.persisted&&walking)company.enter(camera.inside?.id??avenueMap.id)});
+  window.addEventListener('pageshow',e=>{if(e.persisted&&walking)company.enter(avenueMap.id)});
   document.addEventListener('pointerlockchange',()=>{
     if(!document.pointerLockElement&&walking&&!settings.isOpen())openSettings();
   });

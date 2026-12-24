@@ -57,6 +57,17 @@ function renderer(canvas) {
     uniform float scale;
     uniform sampler2D grain;
     uniform float expanded;
+    uniform vec4 doorway;
+    uniform vec2 roomScale;
+    vec3 placed(vec3 p){
+      vec2 n=doorway.zw;
+      vec2 xz=doorway.xy+vec2(n.y,-n.x)*p.x*roomScale.x+n*(p.z-6.)*roomScale.y;
+      return vec3(xz.x,p.y,xz.y);
+    }
+    vec2 fromDoor(vec2 p){
+      vec2 n=doorway.zw,v=p-doorway.xy;
+      return vec2(dot(v,vec2(n.y,-n.x)),dot(v,n));
+    }
     vec2 groundUv(vec2 p){
       return mix(p/320.+vec2(.5,.69),p/512.+.5,expanded);
     }
@@ -136,7 +147,8 @@ function renderer(canvas) {
       col=tint*attributeScale;
       tile=tex*attributeScale;
       N=normal;
-      gl_Position=project(view*(pos-eye));
+      vec3 point=roomScale.x>0.?placed(pos):pos;
+      gl_Position=project(view*(point-eye));
     }
   `;
   const snowMark=`
@@ -186,6 +198,7 @@ function renderer(canvas) {
     uniform vec3 tintColor;
     uniform float ambient;
     uniform float interior;
+    uniform float shellDepth;
     varying vec3 world, col, N, tile;
     uniform float curb;
     // Evaluate prints in metres. A shoe would span just one texel on the light map.
@@ -310,7 +323,17 @@ function renderer(canvas) {
       float kind=tile.z;
       float absorb=1.;
       vec3 c;
-      if(interior>0. && kind< -5.5){
+      if(shellDepth>0.){
+        vec2 p=fromDoor(world.xz);
+        // Cut a real opening in the solid building and clear the sightline
+        // behind its back window. Both meshes write to the same depth buffer.
+        if(p.y<.04 && p.y> -shellDepth && abs(p.x)<4.94*abs(roomScale.x) && world.y<3.55){
+          if(p.y< -1.28 || (abs(p.x)<.925 && world.y<2.61) || world.y<.015)discard;
+        }
+      }
+      if(interior>0. && kind< -6.5){
+        c=texture2D(mirrorImage,tile.xy).rgb;
+      }else if(interior>0. && kind< -5.5){
         float t=seconds;
         float y=world.y-.28;
         float u=world.z+1.9+.06*sin(t*4.+world.z*8.)*y;
@@ -373,7 +396,7 @@ function renderer(canvas) {
         if(N.y>.64 && col.b>.66) c+=texture2D(bounce,groundUv(world.xz)).rgb*.12;
       }
       if(interior>0.){
-        if(abs(kind)<.5){
+        if(abs(kind)<.5||kind< -6.5){
           // Warm pools from pendants, cool light from the window and a
           // moving hearth reflection across the apartment floor.
           vec2 p=world.xz;
@@ -396,7 +419,11 @@ function renderer(canvas) {
           vec2 uv=abs(N.y)>.6?world.xz:vec2(world.x*N.z-world.z*N.x,world.y);
           vec3 grainTex=texture2D(grain,uv*vec2(.64,.063)).rgb-.5;
           if(world.y<.07&&N.y>.6)ao*=texture2D(bounce,vec2(.5,.75)+p/vec2(10.,24.)).r;
-          c=col*light*shade*ao*(1.+.076*grainTex.r+.08*grainTex.g);
+          if(kind< -6.5){
+            vec3 normal=normalize(N);
+            float key=max(0.,dot(normal,normalize(vec3(-.4,.87,.27))));
+            c=c*col*light*ao*(.67+.48*key+.09*normal.z);
+          }else c=col*light*shade*ao*(1.+.076*grainTex.r+.08*grainTex.g);
           c-=.64*max(c-.84,vec3(0.));
         }
       }else c=snowAir(c,d/max(dist,.001),dist,absorb);
@@ -428,6 +455,7 @@ function renderer(canvas) {
         flame=1.+cycle;
         power=(1.-cycle*cycle)*.48;
       }
+      if(roomScale.x>0.)origin=placed(origin);
       vec3 p=view*(origin-eye);
       float z=max(.1,p.z);
       float radius=bulb.x*scale/z;
@@ -435,7 +463,7 @@ function renderer(canvas) {
       gl_PointSize=min(300.,l*13.);
       gl_Position=project(p*(max(z-.085,z*.85)/z));
       if(dot(clipPlane,vec3(origin.xz,1.))<0.)gl_Position=vec4(0.,0.,2.,1.);
-      float fog=length(pos-eye)*density;
+      float fog=length(origin-eye)*density;
       float a=exp(-fog*(.28+.69*fog));
       a*=mix(1.,clamp(radius*1.32,.18,1.),1.-smoothstep(.06,.115,bulb.x));
       light=pow(tint,vec3(1.58))*a*power*(.96+.04*sin(seconds*1.5+pos.x*32.));
@@ -494,6 +522,12 @@ function renderer(canvas) {
       vec3 offset=vec3(radius,2.,radius);
       p=mod(p-eye+offset,vec3(2.*radius,18.,2.*radius))-offset;
       vec3 q=view*p;
+      if(roomScale.x<0.){
+        vec2 local=fromDoor(eye.xz+p.xz);
+        if(abs(local.x)<-5.*roomScale.x&&local.y<0.&&local.y> -12.*roomScale.y){
+          gl_Position=vec4(0.,0.,2.,1.);gl_PointSize=1.;return;
+        }
+      }
       gl_Position=project(q);
       float size=(.009+.039*pow(random.y,3.)+.013*farLayer+.024*step(.973,seed))*scale/max(q.z,.3);
       float distanceXZ=length(p.xz);
@@ -794,15 +828,19 @@ function renderer(canvas) {
       gl.deleteBuffer(room.mesh.b);
       gl.deleteBuffer(room.lights.b);
       if(room.art)gl.deleteTexture(room.art);
+      if(room.decor)gl.deleteTexture(room.decor);
       room=null;
     }
     if(model){
       room={
+        decor:model.decor?texture(model.decor,5):null,
+        type:model.type,
         mesh:buffer(model.data.array(),moving.layout),
         lights:buffer(model.lights.array(),movingLights.layout),
         art:model.art?texture(model.art,2):null
       };
       if(room.art)gl.bindTexture(gl.TEXTURE_2D,ground);
+      gl.activeTexture(gl.TEXTURE5);gl.bindTexture(gl.TEXTURE_2D,image);
     }
     oldEye=null;
   }
@@ -839,15 +877,22 @@ function renderer(canvas) {
     gl.uniformMatrix3fv(s.view,false,view);
     gl.uniform2f(s.zoom,zoomX,zoomY);
     gl.uniform1f(s.scale,(reflecting?mirrorH:canvas.height)*zoomY*.5);
+    const d=camera.building;
+    if(s.doorway&&d)gl.uniform4f(s.doorway,d.x,d.z,d.nx,d.nz);
+    if(s.roomScale){
+      const furniture=d&&(buf===room?.mesh||buf===room?.lights);
+      gl.uniform2f(s.roomScale,d?(furniture?d.width:-d.width):0,d?.length||1);
+    }
     if(s===mesh||s===reflected)gl.uniform4fv(s.mirror,mirror);
     if(s===mesh){
       gl.uniform1i(s.mirrorImage,5);
-      gl.uniform1f(s.interior,buf===room?.mesh?camera.inside.id:0);
+      gl.uniform1f(s.interior,buf===room?.mesh?room.type:0);
+      gl.uniform1f(s.shellDepth,d&&buf===world?d.depth+1.22:0);
     }
     if(s.portraits)gl.uniform1i(s.portraits,7);
     if(s.pixel)gl.uniform2f(s.pixel,1/canvas.width,1/canvas.height);
-    if(s===snow||s===resolveEdges)gl.uniform1i(s.sceneDepth,filter&&!(s===snow&&camera.inside)?8:0);
-    if(s===snow)gl.uniform1i(s.checkDepth,filter&&!camera.inside?1:0);
+    if(s===snow||s===resolveEdges)gl.uniform1i(s.sceneDepth,filter?8:0);
+    if(s===snow)gl.uniform1i(s.checkDepth,filter?1:0);
     if(s===resolveEdges){
       gl.uniform1i(s.currentFrame,6);
       gl.uniform1i(s.previousFrame,7);
@@ -917,7 +962,15 @@ function renderer(canvas) {
     // The history pass and the character material share texture unit 7.
     gl.activeTexture(gl.TEXTURE7);
     gl.bindTexture(gl.TEXTURE_2D,faces);
-    if(!camera.inside&&pickWindow(camera)){
+    function drawRoom(eye){
+      gl.activeTexture(gl.TEXTURE2);gl.bindTexture(gl.TEXTURE_2D,room.art);
+      gl.activeTexture(gl.TEXTURE5);gl.bindTexture(gl.TEXTURE_2D,room.decor||ground);
+      draw(mesh,room.mesh,gl.TRIANGLES,eye,time);
+      gl.activeTexture(gl.TEXTURE2);gl.bindTexture(gl.TEXTURE_2D,ground);
+      gl.activeTexture(gl.TEXTURE5);gl.bindTexture(gl.TEXTURE_2D,image);
+    }
+    if(camera.building)mirror.fill(0);
+    else if(pickWindow(camera)){
       const virtual={...camera},axis=mirror[0]?'x':'z',column=mirror[0]?0:6;
       virtual[axis]=-2*mirror[2]*(mirror[0]||mirror[1])-camera[axis];
       for(let i=column;i<column+3;i++)view[i]*=-1;
@@ -934,28 +987,13 @@ function renderer(canvas) {
       for(let i=column;i<column+3;i++)view[i]*=-1;
     }
     if(filter)gl.bindFramebuffer(gl.FRAMEBUFFER,sceneBuffer);
-    if(camera.inside){
-      // Render the street through the opening, then start a fresh depth
-      // layer for the room. No exterior wall or snow can cross the glass.
-      const {viewpoint:[x,y,z]}=camera.inside;
-      mirror.fill(0);
-      const street={...camera,x:x+camera.x,y:y+camera.y,z:z+camera.z};
-      drawScene(street,time,true);
-      gl.enable(gl.BLEND);
-      gl.depthMask(false);
-      gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);
-      draw(snow,flakes,gl.POINTS,street,time);
-      gl.depthMask(true);
-      gl.disable(gl.BLEND);
-      gl.clear(gl.DEPTH_BUFFER_BIT);
-      if(room.art){gl.activeTexture(gl.TEXTURE2);gl.bindTexture(gl.TEXTURE_2D,room.art)}
-      draw(mesh,room.mesh,gl.TRIANGLES,camera,time);
-      if(room.art)gl.bindTexture(gl.TEXTURE_2D,ground);
-      if(moving.count)draw(mesh,moving,gl.TRIANGLES,camera,time);
+    drawScene(camera,time);
+    if(camera.building&&room){
+      drawRoom(camera);
       gl.enable(gl.BLEND);gl.depthMask(false);gl.blendFunc(gl.ONE,gl.ONE);
       draw(sparks,room.lights,gl.POINTS,camera,time);
       gl.depthMask(true);gl.disable(gl.BLEND);
-    }else drawScene(camera,time);
+    }
     if(filter){
       gl.bindFramebuffer(gl.FRAMEBUFFER,null);
       gl.activeTexture(gl.TEXTURE7);
@@ -967,7 +1005,6 @@ function renderer(canvas) {
       oldView.set(view);
       oldEye={x:camera.x,y:camera.y,z:camera.z};
     }
-    if(camera.inside)return;
     gl.enable(gl.BLEND);
     gl.depthMask(false);
     gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);
@@ -975,20 +1012,20 @@ function renderer(canvas) {
     gl.depthMask(true);
     gl.disable(gl.BLEND);
   }
-  function drawScene(camera,time,exterior=false){
+  function drawScene(camera,time){
     gl.clear(gl.DEPTH_BUFFER_BIT);
     gl.disable(gl.DEPTH_TEST);
     draw(sky,backdrop,gl.TRIANGLES,camera,time);
     gl.enable(gl.DEPTH_TEST);
     const material=reflecting?reflected:mesh;
     draw(material,world,gl.TRIANGLES,camera,time);
-    if(!exterior&&moving.count)draw(material,moving,gl.TRIANGLES,camera,time);
+    if(moving.count)draw(material,moving,gl.TRIANGLES,camera,time);
     if(reflecting&&selfMesh.count)draw(material,selfMesh,gl.TRIANGLES,camera,time);
     gl.enable(gl.BLEND);
     gl.depthMask(false);
     gl.blendFunc(gl.ONE,gl.ONE);
     draw(sparks,lights,gl.POINTS,camera,time);
-    if(!exterior&&movingLights.count)draw(sparks,movingLights,gl.POINTS,camera,time);
+    if(movingLights.count)draw(sparks,movingLights,gl.POINTS,camera,time);
     gl.depthMask(true);
     gl.disable(gl.BLEND);
   }

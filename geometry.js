@@ -18,7 +18,7 @@ class World {
     this.s=style;this.r=randomSource(style.seed);
     this.data=new Stream();this.lights=new Stream();this.flakes=new Stream();
     this.obstacles=[];
-    this.windows=[];
+    this.windows=[];this.buildings=[];this.entrances=[];
     this.seats=[];
     this.ground=surface(2048);
     const g=this.ground;

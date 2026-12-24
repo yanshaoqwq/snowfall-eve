@@ -6,3 +6,6 @@ node_modules/
 /dist/
 /references.html
 /references.jpg
+.wrangler/
+.dev.vars*
+.env*

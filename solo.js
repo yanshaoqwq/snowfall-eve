@@ -1,6 +1,6 @@
 'use strict';
 
-// Static hosts run the same game logic locally instead of opening a socket.
+// Offline fallback keeps activities playable while the public square reconnects.
 function soloActivities(sync){
   const games={bells:createBellsGame(),cocoa:createCocoaGame()};
   let current='',timer=0;

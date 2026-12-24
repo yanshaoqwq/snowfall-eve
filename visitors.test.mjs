@@ -6,6 +6,7 @@ import { readFileSync } from 'node:fs';
 import { runInNewContext } from 'node:vm';
 import { setTimeout as delay } from 'node:timers/promises';
 import { WebSocket } from 'ws';
+import { createTown } from './town-server.mjs';
 import { shareTown } from './visitors.mjs';
 
 async function until(check){
@@ -245,4 +246,25 @@ test('public rooms cap entry, isolate games, seats and snow, and keep the room t
   c.close();
   await until(()=>a.rooms.list.length===2);
   assert.deepEqual(a.rooms.list,[[1,1],[2,1]]);
+});
+
+test('public square keeps all visitors on the same map and ignores room switches',()=>{
+  const clients=new Set(),hub=createTown(clients,{publicSquare:true,roomSize:40});
+  function join(id,x){
+    const messages=[];
+    const socket={readyState:1,send:text=>messages.push(JSON.parse(text)),messages};
+    clients.add(socket);
+    hub.connect(socket,id);
+    socket.receive(JSON.stringify({type:'move',scene:1,x,z:-25,y:1.62,yaw:0}));
+    return socket;
+  }
+  const a=join(2,18),b=join(3,19);
+  a.receive(JSON.stringify({type:'room',id:7}));
+  for(const s of clients)s.receive(JSON.stringify({type:'activity',name:'bells',payload:{type:'join'}}));
+  hub.tick();
+  assert.equal(a.room,b.room);
+  assert.equal(a.messages.findLast(m=>m.type==='guests').guests[0].x,19);
+  assert.equal(b.messages.findLast(m=>m.type==='activity').state.players.length,2);
+  clients.delete(b);b.depart();hub.tick();
+  assert.equal(a.messages.findLast(m=>m.type==='guests').guests.length,0);
 });

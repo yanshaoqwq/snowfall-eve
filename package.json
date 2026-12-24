@@ -10,5 +10,8 @@
   },
   "dependencies": {
     "ws": "^8.23.4"
+  },
+  "devDependencies": {
+    "wrangler": "4.172.1"
   }
 }

@@ -4,7 +4,7 @@ import {readFileSync} from 'node:fs';
 import {runInNewContext} from 'node:vm';
 
 const source=['renderer.js','geometry.js','town.js','interiors.js'].map(file=>
-  readFileSync(new URL(file,import.meta.url),'utf8').replace('export function furnishRoom','function furnishRoom')
+  readFileSync(new URL(file,import.meta.url),'utf8').replaceAll('export ','')
 ).join('\n');
 const noop=()=>{};
 const brush={
@@ -14,11 +14,21 @@ const brush={
   createLinearGradient:()=>({addColorStop:noop}),createRadialGradient:()=>({addColorStop:noop})
 };
 const document={createElement:()=>({getContext:()=>brush})};
-const furnish=runInNewContext(source+'\nfurnishRoom',{document});
+const {furnish,furniture}=runInNewContext(source+'\n({furnish:furnishRoom,furniture})',{document});
+function models(kind){
+  const items={};
+  for(const [slot,name] of furniture[kind].entries()){
+    const bin=readFileSync(new URL('./decor/'+name+'.bin',import.meta.url));
+    items[name]={slot,data:bin.buffer.slice(bin.byteOffset,bin.byteOffset+bin.byteLength)};
+    assert.ok(readFileSync(new URL('./decor/'+name+'.jpg',import.meta.url)).length>1000);
+  }
+  return {items};
+}
 
-for(const [id,name,seats] of [[3,'apartment',4],[4,'cafe',6],[5,'church',16]]){
+for(const [id,name,seats] of [[3,'home',4],[4,'cafe',6],[5,'church',16],[100,'clock',16],[10,'books',2],[8,'toys',1],[9,'inn',2],[11,'tea',8],[18,'gifts',2],[17,'bakery',4],[31,'flowers',3]]){
   test(name+' has usable seats, a walkable entrance, and finite geometry',()=>{
-    const room=furnish(id);
+    const room=furnish(id,name,models(name));
+    assert.ok(room.data.n>furnish(id,name).data.n);
     assert.equal(room.seats.length,seats);
     assert.ok(room.data.n>0&&room.data.n%36===0);
     assert.ok(room.data.array().every(Number.isFinite));

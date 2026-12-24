@@ -14,7 +14,7 @@ function mobileControls({canvas,look,press,release,settings}){
     '<span>'+name+'</span></button>';
   pad.innerHTML=
     button('settings','设置','M3 7h5m4 0h9M3 17h10m4 0h4M8 7a2 2 0 1 0 4 0a2 2 0 1 0-4 0M13 17a2 2 0 1 0 4 0a2 2 0 1 0-4 0')+
-    (document.documentElement.hasAttribute('data-static')?'':button('KeyH','招手'))+
+    button('KeyH','招手')+
     button('Tab','地图','M3 6l6-3 6 3 6-3v15l-6 3-6-3-6 3ZM9 3v15m6-12v15')+
     '<div class="touch-move">'+
     button('ShiftLeft','奔跑','M5 12l7-7 7 7M5 19l7-7 7 7')+
@@ -43,11 +43,11 @@ function mobileControls({canvas,look,press,release,settings}){
   if(guide)guide.innerHTML='<h3>触控操作</h3><dl>'+
     '<div><dt>移动 / 环视</dt><dd>左侧摇杆 / 滑动画面</dd></div>'+
     '<div><dt>慢步 / 奔跑</dt><dd>轻推摇杆 / 点奔跑切换</dd></div>'+
-    '<div><dt>室内</dt><dd>门边点进门或出门</dd></div><div><dt>长椅</dt><dd>走近点坐下，推动摇杆起身</dd></div>'+
+    '<div><dt>室内</dt><dd>点开门，再用摇杆走进去</dd></div><div><dt>长椅</dt><dd>走近点坐下，推动摇杆起身</dd></div>'+
     '<div><dt>捧雪</dt><dd>按住直到揉成雪球</dd></div>'+
     '<div><dt>抛雪</dt><dd>按住蓄力，滑动瞄准，松开抛出</dd></div>'+
     '<div><dt>玻璃街区地图</dt><dd>按住地图查看</dd></div></dl>'+
-    '<h3>街区小游戏'+(document.documentElement.hasAttribute('data-static')?' · 单人版':'')+'</h3>'+
+    '<h3>街区小游戏</h3>'+
     '<dl><div><dt>加入 / 离开</dt><dd>靠近摊位点加入</dd></div>'+
     '<div><dt>铜铃</dt><dd>按顺序抛雪敲铃，点重听再听一遍</dd></div>'+
     '<div><dt>热可可</dt><dd>左侧换单，右侧选料，光点进金区制作</dd></div>'+
@@ -123,23 +123,23 @@ function mobileControls({canvas,look,press,release,settings}){
   window.addEventListener('pagehide',clear);
   document.addEventListener('visibilitychange',()=>{if(document.hidden)clear()});
   api.update=state=>{
-    const {walking,menu,game,scene}=state;
-    const next=walking&&!menu?scene+'-'+game:'';
+    const {walking,menu,game,scene,indoors}=state;
+    const next=walking&&!menu?scene+'-'+indoors+'-'+game:'';
     if(next!==mode||seated!==!!state.seated){
       // Keep the stick down while standing up, so movement carries on.
-      if(next!==mode||state.seated)clear();
+      if(!next||!mode||state.seated||game||pad.dataset.game)clear();
       mode=next;
       pad.hidden=!next;
       seated=!!state.seated;
       rising=false;
       map.hidden=scene!==1||!!game;
       pad.dataset.game=game;
-      pad.classList.toggle('indoors',scene>=3);
+      pad.classList.toggle('indoors',indoors);
       pad.classList.toggle('seated',seated);
       app.dataset.touchGame=game;
     }
     if(!next)return;
-    const label=seated?'起身':game?'离开':seat&&!seat.hidden?(seat.dataset.action?.startsWith('进入')?'进门':seat.dataset.action||'坐下'):
+    const label=seated?'起身':game?'离开':seat&&!seat.hidden?(seat.dataset.action?.split(' · ')[0]||'坐下'):
       Array.prototype.some.call(prompts,el=>!el.hidden)?'加入':'互动';
     if(action.textContent!==label)action.textContent=label;
     if(action.parentNode.disabled!==(label==='互动'))action.parentNode.disabled=label==='互动';

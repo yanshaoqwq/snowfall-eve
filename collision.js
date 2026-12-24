@@ -180,3 +180,47 @@ function walkingSurface(area,obstacles){
     }
   };
 }
+
+// The entrance fixes the room's orientation in the street grid. Furniture,
+// seats, feet and other visitors all use the same metre scale and origin.
+function streetPoint(d,x,z){
+  const depth=(z-6)*d.length;
+  return {x:d.x+d.nz*x*d.width+d.nx*depth,z:d.z-d.nx*x*d.width+d.nz*depth};
+}
+function roomPoint(d,p){
+  const x=p.x-d.x,z=p.z-d.z;
+  return {x:(x*d.nz-z*d.nx)/d.width,z:6+(x*d.nx+z*d.nz)/d.length};
+}
+function roomSurface(d,model){
+  const walls=model.obstacles.slice();
+  for(const s of [-1,1]){
+    const x=s*2.95;
+    walls.push([x-2.28,5.67,x+2.28,6.37]);
+  }
+  const solve=walkingSurface({id:1,maxX:4.64,far:-5.59,front:6.52},walls);
+  const seats=model.seats.map(seat=>({...streetPoint(d,seat.x,seat.z),yaw:seat.yaw-d.angle,id:1024+d.id*32+seat.id}));
+  return {door:d,seats,solve};
+}
+function walkThrough(camera,dx,dz,street,room,passable){
+  if(!room){street(camera,dx,dz);return}
+  const d=room.door;
+  const steps=Math.ceil(Math.hypot(dx,dz)/.065)||1;
+  const u=(dx*d.nz-dz*d.nx)/steps/d.width,v=(dx*d.nx+dz*d.nz)/steps/d.length;
+  for(let i=0;i<steps;i++){
+    const p=roomPoint(d,camera);
+    const throat=passable&&p.z<=6+.34/d.length&&Math.abs(p.x)<=.65&&Math.abs(p.x+u)<=.65;
+    if(!camera.inside&&!throat){
+      street(camera,dx/steps,dz/steps);
+      continue;
+    }
+    if(p.z>=5.65&&throat){
+      p.x+=u;p.z+=v;
+    }else{
+      room.solve(p,u,v);
+      if(p.z>5.74&&!throat)p.z=Math.max(5.74,Math.min(roomPoint(d,camera).z,p.z));
+    }
+    Object.assign(camera,streetPoint(d,p.x,p.z));
+    if(p.z<6)camera.inside=d;
+    else delete camera.inside;
+  }
+}

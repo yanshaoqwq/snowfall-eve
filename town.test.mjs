@@ -11,10 +11,62 @@ const drawingContext = {
   createRadialGradient() { return { addColorStop() {} }; },
 };
 const context = createContext({ testSurface: () => drawingContext });
-for (const file of ['renderer.js', 'geometry.js', 'textures.js', 'architecture.js', 'town.js', 'festival.js','districts.js']) {
+for (const file of ['renderer.js', 'geometry.js', 'collision.js', 'textures.js', 'architecture.js', 'town.js', 'festival.js','districts.js']) {
   runInContext(readFileSync(new URL(file, import.meta.url), 'utf8'), context, { filename: file });
 }
 runInContext('surface = testSurface', context);
+
+function checkDoors(scene,world){
+  // Flood-fill the walkable map from spawn. Use the padded rectangles
+  // conservatively, then run the actual walking solver for the last metre.
+  const scale=4,width=2*scene.maxX*scale+1,length=(scene.front-scene.far)*scale+1;
+  const grid=new Uint8Array(width*length),queue=new Int32Array(grid.length);
+  const X=x=>(x+scene.maxX)*scale,Z=z=>(z-scene.far)*scale;
+  const key=(x,z)=>Math.round(X(x))+width*Math.round(Z(z));
+  for(const [l,k,r,f] of world.obstacles){
+    const left=Math.max(0,Math.ceil(X(l))),right=Math.min(width-1,Math.floor(X(r)));
+    if(left>right)continue;
+    for(let j=Math.max(0,Math.ceil(Z(k)));j<=Math.min(length-1,Math.floor(Z(f)));j++){
+      grid.fill(1,j*width+left,j*width+right+1);
+    }
+  }
+  let tail=1;
+  queue[0]=key(...scene.start);
+  grid[queue[0]]=2;
+  function visit(i){
+    if(grid[i]===0){grid[i]=2;queue[tail++]=i}
+  }
+  for(let i=0;i<tail;i++){
+    const p=queue[i];
+    if(p%width)visit(p-1);
+    if((p+1)%width)visit(p+1);
+    visit(p-width);visit(p+width);
+  }
+  const {roomSurface,walkThrough}=runInContext('({roomSurface,walkThrough})',context);
+  const clear=new Set(),walk=runInContext('walkingSurface',context)(scene,world.obstacles);
+  for(const d of world.entrances){
+    const {nx,nz,x,z}=d,cam={x:x+nx*1.25,z:z+nz*1.25};
+    if(grid[key(cam.x,cam.z)]!==2)continue;
+    walk(cam,-1.4*nx,-1.4*nz);
+    const depth=(cam.x-x)*nx+(cam.z-z)*nz;
+    if(depth<-.1||depth>.26)continue;
+    const room=roomSurface(d,{seats:[],obstacles:[]});
+    const step=sign=>{
+      const start={...cam};
+      walkThrough(cam,nx*sign*.06,nz*sign*.06,walk,room,true);
+      assert.ok(Math.hypot(cam.x-start.x,cam.z-start.z)<.06001,'unexpected displacement at '+d.id);
+    };
+    for(let i=0;i<40;i++)step(-1);
+    assert.equal(cam.inside?.id,d.id);
+    for(let i=0;i<45;i++)step(1);
+    assert.equal(cam.inside,undefined);
+    clear.add(d.id);
+  }
+  assert.equal(new Set(world.buildings.map(b=>b.id)).size,world.buildings.length);
+  assert.deepEqual(Array.from(world.buildings).filter(b=>!clear.has(b.id)).map(b=>b.id),[]);
+  assert.ok(clear.size>=95);
+  assert.ok(world.buildings.filter(b=>['cafe','books','tea','gifts','toys','flowers','bakery'].includes(b.kind)).length>clear.size*.8);
+}
 
 function checkAvenuePaths(scene,world) {
   const {market,church,cafe,fire,bells,cocoa,park,arcade,cottages}=scene.views;
@@ -79,6 +131,7 @@ for (const id of [0, 1, 2]) {
     assert.ok(!world.obstacles.some(([l,k,r,f]) => x > l && x < r && z > k && z < f));
     assert.ok(world.obstacles.some(([l,k,r,f]) => r-l>14 && Math.abs((l+r)/2)<20 && k<-126 && f>scene.far));
     if(id===1){
+      await t.test('at least one door of each building is reachable from spawn',()=>checkDoors(scene,world));
       await t.test('all glass district views and six through streets are clear',()=>checkStreetNetwork(scene,world));
       await t.test('landmarks and activities connect to the street network',()=>checkAvenuePaths(scene,world));
     }

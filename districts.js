@@ -3,6 +3,8 @@
 // The outer blocks can be approached from every side. Use the window atlas
 // for the upper floors and spend the extra geometry on the shop fronts.
 function snowBlock(g,x,z,w,d,levels,shop,roof=false){
+  const kind=shop?shopTypes[shop-4]:['gifts','inn','tea','toys'][g.buildings.length%4];
+  const venue=address(g,x,z,kind,w,d);
   const h=3.7+3.11*levels;
   const wall=[0x776b65,0x607389,0x71504b,0x425666,0x847e72][Math.floor(g.r()*5)];
   const awning=[0x396d62,0x984335,0x5b3a39,0x2c4a62][shop%4];
@@ -57,6 +59,8 @@ function snowBlock(g,x,z,w,d,levels,shop,roof=false){
       panel(u,entry?1.42:1.72,.043,entry?1.65:bay*(store?.91:.61),
         entry?2.82:store?2.61:1.68,entry?11:store?(i%2===0?3:14):(i%3===1?1:0),.91);
       if(entry){
+        const [dx,,dz]=at(u,0,.44);
+        threshold(venue,dx,dz,side,side?0:dir);
         box(u,.09,.37,2.04,.18,.87,slate);
         box(u,2.93,.43,2.34,.13,.93,iron);
         g.point(...at(u,2.84,.81),0xffcc86,.163,1.09);
