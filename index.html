@@ -119,8 +119,16 @@
                 <input id="reverb" aria-label="音乐混响" type="range" min="0" max="100" step="1" value="42">
               </div>
             </div>
-            <label class="option" for="bellVolume">市集铜铃 <output id="bellValue" for="bellVolume">45%</output></label>
-            <input id="bellVolume" type="range" min="0" max="100" step="5" value="45">
+            <div class="mixer">
+              <div>
+                <label class="option" for="bellVolume">市集铜铃 <output id="bellValue" for="bellVolume">45%</output></label>
+                <input id="bellVolume" type="range" min="0" max="100" step="5" value="45">
+              </div>
+              <div>
+                <label class="option" for="ambience">环境音 <output id="ambienceValue" for="ambience">35%</output></label>
+                <input id="ambience" type="range" min="0" max="100" step="5" value="35">
+              </div>
+            </div>
             <button hidden type="button" id="gift" aria-pressed="false">
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 8h20v4H2zM4 12v9h16v-9M12 8v13M12 8C3 8 4 3 7 3c2 0 4 3 5 5 1-2 3-5 5-5 3 0 4 5-5 5Z"/></svg>
               作者的礼物 <span>拆开听听</span>
