@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#14233b">
   <title>雪落之夜 · Snowfall Eve</title>
-  <link rel="stylesheet" href="style.css?v=714880faed23">
+  <link rel="stylesheet" href="style.css?v=f6628e78e36d">
   <link rel="stylesheet" href="mobile.css?v=d6e2c8f28c8d">
   <link rel="icon" href="snow.svg">
 </head>
@@ -56,6 +56,7 @@
             <div id="meetOptions" hidden>
               <label>昵称<input id="nickname" maxlength="12" placeholder="街上旅人" autocomplete="off"></label>
               <label>约见地点<select id="meeting"><option value="">不约地点</option></select></label>
+              <label>雪伙伴<select id="buddy"><option value="0">独自散步</option></select></label>
               <label>公共房间<select id="townRoom"><option value="0">自动分配</option></select></label>
               <span id="roomCount" role="status">开始漫步后联机</span>
               <small>同区域可见 · 按 H 招手 · 地图上看约见点</small>
@@ -77,6 +78,7 @@
               </button>
             </div>
             <label class="option">星灯接力 · 显示路线和星靶<input type="checkbox" id="showRelay" checked></label>
+            <label class="option">雪伙伴 · 雪堆、提示和跟随<input type="checkbox" id="showBuddies" checked></label>
             <label class="option">节日灯会 · 报时、烟花和提示<input type="checkbox" id="showEve" checked></label>
             <div class="option"><span id="quality-label">画质</span>
               <div class="choices" role="radiogroup" aria-labelledby="quality-label">
@@ -197,6 +199,7 @@
     <aside id="chat" aria-label="街区聊天">
       <button type="button" id="chatButton" aria-expanded="false" aria-controls="composer">聊天 <kbd>Enter</kbd></button>
       <button type="button" id="talk" aria-pressed="false" hidden></button>
+        <small id="appleStatus" hidden></small>
       <small id="speaking" hidden></small>
       <div id="messages" role="log" aria-live="polite" aria-relevant="additions"></div>
       <form id="composer" hidden autocomplete="off">
@@ -216,28 +219,29 @@
   <script src="renderer.js?v=1a260afc427f"></script>
   <script src="geometry.js?v=4475b9816378"></script>
   <script src="architecture.js?v=0b1a98f0d6d1"></script>
-  <script src="town.js?v=a51949401b70"></script>
+  <script src="town.js?v=4764a4aea9ec"></script>
   <script src="festival.js?v=665ee00bca72"></script>
   <script src="districts.js?v=efbfc7768761"></script>
   <script src="collision.js?v=a7d53c2f099c"></script>
-  <script src="snowplay.js?v=30da3e4910f5"></script>
+  <script src="snowplay.js?v=c67389e19858"></script>
   <script src="bells.js?v=fc2f0e0d62cb"></script>
   <script src="cocoa.js?v=7dac869d9d7f"></script>
   <script src="activities.js?v=bbef8b2862cd"></script>
-  <script src="relay.js?v=204d70d230e2"></script>
-  <script src="starwalk.js?v=4e08d86c5a44"></script>
+  <script src="relay.js?v=8ae13d880f01"></script>
+  <script src="starwalk.js?v=8ba0e7b7dd67"></script>
+    <script src="buddies.js?v=c5f78accab0b"></script>
   <script src="eve.js?v=61429b5099eb"></script>
   <script src="portraits.js?v=5580bd7b57b3"></script>
   <script src="character.js?v=fca17c3f57f8"></script>
   <script src="solo.js?v=5cb50d072f93"></script>
-  <script src="company.js?v=6f71eb84f443"></script>
+  <script src="company.js?v=6b677cc7acca"></script>
   <script src="voice.js?v=1e84406eda55"></script>
-  <script src="map.js?v=b212f7ebfe7c"></script>
+  <script src="map.js?v=ae22132c79db"></script>
   <script src="music.js?v=e7b5309db1ce"></script>
   <script src="settings.js?v=98bd760c9ec0"></script>
   <script src="wardrobe.js?v=a186e67819fd"></script>
   <script src="frost.js?v=4d345a53f77a"></script>
   <script src="mobile.js?v=4484fbcde9fc"></script>
-  <script src="main.js?v=cd2c751afe18"></script>
+  <script src="main.js?v=f1cdb46ea073"></script>
 </body>
 </html>

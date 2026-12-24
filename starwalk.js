@@ -117,10 +117,15 @@ function starWalk(camera,send,flash){
       }
     }
   }
-  function update(g,show){
+  function update(g,show,request){
     const time=now(),t=time*.001;
     if(!online&&rules.reset(state,time))changed();
-    card.hidden=!show||hidden;
+    const localTask=request&&(hidden||state.finish===null);
+    card.hidden=!show||hidden&&!localTask;
+    if(localTask){
+      title.textContent=request[0];hint.textContent=request[1];
+      lastTime=0;
+    }
     if(camera.inside||hidden)return;
     if(state.finish!==null){
       if(!reduced.matches)celebrate(g,(time-state.finish)*.001);
@@ -146,7 +151,7 @@ function starWalk(camera,send,flash){
       const cost=d<5?d:d+(tracked!==null&&tracked!==goal.i?500:0);
       if(cost<nearest){nearest=cost;guide=goal}
     }
-    if(!guide||time<lastTime)return;
+    if(localTask||!guide||time<lastTime)return;
     lastTime=time+100;
     const dx=guide.x-camera.x,dz=guide.z-camera.z,dist=Math.hypot(dx,dz);
     const a=Math.atan2(dx,-dz)-camera.yaw;

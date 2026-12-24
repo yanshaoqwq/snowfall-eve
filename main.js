@@ -70,16 +70,20 @@ function mouseLook(turn){
   const activities=createActivities({camera,flash,send:(name,payload)=>company.send(name,payload)});
   const relay=starWalk(camera,id=>company.relay(id),flash);
   const voice=nearbyVoice(camera,flash,'./voice-input.js?v=01086d4e90da');
-  const company=visitors(camera,(shot,id)=>snow.receive(shot,id),activities.sync,seatTaken,flash,displayMessage,clearChat,relay.sync,voice);
+  const company=visitors(camera,(shot,id)=>snow.receive(shot,id),activities.sync,seatTaken,flash,displayMessage,clearChat,relay.sync,voice,
+    message=>apples.sync(message));
+  const apples=peaceApples(camera,company,flash);
   const festival=eveShow(camera,company,ambient,relay.now);
   actors.paintSelf=company.paintSelf;
-  const map=streetMap(camera,company,relay);
+  const buddies=snowBuddies(camera,company,flash);
+  const map=streetMap(camera,company,relay,buddies);
   const snow=createSnowplay({
     camera,canvas,flash,onThrow:company.throwBall,
-    targets:()=>[...relay.targets(),...activities.targets(),...company.targets()],
+    targets:()=>[...relay.targets(),...buddies.targets(),...apples.targets(),...activities.targets(),...company.targets()],
     onImpact(id,hit){
       if(id==='self'){frostOnLens();company.mark(hit);flash('啪，接到一个雪球')}
-      else if(!relay.hit(id)&&!activities.hit(id))flash('雪球落在了朋友身上');
+      else if(id==='golden-hare')company.apple('hunt');
+      else if(!buddies.hit(id)&&!relay.hit(id)&&!activities.hit(id))flash('雪球落在了朋友身上');
     }
   });
   const pad=mobileControls({canvas,settings:openSettings,
@@ -555,14 +559,18 @@ function mouseLook(turn){
         const door=doorway();
         drawDoor(dt);
         const action=rest||lift||velocity||snow.scooping()||activities.active()||settings.isOpen()?''
-          :door?((opened?'关门':'开门')+' · '+door.name):nearbyBed()?'躺下':closestSeat()?(touch?'坐下':'坐下 · Z 躺下'):'';
+          :door?((opened?'关门':'开门')+' · '+door.name):apples.prompt()||
+            (nearbyBed()?'躺下':closestSeat()?(touch?'坐下':'坐下 · Z 躺下'):'');
         seatHint.hidden=!action;
         if(seatHint.dataset.action!==action){
           seatHint.dataset.action=action;
           seatHint.lastChild.textContent=' '+action;
         }
         if(!camera.inside)activities.update(dt,actors);
-        relay.update(actors,!camera.inside&&!settings.isOpen()&&composer.hidden&&!activities.active()&&!rest);
+        const guide=!camera.inside&&!settings.isOpen()&&composer.hidden&&!activities.active()&&!rest;
+        const chase=apples.update(dt,actors,guide,buddies.animal);
+        const task=buddies.update(dt,actors,slide,guide,snow.ready());
+        relay.update(actors,guide,chase||task);
         company.update(dt,actors);
         if(!camera.inside)snow.update(dt,actors);
         map.draw();
@@ -630,6 +638,7 @@ function mouseLook(turn){
       if(!rest&&e.code==='KeyF'){
         const door=doorway();
         if(door&&!activities.active()&&!lift&&!velocity&&!snow.scooping()){openDoor(door);return}
+        if(!activities.active()&&!lift&&!velocity&&!snow.scooping()&&apples.act())return;
         const bed=nearbyBed();
         if(bed){lieDown(bed);return}
         const seat=closestSeat();
