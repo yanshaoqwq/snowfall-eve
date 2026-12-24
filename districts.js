@@ -300,6 +300,7 @@ function outskirts(g){
     for(let j=-11;j<=11;j++){
       const u=j*20+g.r()*3,near=214+g.r()*7;
       const axis=across?119:sign>0?108:104;
+      if(across&&sign>0&&Math.abs(u)<61)continue;
       if(Math.abs(u)<11||Math.abs(Math.abs(u)-axis)<13)continue;
       const h=7+g.r()*18;
       box(u,h*.5,near+7,17,h,14,slate);
@@ -315,7 +316,7 @@ function outskirts(g){
     // Let the roads continue past the walking limit, with receding
     // streetlights, staggered stands of firs and low wooded ridges.
     for(const axis of (across?[-119,0,119]:[-104,0,108])){
-      if(across&&axis===0&&sign<0)continue;
+      if(across&&axis===0)continue;
       for(let i=0;i<8;i++)for(const dir of [-1,1]){
         const v=204+i*13.4,u=axis+dir*6.65;
         box(u,2.44,v,.105,4.88,.105,slate);
@@ -348,4 +349,45 @@ function outerDistricts(g){
   neighbourhoods(g);
   streetside(g);
   outskirts(g);
+  harbour(Object.assign(Object.create(g),{r:randomSource(429)}));
+}
+
+// South quay. Keep the line of sight from the end of the main street open.
+function harbour(g){
+  g.face([-54,.035,193],[54,.035,193],[54,.035,236],[-54,.035,236],0x172943,-4,[0,1,0]);
+  g.box(0,.16,192.4,108,.32,1.2,iron);
+  g.box(0,.35,192.4,108,.13,1.24,ice);
+  for(let i=-13;i<=13;i++){
+    const x=i*4;
+    g.box(x,.64,192.1,.22,.94,.22,iron);
+    g.box(x,1.14,192.1,.28,.09,.28,ice);
+    if(i%3===0){
+      g.box(x,.92,191.98,.12,.17,.07,white,1);
+      g.point(x,.92,191.87,0xffbd69,.12,.95);
+      g.pool(x,191,2,3,'#ffc486',.61);
+    }
+    if(i<13)for(const y of [.58,.98])g.rod([x,y,192.1],[x+4,y,192.1],.036,iron,6);
+  }
+  g.block(0,192.26,108,.46,1.12);
+  g.box(0,.58,238,111,1.2,7,0x303346);
+  g.box(0,1.23,238,111,.18,7.2,ice);
+  g.box(12,.64,231,14,1.3,10,iron);
+  g.box(12,1.32,231,14.1,.21,10,ice);
+  fir(g,12,232,21,3);
+  for(let i=-5;i<=5;i++){
+    const x=10*i;
+    if(i===1)continue;
+    const h=6+1.3*Math.cos(i*7.73),z=242;
+    g.box(x,h/2,z,9,h,10,i%2?0x713738:0x8c4d3b);
+    g.face([x-4.5,h,z-5],[x+4.5,h,z-5],[x,h+2.65,z-5],null,0x73372e);
+    for(const side of [-1,1]){
+      const u=x+side*4.88;
+      g.face([x,h+2.76,z-5.4],[u,h,z-5.4],[u,h,z+5.4],[x,h+2.76,z+5.4],ice,0,[side*.49,.88,0]);
+      for(let k=0;k<18;k++)g.point(x+side*k*.27,h+2.66-k*.153,z-5.48,0xffb75b,.069,.93);
+    }
+    for(let k=-1;k<=1;k++)g.panel(x+k*2.49,3.36,z-5.06,1.75,2.73,1,0,1.34);
+    g.point(x,2.2,235,0xffaf63,.37,1.5);
+    g.glow(x,2.4,235,0xff7742,12,.32);
+  }
+  for(let j=-17;j<=17;j++)g.point(j*3,1.11,234.38,0xffb469,.1,.98);
 }

@@ -6,6 +6,8 @@
 
 在线版可单人游玩。和朋友联机时，请按下方说明启动小镇服务器。
 
+[港湾圣诞树](https://yanshaoqwq.github.io/snowfall-eve/?scene=1&walk=1&view=harbour) · [雪中教堂](https://yanshaoqwq.github.io/snowfall-eve/?scene=1&walk=1&view=chapel) · [市集摊位](https://yanshaoqwq.github.io/snowfall-eve/?scene=1&walk=1&view=stalls)
+
 ## 运行
 
 建议用 Node.js 22 和支持 WebGL 的浏览器。在项目根目录执行
@@ -52,7 +54,7 @@ npm start
 
 ## 静态发布
 
-执行 `npm run build` 生成 `dist/pages/`。将这个目录的内容发布到 GitHub Pages 即可体验三个场景、玩雪、长椅和单人小游戏。静态版在浏览器内运行同一套游戏规则，支持仓库子路径。多人同步使用上面的 Node.js 服务。本地参考图和可选彩蛋曲不会被复制到静态目录。
+执行 `npm run build` 生成 `dist/pages/`。将这个目录的内容发布到 GitHub Pages 即可体验三个场景、玩雪、长椅和单人小游戏。静态版在浏览器内运行同一套游戏规则，支持仓库子路径。多人同步使用上面的 Node.js 服务。本地参考图不会被复制到静态目录。构建时会检查下方指定的礼物曲。
 
 ## 玻璃街区
 
@@ -71,7 +73,7 @@ npm start
 
 开始漫步时音乐淡入。通过直达链接进入时，点击画面或按移动键开始播放。Esc 设置里可以调节背景音乐的音量和空间混响，混响默认为 42%，拉到 0% 即可关闭。浏览器会记住上述设置。
 
-**可选彩蛋「作者的礼物」**　如果服务器项目根目录存在 `SMEE,SONO MAKERS - 星座の見分け方は.mp3`，刷新后在 Esc 设置的「音乐」区会出现礼物按钮。点击后用这首歌替换普通歌单并单曲循环，再点一次恢复歌单。该 MP3 不随项目分发。放入后，连接该服务器的玩家也能播放它。
+**可选彩蛋「作者的礼物」**　如果服务器项目根目录存在 `SMEE,SONO MAKERS - 星座の見分け方は.mp3`，刷新后在 Esc 设置的「音乐」区会出现礼物按钮。点击后用这首歌替换普通歌单并单曲循环，再点一次恢复歌单。构建静态站点时，若根目录有此文件，会作为 music/gift.mp3 一起发布。移走原文件后重新构建会移除输出目录内的礼物曲。
 
 三首 MP3 随项目提供，作者均为 Kevin MacLeod（incompetech.com）。原录音按 [Creative Commons Attribution 4.0](https://creativecommons.org/licenses/by/4.0/) 授权，未剪辑，播放时做音量渐变与可调混响。发布时请保留署名和许可链接。
 

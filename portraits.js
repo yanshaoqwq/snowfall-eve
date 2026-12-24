@@ -22,17 +22,30 @@ function decodeFace(buffer){
 }
 let faceMesh;
 async function loadPortrait(){
+  // Old loopback servers can still serve updated JS with a stale file list.
+  const local=['127.0.0.1','localhost'].includes(location.hostname);
+  async function asset(name){
+    let response=await fetch(name);
+    if(local&&response.status===404){
+      response=await fetch('https://yanshaoqwq.github.io/snowfall-eve/'+name,{referrerPolicy:'no-referrer'});
+    }
+    if(!response.ok)throw Error(name+' unavailable');
+    return response;
+  }
+  const [data,png]=await Promise.all([asset('face.bin'),asset('face.png')]);
+  const mesh=decodeFace(await data.arrayBuffer());
   const atlas=new Image();
-  atlas.src='face.png';
-  const response=await fetch('face.bin');
-  if(!response.ok)throw Error('Face mesh unavailable');
-  const mesh=decodeFace(await response.arrayBuffer());
-  await atlas.decode();
+  const url=URL.createObjectURL(await png.blob());
+  try{atlas.src=url;await atlas.decode()}finally{URL.revokeObjectURL(url)}
   mesh.atlas=atlas;
   faceMesh=mesh;
   return atlas;
 }
-const portraitReady=typeof Image==='function'?loadPortrait().catch(e=>console.warn(e)):null;
+const portraitReady=typeof Image==='function'?loadPortrait().catch(error=>{
+  console.warn(error);
+  const hint=document.querySelector('.studio small');
+  if(hint)hint.textContent='脸部加载失败，请刷新或重启本地服务';
+}):null;
 
 function portraitTexture(gl,unit){
   const texture=gl.createTexture();
