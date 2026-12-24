@@ -349,7 +349,7 @@ export function createTown(clients,{roomSize=24,publicSquare=false,appleBasket={
     const rows=people.map(s=>{
       s.marks=s.marks.filter(m=>now-m.at<12000);
       const marks=s.marks.map(m=>({angle:m.angle,y:m.y,age:(now-m.at)/1000}));
-      return {...s.pose,marks,wave:Math.max(0,((s.waveUntil||0)-now)/1000)};
+      return {...s.pose,held:s.apple||undefined,marks,wave:Math.max(0,((s.waveUntil||0)-now)/1000)};
     });
     for(const [i,s] of people.entries()){
       s.audible=null;

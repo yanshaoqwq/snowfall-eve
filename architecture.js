@@ -8,6 +8,7 @@ function facade(g,x,z,side,width,floors,type,sign,shop,venue) {
   const cols=Math.round(width/(type===1?2.72:3.23)), bay=width/cols;
   const wall=type===1?0x61778a:0x8995a2;
   const tower=type===1 && floors>=9 && g.s.id===1;
+  const curtain=tower&&z< -21&&Math.abs(x)<56;
   const height=4.05+floors*3.12;
   let entrance;
   block(0,.06,width,.12,3.3);
@@ -71,8 +72,9 @@ function facade(g,x,z,side,width,floors,type,sign,shop,venue) {
     if(tower){
       // Recessed curtain wall between projecting fins and a lit cornice.
       const axis=u-.5*bay;
-      box(axis,height*.5+2,.41,.22,height-3.85,.54,0xb6b9b5);
-      box(axis+.026,height*.5+2,.689,.054,height-3.85,.023,0xe8e6d8);
+      const fin=curtain&&i%3!==0?.14:.54;
+      box(axis,height*.5+2,.18+fin*.5,curtain?.106:.22,height-3.85,fin,curtain?0x37516a:0xb6b9b5);
+      box(axis+.026,height*.5+2,.19+fin,.054,height-3.85,.023,curtain?0x81bce0:0xe8e6d8);
       box(axis,2,.29,.32,4,.68,0xc5bba5);
       box(u,3.02,.86,bay-.07,.069,.155,0xffd595,1);
       box(u,height-.27,.46,bay,.135,.108,0xffedcd,1);
@@ -86,7 +88,30 @@ function facade(g,x,z,side,width,floors,type,sign,shop,venue) {
       const tile=tower?(random<.28?1:random>.68?2:random<.35?14:0):
         random<(type===1?.48:.31)?(g.r()>.40?1:14):random>.87?2:0;
       box(u,y,.04,w+.15,h+.19,.15,iron);
-      pane(u,y,.13,w,h,tile,.61+g.r()*.48);
+      const brightness=.61+g.r()*.48;
+      if(curtain){
+        // Paired, full-height panes. A stepped row of fins stands proud
+        // of the blue spandrel bands. Interior partitions line up by floor.
+        const lit=f<2||Math.sin((f+1)*8.43+Math.floor(i/3)*4.13+x)>.23;
+        const index=f<2?1:lit?(i%4?2:14):0;
+        pane(u,y,.139,bay-.055,2.89,index,lit?brightness*(f<2?1.47:1.29):.52);
+        box(u,y,.185,.056,2.89,.09,0x192f43);
+        box(u,y-1.46,.16,bay,.32,.18,0x173654);
+        if(f%3===2)box(u,y-1.53,.29,bay,.047,.08,0x629dca,1);
+        if(f<2)box(u,y+.98,.205,bay-.17,.039,.053,0xffd9a1,1);
+        if(lit&&f>=2){
+          box(u,y+.94,.218,bay*.81,.061,.045,i%3?0xb3e8ff:0xffe4ad,1);
+          // Partly lowered venetian blinds behind the projecting mullions.
+          if((i+f)%4===0)for(let k=0;k<5;k++)box(u+bay*.24,y+.81-k*.13,.17,bay*.46,.066,.048,0x7291a7);
+        }
+      }else pane(u,y,.13,w,h,tile,tower?brightness*(tile===0?.71:1.08):brightness);
+      if(tower&&f===0){
+        box(u,4.18,.48,bay-.09,.073,.084,0xffc67b,1);
+        const px=x+(side?side*.93:u),pz=z+(side?-side*u:.93);
+        g.glow(px,3.74,pz,0xff8e42,4.3,.16);
+        g.pool(px,pz,side?5:2.7,side?2.7:5,'#ffc069',.67);
+      }
+      if(curtain)continue;
       box(u+w*.13,y,.154,.062,h,.058,iron);
       if(type===1||f%2===0)box(u,y+h*.24,.154,w,.06,.054,iron);
       box(u,y-h*.5-.07,.19,w+.18,.13,.42,slate);
@@ -102,6 +127,25 @@ function facade(g,x,z,side,width,floors,type,sign,shop,venue) {
     }
   }
   box(0,3.61,.19,width,.89,.39,iron);
+  if(curtain){
+    // A cantilevered glazed canopy spans the shop frontage. No columns or
+    // new panes at street level, so the existing opening remains usable.
+    box(0,3.45,1.44,width,.086,2.78,0x395a70);
+    box(0,3.43,2.86,width,.125,.082,0xf8cb8d,1);
+    box(0,3.58,2.79,width,.13,.24,ice);
+    for(let j=0;j<=cols;j++){
+      const u=j*bay-width/2;
+      const at=(y,v)=>[x+(side?side*v:u),y,z+(side?-side*u:v)];
+      box(u,3.52,1.44,.086,.12,2.75,slate);
+      g.rod(at(4.62,.32),at(3.5,2.66),.037,0x83a4bc,5);
+      for(const v of [.64,2.47])g.rod(at(3.33,v),at(3.33,v+.25),.054,0xffe1b5,6,.054,1);
+      g.point(...at(3.32,2.56),0xffbf79,.136,.89);
+    }
+    for(const dir of [-1,1]){
+      box(dir*(width/2-.52),height*.5+2,.75,.9,height-4,.48,0x344757);
+      box(dir*(width/2-.52),height*.5+2,1.01,.064,height-4,.052,0x77cdff,1);
+    }
+  }
   if(shop){
     const signboard=()=>{
       pane(0,3.62,.398,4.53,.81,sign,1);
@@ -146,6 +190,43 @@ function building(g,sign,x,z,w,d,floors,type,front,shop) {
   g.box(x,h+.19,z,w+.38,.42,d+.38,ice);
   g.box(x+w*.13,h+.88,z,w*.28,1.45,d*.38,slate);
   g.box(x+w*.13,h+1.67,z,w*.28+.14,.15,d*.38+.15,ice);
+  if(type===1&&floors>=9&&g.s.id===1&&z<0){
+    // Recessed mechanical floor and a staggered luminous crown.
+    const sx=x+Math.sign(x)*1.67,sz=z-.53;
+    g.box(sx,h+1.83,sz,w-6,3.31,d-4,0x263f55);
+    g.box(sx,h+3.61,sz,w-5.73,.24,d-3.74,ice);
+    for(let j=0;j<5;j++){
+      g.box(sx,h+.71+j*.52,sz,w-5.84,.153,d-3.84,j===4?0x87d7ff:0x456783,j===4?1:0);
+    }
+    for(let k=0;k<3;k++){
+      g.box(sx-3.2+k*3.21,h+4.38,sz,2.62,1.53,3.93,slate);
+      g.box(sx-3.2+k*3.21,h+5.18,sz,2.73,.19,4.12,ice);
+    }
+  }
+  // Two stepped office towers close the long perspective beyond the shops.
+  // Only the roof changes, leaving the apartments and their doors intact.
+  if(g.s.id===1&&z< -73&&z> -94&&Math.abs(x)<55){
+    const levels=x<0?10:6,top=h+.45+levels*3.27;
+    g.box(x,(h+top)/2,z,w-1.8,top-h,d-1.8,0x152d48);
+    for(let j=0;j<levels;j++){
+      const y=h+2.07+j*3.27;
+      for(const wall of [0,-Math.sign(x)]){
+        const span=(wall?d:w)-1.8,n=Math.round(span/2.34),bay=span/n;
+        const px=x+wall*(w/2-.88),pz=wall?z:z+d/2-.88;
+        for(let k=0;k<n;k++){
+          const u=(k+.5)*bay-span/2,lit=Math.sin(j*2.16+Math.floor(k/3)*3.68+x)>.02;
+          g.panel(px+(wall?0:u),y,pz-wall*u,bay-.12,2.84,lit?(j%4?2:1):0,wall,lit?1.29:.56);
+          if(!j&&k%2===0)g.box(px+(wall?wall*.17:u),top-(top-h)/2,pz-wall*u+(wall?0:.17),wall?.37:.13,top-h,wall?.13:.37,0x537e9e);
+        }
+      }
+      g.box(x,y+1.53,z,w-1.49,.19,d-1.49,j%4?0x486780:0x83bfea,j%4?0:1);
+    }
+    g.box(x,top+.25,z,w-1.2,.5,d-1.2,ice);
+    g.box(x,top+1.55,z,w*.64,2.3,d*.72,slate);
+    for(let j=0;j<3;j++)g.box(x,top+.9+j*.76,z,w*.65,.11,d*.73,0x93d7ff,1);
+    g.rod([x,top+2,z],[x,top+8,z],.14,iron,6,.045);
+    g.point(x,top+8,z,0xff3838,.21,1.3);
+  }
   if(floors>=3){
     g.rod([x,h,z],[x,h+4,z],.038,iron);
     for(let j=0;j<4;j++)g.box(x,h+3+j*.25,z,1.34-j*.18,.035,.04,iron);
@@ -295,8 +376,8 @@ function cupola(g,x,y,z,r){
   };
   const profile=[
     [0,1.12,ice],[.17,.92,0xe3e9ee],[.42,.76,0xa2b5c2],[1.56,.76,0xb5bcc4],
-    [1.7,.98,ice],[1.84,.91,0x375461],[2.12,1,0x325463],[2.52,.91,0x2b4455],
-    [2.9,.53,0x456572],[3.24,.15,0x344d58],[3.47,.07,0xb49868]
+    [1.7,.98,ice],[1.84,.91,0x326258],[2.12,1,0x347066],[2.52,.91,0x306057],
+    [2.9,.53,0x589085],[3.24,.15,0x48766d],[3.47,.07,0xb49868]
   ];
   for(let i=0;i<16;i++){
     for(let j=1;j<profile.length;j++){
@@ -304,6 +385,7 @@ function cupola(g,x,y,z,r){
       const a=ring(h1,r1,i),b=ring(h2,r2,i);
       g.face(a,ring(h1,r1,i+1),ring(h2,r2,i+1),b,color);
       if(j>5&&i%2===0)g.rod(a,b,.035,0x95a5ad,4);
+      if(j===7||j===9)g.rod(b,ring(h2,r2,i+1),.055,ice,5);
     }
     if(i%2) {
       const window=(t,s)=>ring(t,.765,i+s);
@@ -333,7 +415,15 @@ function church(g,x,z,h,chapels=false){
       const u=side*10.58;
       box(u,4.85,-3.11,3.92,9.7,6.32,stone);
       g.block(x+u,z-3.1,4.24,6.81,9.7);
-      cupola(g,x+u,9.77,z-2.01,1.96);
+      // Low hip roofs leave the silhouette to the belfry and crossing dome.
+      for(const dir of [-1,1]){
+        const peak=[x+u,11.82,z-3.11],a=x+u+dir*2.36;
+        g.face([a,9.74,z+.51],[a,9.74,z-6.73],peak,null,ice,0,[dir*.66,.75,0]);
+        const k=z-3.11+dir*3.62;
+        g.face([x+u-2.36,9.74,k],[x+u+2.36,9.74,k],peak,null,ice,0,[0,.86,dir*.51]);
+        const sx=x+u+side*1.99;
+        g.panel(sx,5.04,z-3.11+dir*1.46,1.63,4.01,9,side);
+      }
       for(const y of [.6,2.44,7.77,9.49]){
         box(u,y,-3.1,4.12,.32,6.76,slate);
         box(u,y+.21,-3.1,4.24,.14,6.81,ice);
@@ -380,7 +470,50 @@ function church(g,x,z,h,chapels=false){
   }
   if(chapels){
     const trees=Object.assign(Object.create(g),{r:randomSource(269)});
-    cupola(g,x,13.74,z-19,3.78);
+    cupola(g,x,13.31,z-22.8,2.98);
+    // Distinct copper lanterns along the roof ridge and lit side arches.
+    for(const side of [-1,1]){
+      const end=x+side*10.73,mid=z-22.8;
+      // Transverse nave: half-round tympanum, divided rose and recessed arcade.
+      g.box(end-side*.82,5.65,mid,1.58,11.3,7.36,stone);
+      for(const dir of [-1,1]){
+        const k=mid+dir*3.98;
+        g.face([end+side*.24,11.3,k],[end+side*.24,14.35,mid],[x,14.35,mid],[x,11.3,k],ice,0,[0,.8,dir*.6]);
+        g.face([end,11.22,k],[end,14.35,mid],[end,11.22,mid],null,stone,0,[side,0,0]);
+        g.rod([end,11.26,k],[end,14.35,mid],.135,trim);
+      }
+      g.panel(end+side*.04,10.01,mid,2.51,2.51,10,side);
+      // Carved rose window with a recessed inner ring and eight stone petals.
+      const rose=(a,r,depth)=>[end+side*depth,10.01+Math.sin(a)*r,mid+Math.cos(a)*r];
+      for(let n=0;n<32;n++){
+        const a=tau*n/32,b=a+tau/32;
+        for(const r of [.29,1.24,1.42])g.rod(rose(a,r,.13),rose(b,r,.13),r>1.3?.091:.05,r>1.3?trim:slate,5);
+        if(n%4===0)for(const dir of [-1,1]){
+          g.rod(rose(a,.29,.12),rose(a+dir*.31,.82,.12),.039,trim,5);
+          g.rod(rose(a+dir*.31,.82,.12),rose(a,1.24,.12),.039,trim,5);
+        }
+      }
+      for(let j=-7;j<=7;j++)g.box(end+side*.2,8.22,mid+j*.49,.42,.47,.23,slate);
+      for(let i=-1;i<=1;i++){
+        const k=mid+2.29*i;
+        g.panel(end+side*.04,4.88,k,1.43,4.66,9,side);
+        for(const dir of [-1,1])g.box(end+side*.1,4.11,k+dir*.89,.24,6.15,.21,trim);
+        for(let j=0;j<12;j++){
+          const curve=n=>[end+side*.13,7.1+.89*Math.sin(n*Math.PI/12),k+.89*Math.cos(n*Math.PI/12)];
+          g.rod(curve(j),curve(j+1),.112,trim,5);
+        }
+      }
+      g.block(end-side*.72,mid,1.98,7.4,11.3);
+      for(const y of [.67,2.15,8.56,11.24])g.box(end+side*.08,y,mid,.45,.18,7.62,trim);
+      g.drift(end+side*.25,-.06,mid,1.05,.65,4.15);
+      for(let j=0;j<8;j++){
+        const o=-1.7-3.9*j,a=side*(nave+.14);
+        const arc=t=>[a,7.06+.94*Math.sin(t),o+.94*Math.cos(t)];
+        for(let n=0;n<9;n++)rod(arc(n*Math.PI/9),arc((n+1)*Math.PI/9),.095,trim);
+        rod([a,2.6,o],[a,7.89,o],.052,slate);
+        light(a+side*.1,3.23,o,0xffb556,.133,.71);
+      }
+    }
     for(const side of [-1,1]){
       // Snow over the arched stone surrounds, above a fan of lit tracery.
       for(const u of [3.55,4.95,6.35]){
@@ -401,7 +534,7 @@ function church(g,x,z,h,chapels=false){
       }
     }
   }
-  const b=h*.684;
+  const b=chapels?14.53:h*.684;
   box(0,b*.50,-.68,5.10,b,5.45,chapels?0xafbccb:0x576277);
   for(let v of [4.84,9.25,b-3.85,b-.62,b]){
     box(0,v,-.68,5.56,.32,5.85,slate);
@@ -414,9 +547,14 @@ function church(g,x,z,h,chapels=false){
     box(u,b*.5,2.08,.53,b,.69,trim);
     box(u,3.25,2.46,.62,6.5,.46,slate);
     box(u,6.58,2.46,.72,.22,.56,ice);
-    box(u,b+.55,2.08,.53,1.11,.58,trim);
-    g.rod([x+u,b+1,z+2.08],[x+u,b+2.48,z+2.08],.45,iron,8,.015);
-    if(side===1)for(let j=0;j<3;j++)pane((j-1)*1.13,(9.58+b-4.02)*.5,2.072,.92,b-13.6,9);
+    if(!chapels){
+      box(u,b+.55,2.08,.53,1.11,.58,trim);
+      g.rod([x+u,b+1,z+2.08],[x+u,b+2.48,z+2.08],.45,iron,8,.015);
+      if(side===1)for(let j=0;j<3;j++)pane((j-1)*1.13,(9.58+b-4.02)*.5,2.072,.92,b-13.6,9);
+    }else{
+      pane(side*1.07,11.75,2.072,1.02,3.82,9);
+      g.panel(x+side*2.59,11.72,z-.68,2.46,3.65,9,side);
+    }
     for(let v=0;v<9;v++)box(u,.6+v*.65,2.723,.65,.15,.13,trim);
     for(let i=0;i<36;i++){
       const xx=side*i*.207;
@@ -449,6 +587,41 @@ function church(g,x,z,h,chapels=false){
     light(-2.17+f*4.34,4.28-Math.abs(f-.5)*2,3.02,colors[j%7],.078,1.18);
   }
   g.pool(x,z+3.5,5.2,5.75,'#ffb56a',.82);
+  if(chapels){
+    // An open octagonal belfry. The bell and clapper can be seen through
+    // the paired columns and the arch spandrels from both streets.
+    const axis=z-.68,ring=(i,r,y)=>[x+r*Math.cos((i+.5)*tau/8),y,axis+r*Math.sin((i+.5)*tau/8)];
+    for(let i=0;i<8;i++){
+      const p=ring(i,2.48,b+.22),q=ring(i+1,2.48,b+.22);
+      g.rod(p,ring(i,2.48,19.38),.294,trim,8,.231);
+      for(const y of [14.89,15.21,17.99,18.21])g.rod(ring(i,2.48,y),ring(i,2.48,y+.13),.36,ice,8);
+      for(const y of [14.99,15.83])g.rod(ring(i,2.52,y),ring(i+1,2.52,y),.061,slate,6);
+      for(let k=1;k<6;k++){
+        const a=p.map((v,j)=>v+(q[j]-v)*k/6);
+        g.rod([a[0],14.99,a[2]],[a[0],15.83,a[2]],.031,iron,5);
+      }
+      const arch=(n,top)=>{
+        const t=.5-.5*Math.cos(n*Math.PI/12);
+        return [p[0]+(q[0]-p[0])*t,top?19.48:18.02+.93*Math.sin(n*Math.PI/12),p[2]+(q[2]-p[2])*t];
+      };
+      for(let n=0;n<12;n++){
+        g.face(arch(n),arch(n+1),arch(n+1,true),arch(n,true),stone);
+        g.rod(arch(n),arch(n+1),.094,trim,5);
+      }
+      const profile=[[19.35,2.93,trim],[19.66,2.93,ice],[20.1,2.03,0x467668],[20.55,1.97,0x408173],[21.08,2.16,ice],[26.9,.34,0x356556],[h,.11,0xc39950]];
+      for(let j=1;j<profile.length;j++){
+        const [a,r]=profile[j-1],[c,s,color]=profile[j];
+        g.face(ring(i,r,a),ring(i+1,r,a),ring(i+1,s,c),ring(i,s,c),color,0,[Math.cos((i+1)*tau/8),.32,Math.sin((i+1)*tau/8)]);
+        g.rod(ring(i,r,a),ring(i,s,c),.05,ice,4);
+      }
+    }
+    for(const [y,r,t,s] of [[15.75,1.13,16,.98],[16,.98,16.44,.68],[16.44,.68,17.54,.57],[17.54,.57,17.88,.15],[17.88,.13,19.48,.13],[15.24,.17,16.12,.11]])
+      g.rod([x,y,axis],[x,t,axis],r,0xb98f50,20,s);
+    box(0,h+.71,-.68,.119,2.04,.119,white,1);
+    for(const [y,w] of [[h+1.27,.68],[h+.76,1.33]])rod([-.32*w,y,-.68-.38*w],[.32*w,y,-.68+.38*w],.068,white);
+    g.glow(x+1.55,16.5,axis,0xffbe64,5,.23);
+    return;
+  }
   // Clock and eight-sided spire with raised metal ribs.
   pane(0,b-2.1,2.08,3.17,3.17,8);
   light(0,b-2.1,2.19,white,.35,.35);

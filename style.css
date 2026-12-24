@@ -92,6 +92,8 @@ svg { height:20px; width:20px; stroke:currentColor; fill:none; stroke-linecap:ro
 #toast {opacity:0;transition:opacity .42s}
 #toast.show {opacity:1}
 #seatHint {bottom:15%;padding:8px 16px}
+.walking.carrying #seatHint{bottom:3%}
+.walking.carrying #toast{bottom:auto;top:24%}
 #failure { bottom:42%; max-width:80vw;white-space:normal }
 #settings {
   --pad:clamp(18px,3vw,32px);
@@ -318,6 +320,30 @@ kbd { font:12px system-ui; display:inline-block;padding:2px 6px; min-width:23px;
 @media(max-height:430px){#messages{max-height:22dvh}}
 #chat #mailButton{background:#782541da;border:1px solid #ffd8cb9c;color:#fff3dc;min-height:37px;margin-left:3px}
 #chat #mailButton.has-reply{background:#ffebbc;color:#7b263a}
+#chat #albumButton{margin-top:4px;background:#174852df;color:#e3fff9;border:1px solid #a6e4dc90;min-height:37px}
+#chat:has(form:not([hidden])) #albumButton,.touch-layout #albumButton kbd{display:none}
+#albumHint{position:fixed;left:50%;top:13%;transform:translateX(-50%);border:1px solid #c0efe680;border-radius:20px;padding:7px 14px;background:#0c343ddd;color:#ebfffc;font:13px/1.5 system-ui;pointer-events:none;white-space:nowrap}
+.touch-layout #albumHint{top:38%;font-size:12px}
+#album{width:min(94vw,710px);max-height:92dvh;padding:0;border:none;border-radius:19px;overscroll-behavior:contain;color:#193c50;background:#eff5f4;touch-action:pan-y}
+#album::backdrop{background:#061529ae;backdrop-filter:blur(5px)}
+#album section{position:relative;padding:clamp(14px,3vw,27px);background:linear-gradient(130deg,#fffdf6,#e1f0f4)}
+#album section>small{font:12px Georgia,serif;letter-spacing:.15em;color:#406476}
+#album h2{margin:5px 0 0;font:700 26px var(--serif);letter-spacing:.12em}
+#albumTotal{font:14px/1.7 system-ui;color:#37637b}
+#album #albumClose{position:absolute;right:10px;top:10px;font:26px system-ui;width:42px;height:42px;border-radius:50%;background:#dce9ec}
+#albumPages{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:11px;margin-top:13px}
+#albumPages button{background:white;border-radius:6px;padding:5px;box-shadow:0 2px 6px #1431531c;overflow:hidden;font:14px/2 system-ui}
+#albumPages button[aria-pressed=true]{outline:2px solid #196c72;background:#196c72;color:white}
+#albumPages b,#albumPages img{display:grid;place-items:center;width:100%;aspect-ratio:16/9;object-fit:cover;font:italic 34px Georgia;color:#65899a;background:linear-gradient(145deg,#d3e7ee,#eaf4f6)}
+#albumLine{font:15px/1.5 var(--serif);margin:15px 0 12px}
+.album-actions{display:flex;flex-wrap:wrap;gap:8px}
+.album-actions button,.album-actions a{border:1px solid #b0cbd2;border-radius:18px;padding:8px 13px;color:#19465c;background:#fff;font:14px system-ui;text-decoration:none}
+#albumGuide{background:#165d61;color:white}
+#album :disabled{opacity:.5;cursor:default}
+#album :focus-visible{outline:2px solid #d27d3f;outline-offset:2px}
+#albumStatus{display:block;margin-top:12px;font:13px/1.5 system-ui;color:#486071}
+@media(max-width:540px){#albumPages{grid-template-columns:repeat(2,minmax(0,1fr))}#albumPages button{font-size:13px}.album-actions button,.album-actions a{font-size:13px;padding-inline:10px}}
+@media(max-height:490px){#albumPages{grid-template-columns:repeat(3,minmax(0,1fr))}#albumPages img,#albumPages b{height:60px}#album section{padding:12px}}
 #chat:has(form:not([hidden])) #mailButton,.touch-layout #mailButton kbd{display:none}
 @media(orientation:portrait) and (max-width:510px){.touch-layout #chat:not(:has(form:not([hidden]))) #mailButton:not([hidden]){display:block;margin:5px 0 0}}
 #postOffice{width:min(94vw,490px);padding:0;border:none;border-radius:23px 12px 28px 15px;color:#183950;background:#f6fbfc;max-height:92dvh;overscroll-behavior:contain}

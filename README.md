@@ -8,6 +8,10 @@ GitHub Pages 点击「开始漫步」即加入同一个公共街区，最多同�
 
 [港湾圣诞树](https://yanshaoqwq.github.io/snowfall-eve/?walk=1&view=harbour) · [雪中教堂](https://yanshaoqwq.github.io/snowfall-eve/?walk=1&view=chapel) · [市集摊位](https://yanshaoqwq.github.io/snowfall-eve/?walk=1&view=stalls)
 
+按 **J** 或点「纪念册」查看六处取景点。走到标记附近，对准取景方向，停留片刻即可自动留影。照片与足迹保存在当前浏览器里，可以重拍或下载整册。
+
+到[平安树](https://yanshaoqwq.github.io/snowfall-eve/?walk=1&view=tree)旁按 **F**，双手会捧起平安果。面向附近的朋友再按 **F** 送出，或在树下寄存。朋友能看到你手里的是红苹果还是金苹果。
+
 ## 圣诞邮局
 
 首页或设置里点「邀请朋友」，选圣诞邮筒、平安树或港湾圣诞树，可复制公共街区的碰面链接，也能保存带邮筒直达二维码的海报。

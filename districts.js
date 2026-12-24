@@ -217,6 +217,22 @@ function illuminationWalk(g){
 function lanternSquare(g){
   // The path winds between the two rings of lanterns. Leave four entrances.
   const x=-78,z=-75;
+  // Low candle niches carved into the banks along the southern approach.
+  // Leave the centre clear all the way to the fountain.
+  for(const side of [-1,1])for(let j=0;j<12;j++){
+    const pz=z+19.1-j*1.23,px=x+side*(2.54+.44*Math.sin(j*.51)+.32*Math.cos(j+side));
+    const h=.45+.15*Math.cos(j*2.6+side),y=h+.08;
+    g.drift(px+side*.41,-.12,pz,.99,h+.39,1.16,ice,10);
+    g.drift(px,-.06,pz,.67,h+.09,.74,ice,9);
+    const cx=px-side*.37;
+    g.rod([cx,y-.23,pz],[cx,y,pz],.136,0xff9337,10,.16,1);
+    g.rod([cx,y,pz],[cx,y+.015,pz],.16,0xffc569,10,0,1);
+    g.rod([cx,y,pz],[cx,y+.116,pz],.041,0xfff8bf,6,0,1);
+    g.point(cx,y+.064,pz,0xffbc60,.11,1.12);
+    g.glow(cx-side*.12,y+.096,pz,0xff7825,1.66,.55);
+    g.pool(cx-side*.36,pz,1.22,1.12,'#ff8f39',.52);
+    g.post(px+side*.22,pz,.53,y);
+  }
   for(let i=0;i<32;i++){
     const t=tau*i/32,s=Math.sin(t),c=Math.cos(t);
     if(i%8===0)continue;
@@ -233,11 +249,11 @@ function lanternSquare(g){
       const a=tau*j/36;
       for(let k=0;k<9;k++){
         const u=k/9,rad=r+.94*u;
-        g.point(x+rad*Math.sin(a),y+.067+u*(1-2.5*u),z+rad*Math.cos(a),k%2?0x73ffee:0xe6fff2,.06,1.1);
+        g.point(x+rad*Math.sin(a),y+.067+u*(1-2.5*u),z+rad*Math.cos(a),k%2?0xff9035:0xffde92,.049,.76);
       }
     }
   }
-  g.pool(x,z,8,8,'#65eff0',.85);
+  g.pool(x,z,8,8,'#ff9945',.85);
   g.post(x,z,3.06,4.1);
   star(g,x,4.48,z,.71);
   for(const side of [-1,1]){
@@ -531,15 +547,108 @@ function harbour(g){
     if(i<13)for(const y of [.58,.98])g.rod([x,y,192.1],[x+4,y,192.1],.036,iron,6);
   }
   g.block(0,192.26,108,.46,1.12);
+  // Two masonry slips follow the water back towards the far quay. The
+  // projecting gables overlap in perspective, leaving an open channel.
+  for(const side of [-1,1]){
+    const bank=side<0?-21:37;
+    g.box(bank+side*7,.49,217,14,1,36,0x362a31);
+    g.box(bank+side*7,1.06,217,14.2,.21,36,ice);
+    for(let j=0;j<4;j++){
+      const px=bank+side*7.65,pz=204+j*8.45,h=7.53+.51*Math.cos(j*4.8),w=4.02;
+      const wall=px-side*6.4,face=wall-side*.1,roof=h+2.84;
+      g.box(px,(h+1)/2,pz,12.8,h-1,2*w,j%2?0x80362a:0x984e3d);
+      g.face([wall,h,pz-w],[wall,roof,pz],[wall,h,pz+w],null,0x923a2c,0,[-side,0,0]);
+      for(const dir of [-1,1]){
+        const edge=pz+dir*(w+.18);
+        g.face([face,roof+.18,pz],[face,h+.16,edge],[px+side*6.7,h+.16,edge],[px+side*6.7,roof+.18,pz],ice,0,[0,.82,dir*.56]);
+        g.rod([face,roof,pz],[face,h,edge],.133,0x4a2620,5);
+        g.box(face,4.08,pz+dir*3.69,.42,6.18,.38,0x592724);
+        for(let i=0;i<22;i++)g.point(face-side*.17,roof-.14-i*.126,pz+dir*i*.19,0xffab44,.067,1.18);
+      }
+      for(const y of [1.76,4.52,h-.11])g.box(face,y,pz,.32,.17,8.12,0xb67048);
+      // Recessed round vents with brick voussoirs and a timber king post.
+      const vent=(a,r)=>[face-side*.09,h+1.06+Math.sin(a)*r,pz+Math.cos(a)*r];
+      for(let i=0;i<18;i++){
+        const a=tau*i/18,b=a+tau/18;
+        g.face(vent(a,.51),vent(b,.51),vent(a,0),null,0xffbc6c,1);
+        g.face(vent(a,.51),vent(b,.51),vent(b,.73),vent(a,.73),i%2?0xe29f65:0xb1744b,0,[-side,0,0]);
+      }
+      for(let i=-1;i<=1;i++)g.box(face-side*.145,h+1.06+i*.24,pz,.07,.052,i?.88:1.05,iron);
+      g.box(face,h+2.21,pz,.38,.93,.28,0x57292b);
+      for(let k=-1;k<=1;k++)for(const y of [3.28,5.97]){
+        const z=pz+k*2.36;
+        g.panel(face-side*.06,y,z,1.43,1.82,1,-side,1.23);
+        g.box(face-side*.12,y-.99,z,.31,.16,1.68,ice);
+        g.box(face-side*.11,y,z,.1,1.8,.073,iron);
+      }
+      g.glow(face-side*.5,4,pz,0xff642a,7.6,.37);
+      for(const dir of [-1,1]){
+        const z=pz+dir*2.1;
+        g.rod([bank-side*.37,0,z],[bank-side*.37,1.81,z],.19,0x403035,8);
+        g.drift(bank-side*.37,1.8,z,.25,.127,.25,ice,6);
+        g.point(bank-side*.61,1.29,z,0xff922c,.13,.91);
+      }
+    }
+  }
   g.box(0,.58,238,111,1.2,7,0x303346);
   g.box(0,1.23,238,111,.18,7.2,ice);
   g.box(12,.64,231,14,1.3,10,iron);
   g.box(12,1.32,231,14.1,.21,10,ice);
+  for(let j=-5;j<=5;j++){
+    g.box(12+j*1.32,.79,225.88,.24,1.59,.35,0x533424);
+    g.point(12+j*1.32,1.56,225.61,0xffb23e,.16,1.21);
+  }
+  // Slim ship masts and rigging in the gap between the wharves.
+  for(const [x,z,h] of [[-3,223,10.4],[-9,222,8.1]]){
+    // A raked bow, clinker planking, gunwale and a low deck rail.
+    const hull=(i,y)=>[x+i*(2.54+.41*y),y,z-1.45*(1-.8*i**4)*(.61+.2*y)];
+    for(let j=-5;j<5;j++){
+      const u=j/5,v=(j+1)/5;
+      for(const s of [-1,1]){
+        const pt=(i,y)=>{const a=hull(i,y);a[2]=z+s*(a[2]-z);return a};
+        for(let k=0;k<5;k++){
+          const y=k*.39;
+          g.face(pt(u,y),pt(v,y),pt(v,y+.39),pt(u,y+.39),[0x68212c,0x81312a,0x242438,0x32364c,0xf5d99b][k]);
+        }
+        g.rod(pt(u,1.96),pt(v,1.96),.065,ice,5);
+        const rail=i=>{const p=pt(i,1.96);p[1]+= .47;return p};
+        g.rod(pt(u,1.96),rail(u),.026,iron,4);
+        g.rod(rail(u),rail(v),.028,ice,4);
+      }
+      const far=i=>{const a=hull(i,1.95);a[2]=2*z-a[2];return a};
+      g.face(hull(u,1.95),hull(v,1.95),far(v),far(u),ice,0,[0,1,0]);
+    }
+    g.box(x,2.57,z,2.81,1.16,1.84,0x664838);
+    g.box(x,3.18,z,3.07,.19,2.17,ice);
+    for(let j=-1;j<=1;j++)g.box(x+j*.68,2.58,z-1.04,.071,.86,.09,iron);
+    g.panel(x,2.58,z-1,2.4,.81,1,0,1.39);
+    g.rod([x,2.4,z],[x,h,z],.096,iron,7,.046);
+    for(const dir of [-1,1]){
+      const tip=[x+dir*2.9,2.1,z-1];
+      g.rod([x,h,z],tip,.023,slate,4);
+      for(let j=0;j<20;j++)g.point(x+dir*2.9*j/20,h-(h-2.1)*j/20,z-j/20,0xff9c4d,.068,.98);
+    }
+  }
   fir(g,12,232,21,3);
+  // Trace the harbour tree with strands of amber lights down to the pier.
+  for(let i=0;i<16;i++){
+    for(let j=0;j<46;j++){
+      const a=tau*i/16+.34*Math.sin(j*.23),r=.16+j*.121;
+      g.point(12+r*Math.sin(a),20.8-j*.397,232+r*Math.cos(a),i%4?0xffac42:0xff592c,.088,.93);
+    }
+  }
+  for(let j=0;j<5;j++)g.glow(12,4+3.6*j,226+j*.79,0xff652e,13-j*1.5,.28);
   for(let i=-5;i<=5;i++){
     const x=10*i;
     if(i===1)continue;
     const h=6+1.3*Math.cos(i*7.73),z=242;
+    for(const u of [-3.6,3.6]){
+      g.box(x+u,2.76,236.79,.28,5.52,.51,0x682c2a);
+      g.box(x+u,5.58,236.74,.39,.15,.62,ice);
+    }
+    g.box(x,1.52,236.83,8.92,.18,.36,0xac5a36);
+    for(let j=0;j<26;j++)g.point(x+j*.33-4.14,1.43,236.57,0xff8b33,.092,.87);
+    g.glow(x,3.2,235.6,0xff5126,10,.36);
     g.box(x,h/2,z,9,h,10,i%2?0x713738:0x8c4d3b);
     g.face([x-4.5,h,z-5],[x+4.5,h,z-5],[x,h+2.65,z-5],null,0x73372e);
     for(const side of [-1,1]){
@@ -559,6 +668,21 @@ function harbour(g){
 function winterCrossroads(g){
   const x=-119,z=-190;
   church(g,x,z,30.8);
+  // Taper the rows towards the clock. Use a separate seed to keep the
+  // existing street layout and interactable positions deterministic.
+  const row=Object.assign(Object.create(g),{r:randomSource(9301)});
+  for(const side of [-1,1]){
+    let prev;
+    for(let j=0;j<7;j++){
+      const pz=-139-6.55*j,px=x+side*(7.36-.33*j),h=7.6-.21*j;
+      winterTree(row,px,pz,h,'amber');
+      g.glow(px,h*.64,pz+.26,0xff8b27,7.86,.31);
+      g.pool(px-side*1.4,pz,4.3,5.1,'#ff8f2f',.83);
+      const anchor=[px,h*.52,pz];
+      if(prev)cable(row,prev,anchor,.66,23,0,true,true);
+      prev=anchor;
+    }
+  }
   for(const side of [-1,1]){
     fir(g,x+side*9.8,z+6,8.6,1);
     fir(g,x+side*10.7,z+14,6.1,0);

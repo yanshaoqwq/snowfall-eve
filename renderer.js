@@ -55,6 +55,29 @@ function packVertices(data,out=new Float32Array(data.length/12*7)){
   }
   return n.subarray(0,data.length/12*28);
 }
+// Blend the pools of reflected light above each district over a full block.
+// Mirrors must use the same sky as the real eye, even across a boundary.
+function winterLight(scene,x,z){
+  const sky=scene.sky.slice(),haze=scene.haze.slice(),ground=[.57,.645,.82];
+  function wash(cx,cz,w,d,zenith,fog,snow){
+    const t=Math.max(0,Math.min(1,(1-Math.hypot((x-cx)/w,(z-cz)/d))*2));
+    if(!t)return;
+    const k=t*t*(3-2*t);
+    for(let i=0;i<3;i++){
+      sky[i]+=(zenith[i]-sky[i])*k;
+      haze[i]+=(fog[i]-haze[i])*k;
+      ground[i]+=(snow[i]-ground[i])*k;
+    }
+  }
+  if(scene.id===1){
+    wash(-119,-151,51,77,[.057,.25,.72],[.64,.48,.38],[.61,.48,.39]);
+    wash(-78,-75,44,47,[.249,.176,.107],[.51,.314,.161],[.434,.32,.239]);
+    wash(0,192,95,64,[.185,.234,.574],[.50,.345,.46],[.63,.56,.68]);
+    wash(0,-146,69,80,[.12,.22,.47],[.157,.193,.318],[.213,.257,.376]);
+    wash(23,-37,26,38,[.054,.076,.13],[.535,.45,.37],[.84,.71,.59]);
+  }
+  return {sky,haze,ground};
+}
 function renderer(canvas) {
   const gl = canvas.getContext('webgl',{antialias:false,alpha:false,powerPreference:'high-performance'});
   if (!gl) throw Error('需要支持 WebGL 的浏览器，请打开硬件加速。');
@@ -232,6 +255,7 @@ function renderer(canvas) {
     uniform vec2 trailCenter;
     uniform vec3 tintColor;
     uniform float ambient;
+    uniform vec3 snowLight;
     uniform float interior;
     uniform float shellDepth;
     uniform float highRise;
@@ -314,7 +338,7 @@ function renderer(canvas) {
       vec3 tint=low*.68+high*.58;
       tint=max(tint-vec3(min(tint.r,min(tint.g,tint.b)))-.062,vec3(0.));
       float wet=smoothstep(-.36,.27,n.g+.38*grit.b+.35*streak.b);
-      asphalt+=tint*(.48+wet*.74)+vec3(.058,.084,.132)*wet;
+      asphalt+=tint*(.49+wet*1.03)+vec3(.058,.084,.132)*wet;
       vec3 packedSnow=whiteSnow*vec3(.88,.91,.95)+grit.b*.085;
       float broken=clamp(windrow*(1.04+edgeNoise*.36)+dust,0.,1.);
       return mix(mix(asphalt,packedSnow,broken),whiteSnow,smoothstep(4.64,6.42,edge+edgeNoise));
@@ -326,6 +350,8 @@ function renderer(canvas) {
       vec3 frost=texture2D(grain,xz*.54).rgb-.5;
       vec2 shift=.042*n.gb+.021*frost.rb;
       vec3 field=texture2D(bounce,groundUv(world.xz+shift)).rgb;
+      float warmth=max(0.,field.r-field.b);
+      field*=mix(snowLight,vec3(1.,.92,.79),smoothstep(.13,.54,warmth));
       float crystal=texture2D(grain,xz*1.35).r-.5;
       vec3 ripple=texture2D(grain,xz*vec2(.31,.83)+n.gb*.008).rgb-.5;
       float powder=.042*frost.b+.045*n.b+.023*n.g+.037*n.r+.026*frost.r+.055*crystal;
@@ -333,7 +359,7 @@ function renderer(canvas) {
       if(tile.z< -1.5){
         vec3 normal=normalize(N+vec3(ripple.b,.0,frost.b)*.17);
         float diffuse=.75+.28*normal.y+.13*normal.x+.079*normal.z;
-        vec3 bank=mix(field,vec3(.90,.942,.995),.57);
+        vec3 bank=mix(field,vec3(.90,.942,.995)*snowLight,.49);
         return mix(field*.89,bank*diffuse,smoothstep(0.,.21,world.y))+powder;
       }
       vec2 p=xz+shift;
@@ -440,12 +466,16 @@ function renderer(canvas) {
         vec3 waves=texture2D(grain,uv+seconds*vec2(.013,-.046)).rgb-.5;
         float ripple=waves.y+.43*waves.z+.14*waves.x;
         float x=world.x+d.x*(235.-world.z)/max(.01,d.z)+ripple*3.;
-        float tree=exp(-abs(x-12.)*.41);
-        float lamp=exp(-abs(mod(x+5.,10.)-5.)*.92);
+        float tree=exp(-abs(x-12.)*.31);
+        float pierGlow=exp(-abs(world.x+d.x*(226.-world.z)/max(.01,d.z)+ripple*4.-12.)*.185);
+        float shore=exp(-min(abs(world.x+21.),abs(world.x-37.))*.28);
+        float lamp=exp(-abs(mod(x+5.,10.)-5.)*.71);
         float glitter=smoothstep(-.38,.42,ripple);
-        vec3 lights=vec3(1.,.49,.23)*lamp+vec3(1.,.84,.68)*tree*1.7;
-        c=vec3(.075,.121,.231)+vec3(.12,.1,.145)*glitter+
-          lights*(.08+glitter*glitter)*smoothstep(.0,.35,d.z/dist);
+        float glint=texture2D(grain,world.xz*vec2(.088,.68)+seconds*vec2(-.019,.07)).g;
+        vec3 lights=vec3(1.,.38,.12)*(lamp*.57+shore*.91)+vec3(1.,.63,.35)*tree*1.74;
+        lights+=vec3(1.,.85,.63)*pierGlow*1.61;
+        c=vec3(.076,.074,.18)+vec3(.18,.084,.14)*glitter+
+          lights*(.076+glitter*glitter*(.32+1.41*glint))*smoothstep(.0,.35,d.z/dist);
       }else if(kind<-2.5) {
         c=snowMark(tile.xy,N);
       } else if(kind<-.5) {
@@ -520,7 +550,21 @@ function renderer(canvas) {
           }else c=col*light*shade*ao*(1.+.076*grainTex.r+.08*grainTex.g);
           c-=.64*max(c-.84,vec3(0.));
         }
-      }else c=snowAir(c,d/max(dist,.001),dist,absorb);
+      }else{
+        if(kind>=0.&&kind<3.5&&expanded>.5){
+          // Amber window light on the chalet timber and the brick quay.
+          float stall=(1.-smoothstep(2.3,3.1,abs(world.x-25.)))*step(-54.,world.z)*step(world.z,-22.);
+          float pier=step(226.,world.z)*step(abs(world.x),56.);
+          c*=mix(vec3(1.),vec3(1.21,1.08,.925),max(stall,pier));
+          if(kind<.5&&world.y<3.&&stall>0.)c+=vec3(.107,.066,.027)*stall;
+          // Grazing floodlights across the chapel plaster, between buttresses.
+          if(abs(world.x+.9)<13.&&world.z< -147.&&world.z> -183.&&kind<.5){
+            float sill=1.-smoothstep(3.,19.,world.y);
+            c*=vec3(.72,.798,.99)+vec3(.53,.364,.16)*sill*(.5+.5*cos(world.x*2.2));
+          }
+        }
+        c=snowAir(c,d/max(dist,.001),dist,absorb);
+      }
       gl_FragColor=vec4(c,1.);
     }
   `);
@@ -672,7 +716,7 @@ function renderer(canvas) {
       float size=(.009+.039*pow(random.y,3.)+.013*farLayer+.024*step(.973,seed))*scale/max(q.z,.3);
       float distanceXZ=length(p.xz);
       blur=1.-smoothstep(.25,3.1,q.z);
-      gl_PointSize=min(52.,size+1.25+blur*9.);
+      gl_PointSize=min(59.,size+1.25+blur*(9.+13.*smoothstep(.72,.98,random.y)));
       fade=(1.-smoothstep(.71*radius,radius,distanceXZ))*smoothstep(.0,.19,p.y+eye.y);
       fade*=smoothstep(.08,.55,q.z)*(1.-smoothstep(12.,16.,p.y));
       fade*=mix(1.,.67*smoothstep(5.,12.,distanceXZ),farLayer);
@@ -1066,7 +1110,7 @@ function renderer(canvas) {
     flakes=buffer(scene.flakes.array(),{pos:3,random:2});
     ground=texture(scene.ground.canvas,2);
   }
-  let zoomX,zoomY;
+  let zoomX,zoomY,light;
   let enabledAttributes=0;
   const view=new Float32Array(9);
   function draw(s,buf,mode,camera,time,start=0,end=buf.count,storey=0) {
@@ -1133,8 +1177,9 @@ function renderer(canvas) {
     gl.uniform1f(s.density,settings.fog*175/(camera.visibility||105));
     gl.uniform1f(s.curb,settings.edge);
     gl.uniform1f(s.expanded,settings.id===1?1:0);
-    gl.uniform3fv(s.haze,settings.haze);
-    gl.uniform3fv(s.zenith,settings.sky);
+    gl.uniform3fv(s.haze,light.haze);
+    gl.uniform3fv(s.zenith,light.sky);
+    gl.uniform3fv(s.snowLight,light.ground);
     gl.uniform3fv(s.horizon,settings.horizon);
     gl.uniform3fv(s.tintColor,settings.tint);
     gl.uniform1f(s.ambient,settings.ambient);
@@ -1163,6 +1208,7 @@ function renderer(canvas) {
     else gl.drawArrays(mode,start,end-start);
   }
   function render(camera,time,actors) {
+    light=winterLight(settings,camera.x,camera.z);
     const w=canvas.clientWidth,h=canvas.clientHeight;
     const quality=camera.quality||1;
     const pixels=camera.touch?1350000:2350000;
@@ -1227,7 +1273,7 @@ function renderer(canvas) {
     }
     if(filter)gl.bindFramebuffer(gl.FRAMEBUFFER,sceneBuffer);
     drawScene(camera,time);
-    if(actors?.paintSelf&&(camera.pitch<-.3||camera.seat!==undefined||camera.lieYaw!==undefined)){
+    if(actors?.paintSelf&&(actors.carrying?.()||camera.pitch<-.3||camera.seat!==undefined||camera.lieYaw!==undefined)){
       self.data.n=self.lights.n=0;
       actors.paintSelf(self,true);
       upload(selfMesh,self.data);

@@ -72,18 +72,23 @@ function mouseLook(turn){
   const voice=nearbyVoice(camera,flash);
   const company=visitors(camera,(shot,id)=>snow.receive(shot,id),activities.sync,seatTaken,flash,displayMessage,clearChat,relay.sync,voice,
     message=>apples.sync(message),message=>mail.sync(message));
-  const mail=christmasPost(camera,company,()=>{
-    if(!walking||settings.isOpen()||!composer.hidden)return false;
+  const panelsOpen=()=>settings.isOpen()||mail.isOpen()||album.isOpen()||!composer.hidden;
+  function pauseForPanel(){
+    if(!walking||panelsOpen())return false;
     if(activities.active()){flash('请先离开小游戏');return false}
     releaseControls();
     if(document.pointerLockElement)document.exitPointerLock();
     return true;
-  },()=>{canvas.focus();lock()},flash);
+  }
+  function returnToStreet(){canvas.focus();lock()}
+  const mail=christmasPost(camera,company,pauseForPanel,returnToStreet,flash);
+  const album=winterAlbum(camera,canvas,avenueMap.views,pauseForPanel,returnToStreet,flash);
   const apples=peaceApples(camera,company,flash);
   const festival=eveShow(camera,company,ambient,relay.now);
   actors.paintSelf=company.paintSelf;
+  actors.carrying=company.carrying;
   const buddies=snowBuddies(camera,company,flash);
-  const map=streetMap(camera,company,relay,buddies,mail);
+  const map=streetMap(camera,company,relay,buddies,mail,album);
   const snow=createSnowplay({
     camera,canvas,flash,onThrow:company.throwBall,
     targets:()=>[...relay.targets(),...buddies.targets(),...apples.targets(),...activities.targets(),...company.targets()],
@@ -421,6 +426,7 @@ function mouseLook(turn){
     else if(t===1&&p.requestLie){p.requestLie=false;recline(p.seat)}
   }
   function home(pose=avenueMap.start){
+    album.breakPath();
     releaseControls();
     snow.clear();activities.clear();
     rest=null;seatHint.hidden=true;
@@ -456,7 +462,7 @@ function mouseLook(turn){
     tipTimer=setTimeout(()=>tip.classList.remove('show'),3000);
   }
   function lock(){
-    if(touch||!walking||settings.isOpen()||mail.isOpen()||!composer.hidden||document.pointerLockElement===canvas)return;
+    if(touch||!walking||panelsOpen()||document.pointerLockElement===canvas)return;
     try{canvas.requestPointerLock?.()?.catch(()=>{})}catch{}
   }
   function enter(preview=false){
@@ -533,6 +539,7 @@ function mouseLook(turn){
       else if(level!==camera.level)flash('高层公寓 · '+(camera.level+1)+' 楼'+(camera.level===9?' · 顶层':''));
     }
     const moved=Math.hypot(camera.x-x,camera.z-z);
+    if(moved>.00001)album.step(camera.x,camera.z,moved);
     if(lift||moved<.00001){settle(dt);return}
     effort+=dt;
     const strideLength=gait.period*(gait.speed*.55+speed*.45)*stride;
@@ -565,7 +572,7 @@ function mouseLook(turn){
         ambient.update();
         const door=doorway();
         drawDoor(dt);
-        const action=rest||lift||velocity||snow.scooping()||activities.active()||settings.isOpen()||mail.isOpen()?''
+        const action=rest||lift||velocity||snow.scooping()||activities.active()||panelsOpen()?''
           :door?((opened?'关门':'开门')+' · '+door.name):mail.near()?'邮局 · 写信或拾信':apples.prompt()||
             (nearbyBed()?'躺下':closestSeat()?(touch?'坐下':'坐下 · Z 躺下'):'');
         seatHint.hidden=!action;
@@ -574,23 +581,25 @@ function mouseLook(turn){
           seatHint.lastChild.textContent=' '+action;
         }
         if(!camera.inside)activities.update(dt,actors);
-        const guide=!camera.inside&&!settings.isOpen()&&!mail.isOpen()&&composer.hidden&&!activities.active()&&!rest;
+        const guide=!camera.inside&&!panelsOpen()&&!activities.active()&&!rest;
         const chase=apples.update(dt,actors,guide,buddies.animal);
         const task=buddies.update(dt,actors,slide,guide,snow.ready());
         relay.update(actors,guide,chase||task);
         company.update(dt,actors);
+        app.classList.toggle('carrying',company.carrying());
         if(!camera.inside)snow.update(dt,actors);
         map.draw();
       }
-      festival.update(actors,walking,!settings.isOpen()&&!mail.isOpen()&&composer.hidden&&!activities.active());
+      festival.update(actors,walking,!panelsOpen()&&!activities.active());
       camera.quality=settings.quality();
       camera.visibility=settings.visibility();
-      pad.update({walking,scene:avenueMap.id,indoors:!!camera.inside,menu:settings.isOpen()||mail.isOpen()||!composer.hidden,seated:!!rest&&!rest.leaving,lying:!!rest?.lying,game:activities.active()});
+      pad.update({walking,scene:avenueMap.id,indoors:!!camera.inside,menu:panelsOpen(),seated:!!rest&&!rest.leaving,lying:!!rest?.lying,game:activities.active()});
       studio.update(elapsed,settings.isOpen());
       // Keep the full crouching pose for other players and the reflection.
       // Most of the gathering motion comes from the hands in first person.
       const eye=snow.scooping()?{...camera,y:1.62+(camera.y-1.62)*motion()*.35}:camera;
       device.render(eye,elapsed,actors);
+      album.frame(dt,walking&&!panelsOpen()&&!activities.active()&&!camera.inside);
     }
     requestAnimationFrame(frame);
   }
@@ -627,6 +636,7 @@ function mouseLook(turn){
       if(e.code==='Tab'){map.show(true);return}
       if(e.repeat)return;
       if(e.code==='KeyB'){mail.open();return}
+      if(e.code==='KeyJ'){album.open();return}
       if(e.code==='KeyV'){voice.press();return}
       if(e.code==='KeyZ'){
         if(rest?.leaving)return;
@@ -696,7 +706,7 @@ function mouseLook(turn){
     }
     if(e.isComposing)return;
     const down=e.type==='keydown';
-    const inGame=walking&&composer.hidden&&!settings.isOpen()&&!mail.isOpen();
+    const inGame=walking&&!panelsOpen();
     const shortcut=e.altKey||e.ctrlKey||e.metaKey;
     // Keep normal text editing and menu focus traversal. Block navigation
     // shortcuts even when the game has released its pointer for chat.
@@ -706,7 +716,7 @@ function mouseLook(turn){
         (e.altKey&&['ArrowLeft','ArrowRight'].includes(e.code)))){
         consume(e);return;
       }
-      if(settings.isOpen()||mail.isOpen())return;
+      if(settings.isOpen()||mail.isOpen()||album.isOpen())return;
     }else{
       consume(e);
       // Ctrl is also slow walk. Never turn Ctrl+R into a respawn.
@@ -734,13 +744,13 @@ function mouseLook(turn){
   document.addEventListener('pointerlockchange',()=>{
     resetLook();
     dragging=false;
-    if(!document.pointerLockElement&&walking&&composer.hidden&&!settings.isOpen()&&!mail.isOpen())openSettings();
+    if(!document.pointerLockElement&&walking&&!panelsOpen())openSettings();
   });
   document.addEventListener('pointerlockerror',()=>{
     if(walking&&!settings.isOpen())flash('点击画面或按住鼠标拖动环视　 Esc 设置');
   });
   // Own the stroke at window capture, before document-level gesture handlers.
-  const playing=()=>walking&&composer.hidden&&!settings.isOpen()&&!mail.isOpen();
+  const playing=()=>walking&&!panelsOpen();
   const capture={capture:true,passive:false};
   function consume(e){
     if(e.cancelable)e.preventDefault();

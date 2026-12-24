@@ -189,6 +189,7 @@
               <div><dt>按住捧雪</dt><dd><kbd>E</kbd> 或鼠标右键</dd></div>
               <div><dt>蓄力抛雪</dt><dd>按住左键或 <kbd>Q</kbd> 后松开</dd></div>
               <div><dt>地图 / 回到起点</dt><dd>按住 <kbd>Tab</kbd> / <kbd>R</kbd></dd></div>
+              <div><dt>冬日纪念册</dt><dd><kbd>J</kbd> 选取景点、重拍或保存</dd></div>
               <div><dt>公共聊天 / 收起</dt><dd><kbd>Enter</kbd> / <kbd>Esc</kbd></dd></div>
               <div><dt>圣诞邮局</dt><dd><kbd>B</kbd> 查看回信，邮筒边按 <kbd>F</kbd> 寄信</dd></div>
               <div><dt>设置</dt><dd><kbd>Esc</kbd> / <kbd>P</kbd></dd></div>
@@ -237,10 +238,28 @@
         <small id="mailNote"></small>
       </div>
     </dialog>
+    <dialog id="album" aria-labelledby="albumTitle">
+      <section>
+        <button id="albumClose" type="button" aria-label="关闭纪念册">×</button>
+        <small>SNOWFALL EVE　 /　 WINTER JOURNAL</small>
+        <h2 id="albumTitle">冬日纪念册</h2>
+        <div id="albumTotal"></div>
+        <div id="albumPages"></div>
+        <p id="albumLine"></p>
+        <div class="album-actions">
+          <button type="button" id="albumGuide"></button>
+          <button type="button" id="albumShoot"></button>
+          <a id="albumPhoto" download>保存单张</a>
+          <button type="button" id="albumSave">保存整册</button>
+        </div>
+        <small id="albumStatus" role="status"></small>
+      </section>
+    </dialog>
+    <aside id="albumHint" hidden></aside>
     <aside id="mapCard" hidden>
       <h2>玻璃街区 <small>SNOWFALL EVE</small></h2>
       <canvas id="atlas" width="920" height="920" aria-label="街区地图，北方在上"></canvas>
-      <p>金色箭头是你　·　红信封是邮筒　·　蓝点是朋友　·　松开 Tab 收起</p>
+      <p>A–F 取景点　·　虚线足迹　·　红信封邮筒　·　蓝点朋友　·　松开 Tab 收起</p>
     </aside>
     <aside id="starWalk" hidden><strong></strong><span></span></aside>
     <aside id="eve" hidden><span></span><strong></strong><small></small></aside>
@@ -248,6 +267,7 @@
       <button type="button" id="chatButton" aria-expanded="false" aria-controls="composer">聊天 <kbd>Enter</kbd></button>
       <button type="button" id="talk" aria-pressed="false" hidden></button>
       <button id="mailButton" type="button" aria-haspopup="dialog" hidden>邮局 <kbd>B</kbd></button>
+      <button id="albumButton" type="button" aria-haspopup="dialog" aria-controls="album">纪念册 <kbd>J</kbd></button>
       <small id="appleStatus" hidden></small>
       <small id="speaking" hidden></small>
       <div id="messages" role="log" aria-live="polite" aria-relevant="additions"></div>
@@ -281,6 +301,7 @@
   <script src="buddies.js"></script>
   <script src="postboxes.js"></script>
   <script src="mail.js"></script>
+  <script src="album.js"></script>
   <script src="eve.js"></script>
   <script src="portraits.js"></script>
   <script src="character.js"></script>

@@ -2,6 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createTown} from './town-server.mjs';
 import starRelay from './relay.js';
+import {readFileSync} from 'node:fs';
+import {runInNewContext} from 'node:vm';
 
 function play(t,options){
   let now=100000;
@@ -11,6 +13,7 @@ function play(t,options){
     const s={readyState:1,send(data){
       const p=JSON.parse(data);
       if(p.type==='apple')s.state=p;
+      if(p.type==='guests')s.guests=p.guests;
     }};
     clients.add(s);town.connect(s,room);
     s.post=p=>s.receive(JSON.stringify(p),false);
@@ -27,6 +30,34 @@ function play(t,options){
   }
   return {join,advance,shoot};
 }
+
+test('only the server can put fruit in another visitor’s hands',t=>{
+  const {join,advance}=play(t),a=join(),b=join();
+  a.move(11.9,-18,{held:'gold'});b.move(11.9,-20);advance();
+  assert.equal(b.guests[0].held,undefined);
+  a.appleAction('pick');advance();assert.equal(b.guests[0].held,true);
+  a.appleAction('give',b);advance();
+  assert.equal(b.guests[0].held,undefined);assert.equal(a.guests[0].held,true);
+  b.appleAction('leave');advance();assert.equal(a.guests[0].held,undefined);
+});
+
+test('palms stay under the rising apple while walking, and the throwing arm is free',()=>{
+  const pose=runInNewContext(readFileSync(new URL('./character.js',import.meta.url),'utf8')+';guestPose');
+  const p={id:1,x:0,y:1.62,z:0,yaw:0,walk:.8,phase:1.2,fruit:'gold',held:'gold'};
+  assert.equal(pose(p).apple,null);
+  for(const firstPerson of [true,false]){
+    const low=pose({...p,firstPerson,carry:.63});
+    const {apple,limbs}=pose({...p,firstPerson,carry:1});
+    assert.ok(apple.y>low.apple.y+.14);
+    assert.ok(pose({...p,firstPerson,held:false,carry:.7}).apple.z>apple.z+.08);
+    for(const {side,hand} of limbs){
+      assert.ok(Math.abs(hand[0]-side*.122-apple.x)<1e-6);
+      assert.ok(hand[1]<apple.y&&hand[2]<apple.z);
+    }
+  }
+  const {limbs}=pose({...p,carry:1,throwTime:.35});
+  assert.equal(limbs[0].cup,1);assert.equal(limbs[1].cup,0);
+});
 
 test('apple handoff checks proximity, facing and room, consumes one fruit and protects the recipient from spam',t=>{
   const {join,advance}=play(t),a=join(),b=join(),far=join(2);
@@ -71,6 +102,7 @@ test('only verified throws count, teammates share gold and a new hunt starts aft
   advance();shoot(a);
   assert.equal(b.state.held,'gold');assert.equal(a.state.held,'gold');
   assert.equal(watcher.state.held,false);
+  advance();assert.ok(watcher.guests.every(p=>p.held==='gold'));
   a.move();a.appleAction('leave');watcher.appleAction('take');
   assert.equal(watcher.state.held,'gold');
   advance(10001);assert.equal(a.state.chase,null);

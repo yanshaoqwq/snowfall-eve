@@ -3,7 +3,7 @@
 const looks = [
   {sky:[.046,.089,.175], haze:[.648,.725,.803], snow:'#d1dfed', fog:.0079, mist:.76,
     horizon:[.016,.009,.002], tint:[.9,.98,1.07], ambient:1.02, wind:[.30,.92], count:28600},
-  {sky:[.018,.035,.093], haze:[.69,.758,.845], snow:'#cfdded', fog:.0063, mist:.64,
+  {sky:[.018,.038,.105], haze:[.505,.629,.79], snow:'#cfdded', fog:.0063, mist:.64,
     horizon:[.06,.026,.009], tint:[.87,.95,1.09], ambient:.99, wind:[.24,.78], count:36800},
   {sky:[.083,.059,.132], haze:[.464,.454,.565], snow:'#c6ccde', fog:.006, mist:.37,
     horizon:[.072,.029,.015], tint:[1.08,.94,.98], ambient:.98, wind:[-.62,1.38], count:38900},
@@ -18,9 +18,9 @@ const districts=[
   {
     id:1,name:'玻璃街区',seed:19125,
     edge:15,sidewalk:12,cross:14,setback:22,maxX:206,front:192,far:-272,start:[-8,3,.227,.19],widths:[21,27],
-    views:{post:[-10.45,-3.25,.26,-.18],tree:[11.9,-18,0,.06],north:[0,-201,0,.13],promenade:[-57,-221,1.39,.05],clock:[-119,-153,0,.30],crossing:[119,21,0,.18],
+    views:{post:[-10.45,-3.25,.26,-.18],tree:[11.9,-18,0,.06],north:[0,-201,0,.13],promenade:[-57,-221,1.39,.05],clock:[-119,-134,0,.21],crossing:[119,21,0,.18],
       apartment:[-25.1,-36.85,-1.57,0],lounge:[-25.2,-63.2125,-1.57,0],nave:[-.9,-147,0,.08],
-      harbour:[0,186,2.99,.124],chapel:[-9,-122,.19,.41],stalls:[19.84,-33.2,1.18,.015],
+      glass:[0,-32,0,.27],harbour:[2,191.35,3.435,.166],chapel:[34,-139.2,-.918,.327],stalls:[20.6,-42.5,2.56,.055],
       spire:[-119,-186,0,0],books:[-24.6,59.6667,-Math.PI/2,0],flowers:[-93.8,79,-Math.PI/2,0],bakery:[41.85,-19.62,0,0],
       gifts:[25,-58.733,Math.PI/2,0],inn:[-25.4,-125.5,-Math.PI/2,0],toys:[-24.6,-83.3,-Math.PI/2,0],tea:[24,-82.3,Math.PI/2,0],
       market:[20.32,-22,.53,-.083],church:[0,-99,0,.204],cafe:[-5,-17,-.37,.02],fire:[-5,-58,-.49,-.07],
@@ -304,7 +304,89 @@ function marketChalet(g,x,z,variant){
     box(0,2.47,v,5.56,.17,.13,cloth);
     box(0,2.58,v,5.59,.097,.16,ice);
   }
-  // Snow-packed path worn below the counter and a ribbon of brass stars.
+  // Paper lanterns with pleated sides, brass caps and a glowing wick.
+  for(const u of [-2.32,2.32]){
+    box(u,2.23,-2.35,.027,.53,.028,iron);
+    const rings=[[1.48,.084],[1.57,.16],[1.85,.17],[1.99,.084]];
+    for(let i=0;i<3;i++){
+      const [a,r]=rings[i],[b,s]=rings[i+1];
+      g.rod(at(u,a,-2.35),at(u,b,-2.35),r,0xffad53,12,s,1);
+    }
+    for(let i=0;i<11;i++){
+      const y=1.58+i*.026,r=.164+i*.001;
+      g.rod(at(u,y,-2.35),at(u,y+.006,-2.35),r,0xc2672b,12);
+    }
+    for(const y of [1.46,2])box(u,y,-2.35,.2,.054,.2,frame);
+    g.glow(...at(u,1.75,-2.55),0xff923c,1.7,.4);
+  }
+  // Projecting gables face the shoppers. Vary the peak, fascia, merchandise
+  // and trim along the row so the stalls have distinct silhouettes.
+  const peak=3.7+.19*(variant%3),eave=2.59;
+  for(const side of [-1,1]){
+    const edge=side*2.74;
+    const a=at(0,peak,-2.66),b=at(edge,eave,-2.66);
+    g.face(a,b,at(edge,eave,-1.85),at(0,peak,-.05),ice,0,[0,.92,side*.38]);
+    g.face(a,b,at(0,eave,-2.66),null,wood,0,[-1,0,0]);
+    g.rod(a,b,.106,frame,6);
+    g.rod(at(0,peak+.086,-2.68),at(edge,eave+.086,-2.68),.075,ice,6);
+    for(let j=1;j<=17;j++){
+      const t=j/18,u=edge*t,y=peak+(eave-peak)*t;
+      box(u,(eave+y)/2,-2.677,.144,y-eave,.04,j%2?wood:0x70432b);
+      g.point(...at(u,y-.046,-2.79),0xffc467,.071,1.21);
+    }
+    box(side*2.51,1.38,-2.29,.19,2.57,.22,frame);
+    g.rod(at(side*2.51,1.72,-2.31),at(side*1.78,2.51,-2.31),.092,wood,5);
+    g.block(x-2.29,z+side*2.51,.22,.19,2.64);
+  }
+  box(0,2.58,-2.59,5.55,.22,.35,cloth);
+  // Scalloped awning with a welt and a string of exposed pear-shaped bulbs.
+  for(let i=-8;i<=8;i++){
+    const u=i*.32,col=i%2?cloth:0xffdaac;
+    const rim=n=>at(u-.16*Math.cos(n*Math.PI/8),2.49-.115*Math.sin(n*Math.PI/8),-2.78);
+    for(let k=0;k<8;k++)g.face(at(u,2.55,-2.78),rim(k),rim(k+1),null,col,0,[-1,0,0]);
+    box(u,2.56,-2.78,.32,.142,.018,col);
+    box(u,2.385,-2.8,.054,.083,.051,iron);
+    g.rod(at(u,2.353,-2.8),at(u,2.291,-2.8),.024,0xffefbc,7,.043,1);
+    g.rod(at(u,2.291,-2.8),at(u,2.255,-2.8),.043,white,7,.006,1);
+    g.point(...at(u,2.3,-2.85),0xffcf78,.11,1.26);
+  }
+  // Wreaths on the timber trusses, tied with a two-tailed ribbon.
+  for(const side of [-1,1]){
+    const u=side*1.42,ring=(a,r,v)=>at(u+r*Math.cos(a),2.94+r*Math.sin(a),v);
+    for(let i=0;i<18;i++){
+      const a=tau*i/18;
+      g.rod(ring(a,.19,-2.78),ring(a+.43,.19,-2.78),.061,i%2?0x246140:0x184131,6,.046);
+      g.rod(ring(a,.165,-2.82),ring(a+.39,.256,-2.82),.038,0x3c7754,5,.005);
+      if(i%3===0)g.point(...ring(a,.191,-2.86),0xffb132,.048,1.1);
+    }
+    for(const dir of [-1,1]){
+      g.rod(at(u,2.776,-2.86),at(u+dir*.115,2.801,-2.86),.021,0xd82a36,6,.058);
+      g.face(at(u,2.78,-2.873),at(u+dir*.054,2.78,-2.873),at(u+dir*.11,2.625,-2.873),at(u+dir*.045,2.64,-2.873),0xba1931,0,[-1,0,0]);
+    }
+  }
+  const sign=variant%4;
+  g.panel(x-2.728,2.96,z,1.76,.46,4+sign,-1,1.24);
+  for(let j=-2;j<=2;j++){
+    const u=j*.97;
+    if(variant%2===0){
+      // Tiered bakery trays with a raised lip and scored rolls.
+      box(u,1.055,-1.82,.85,.09,.28,0xae6936);
+      box(u,1.137,-1.954,.85,.096,.034,0xffd38f);
+      for(let i=-1;i<=1;i++){
+        const k=u+i*.25;
+        g.drift(x-1.8,1.099,z+k,.115,.111,.11,0xf0a445,6);
+        g.rod(at(k-.05,1.198,-1.81),at(k+.05,1.197,-1.785),.012,0xffedbb,4);
+      }
+    }else{
+      box(u,1.43,-.22,.88,.068,.35,wood);
+      for(let i=-1;i<=1;i++){
+        const k=u+i*.252,c=[0xc94746,0x216959,0xf8cf91][i+1];
+        box(k,1.59,-.22,.207,.249,.236,c);
+        box(k,1.708,-.22,.237,.061,.259,c);
+        box(k,1.61,-.22,.031,.303,.263,white,1);
+      }
+    }
+  }
   g.pool(x-4.38,z,1.69,4.1,'#938e91',.44);
   for(let j=0;j<18;j++){
     const u=j*.31-2.66;
@@ -323,6 +405,23 @@ function marketChalet(g,x,z,variant){
   for(let i=0;i<25;i++)box(-2.4+i*.2,.52,-1.641,.19,.86,.04,i%2?0xad7142:0x8d5237);
   box(0,.94,-1.36,5.23,.12,1.05,frame);
   box(0,.995,-1.38,4.98,.032,1.03,cloth);
+  // Recessed display cases under the counter, with brass edging and lit shelves.
+  for(const side of [-1,1]){
+    const u=side*1.79;
+    box(u,.491,-1.753,1.23,.642,.073,0x3e1d1c);
+    for(const dir of [-1,1])box(u+dir*.61,.49,-1.82,.06,.71,.16,0x95512d);
+    for(let j=0;j<2;j++){
+      const y=.184+j*.304;
+      box(u,y,-1.823,1.22,.047,.209,wood);
+      box(u,y+.255,-1.899,1.14,.021,.022,0xffdf96,1);
+      for(let k=-2;k<=2;k++){
+        const v=u+k*.222,h=.136+.033*((k+j+variant+3)%3);
+        box(v,y+.022+h*.5,-1.852,.173,h,.13,[0xc84d32,0x3a8366,0xf7b855][(k+j+variant+3)%3]);
+        box(v,y+.022+h*.5,-1.854,.028,h+.012,.141,0xffe3ad,1);
+        box(v,y+.017+h,-1.852,.187,.037,.139,0xfad092);
+      }
+    }
+  }
   box(0,.862,-1.845,4.96,.027,.03,white,1);
   g.panel(x-1.696,.485,z,2.14,.53,4+variant%4,-1,1.05);
   for(const side of [-1,1]){
@@ -424,7 +523,7 @@ function treeIsland(g,x,z){
 }
 
 function glassAvenue(g){
-  church(g,-.9,-151,42.6,true);
+  church(g,-.9,-151,28.4,true);
   for(const x of [-6,-.9,4.2])g.glow(x,5,-147.8,0xffbf7f,17,.16);
   // Distant wooded slopes behind the church break up the horizon.
   const woods=randomSource(324);
@@ -445,7 +544,11 @@ function glassAvenue(g){
     }
   }
   for(const side of [-1,1]){
-    for(let j=0;j<6;j++)fir(g,side*(11+j*2.67),-146+g.r()*13,6+g.r()*6);
+    for(let j=0;j<6;j++){
+      const z=-146+g.r()*13;
+      // Keep the view from the east garden open between the two towers.
+      fir(g,side*(11+j*2.67),side<0?z:-131+2.9*Math.sin(j*1.4),6+g.r()*6);
+    }
     for(let j=0;j<9;j++){
       const z=-16-j*12.1;
       if(Math.abs(z+104)<9)continue;
@@ -557,9 +660,15 @@ function winterTree(g,x,z,h,lit){
   const trunk=h*.46;
   g.rod([x,0,z],[x,trunk,z],.134,0x24202a,8,.078);
   for(let j=0;j<10;j++){
-    branch([x,trunk*(.71+j*.031),z],h*(.17+g.r()*.061),seed+j*2.34,1.08-.10*j,.062,4);
+    branch([x,trunk*(.71+j*.031),z],h*(.17+g.r()*.061),seed+j*2.34,1.08-.10*j,.062,lit==='amber'?3:4);
   }
   if(cool){
+    // Spiral around each trunk, keeping the thin outer branches icy white.
+    for(let i=0;i<102;i++){
+      const a=i*.6,y=.42+trunk*i/109,r=.16-.06*i/102;
+      g.point(x+Math.cos(a)*r,y,z+Math.sin(a)*r,lit==='blue'?0x37aaff:0xbfefff,.033,.94);
+    }
+    g.glow(x,trunk*.63,z,0x126aff,4.3,.26);
     for(let i=0;i<114;i++)g.point(x+.145*Math.cos(i*1.64),trunk*i/114,z+.145*Math.sin(i*1.64),led[i%4],.045,.78);
     g.pool(x,z,9.1,7.7,'#489bff',.68);
     g.pool(x*.73,z,9.2,6.6,'#73beff',.66);

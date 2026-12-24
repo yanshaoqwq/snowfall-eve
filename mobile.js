@@ -51,6 +51,7 @@ function mobileControls({canvas,look,press,release,settings}){
     '<div><dt>捧雪</dt><dd>按住直到揉成雪球</dd></div>'+
     '<div><dt>抛雪</dt><dd>按住蓄力，滑动瞄准，松开抛出</dd></div>'+
     '<div><dt>玻璃街区地图</dt><dd>按住地图查看</dd></div></dl>'+
+    '<dl><div><dt>纪念册</dt><dd>点纪念册选取景点、重拍或保存</dd></div></dl>'+
     '<h3>街区小游戏</h3>'+
     '<dl><div><dt>加入 / 离开</dt><dd>靠近摊位点加入</dd></div>'+
     '<div><dt>铜铃</dt><dd>按顺序抛雪敲铃，点重听再听一遍</dd></div>'+
