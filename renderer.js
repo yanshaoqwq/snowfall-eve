@@ -59,6 +59,7 @@ function renderer(canvas) {
     uniform float expanded;
     uniform vec4 doorway;
     uniform vec2 roomScale;
+    uniform vec2 roomSides;
     vec3 placed(vec3 p){
       vec2 n=doorway.zw;
       vec2 xz=doorway.xy+vec2(n.y,-n.x)*p.x*roomScale.x+n*(p.z-6.)*roomScale.y;
@@ -214,7 +215,7 @@ function renderer(canvas) {
     uniform float interior;
     uniform float shellDepth;
     uniform vec2 opening;
-    uniform vec4 pane0,pane1,pane2,pane3;
+    uniform vec4 panes[12];
     bool windowAt(vec4 bounds,vec2 p){
       return p.x>bounds.x && p.x<bounds.y && p.y>bounds.z && p.y<bounds.w;
     }
@@ -248,13 +249,19 @@ function renderer(canvas) {
     float stripe(float d,float width){
       return 1.-smoothstep(width-.019,width+.019,abs(d));
     }
-    vec3 streetSurface(vec2 p,vec3 whiteSnow,vec3 field,vec3 n,vec3 grit,float dist){
+    ${streetShader()}
+    vec2 streetDistance(vec2 p){
       float northEnd=smoothstep(126.,137.,-p.y);
       vec2 road=vec2(abs(p.x),abs(p.y));
       if(expanded>.5){
-        road.x=min(road.x+northEnd*14.,abs(road.x-119.));
-        road.y=min(road.y,min(abs(p.y+104.),abs(p.y-108.)));
+        float outerX=p.x<0.?lane_west(p.y):lane_east(p.y);
+        float outerZ=p.y<0.?lane_chapel(p.x):lane_quay(p.x);
+        road.x=min(abs(p.x-lane_south(p.y))+northEnd*14.,abs(p.x-outerX));
+        road.y=min(abs(p.y-lane_crossing(p.x)),abs(p.y-outerZ));
       }
+      return road;
+    }
+    vec3 streetSurface(vec2 p,vec2 road,vec3 whiteSnow,vec3 field,vec3 n,vec3 grit,float dist){
       float edge=min(road.x,road.y);
       if(edge>7.1||expanded>.5&&abs(p.x)<54.&&p.y>183.)return whiteSnow;
       float along=road.x<road.y?p.y:p.x;
@@ -311,25 +318,27 @@ function renderer(canvas) {
       vec2 p=xz+shift;
       p.x+=sin(p.y*.17)*.085;
       p.y+=sin(p.x*.13)*.067;
-      vec2 lane=abs(p)-vec2(2.30,2.6);
+      vec2 lanes=streetDistance(xz+.27*shift);
+      vec2 lane=lanes+abs(p)-abs(xz)-vec2(2.30,2.6);
       vec2 rut=abs(abs(lane)-.79);
       float road=min(rut.x,rut.y);
       float tread=1.-smoothstep(.079,.128,road);
       float compacted=1.-smoothstep(.088,.39,road);
       float ridge=1.-smoothstep(.015,.066,abs(road-.153));
       float detail=1.-smoothstep(5.,13.,dist);
-      float outer=abs(abs(abs(p.x)-7.6+.44*sin(.14*p.y))-.82);
+      float outer=abs(abs(lanes.x-7.6+.44*sin(.14*p.y))-.82);
       float slush=(1.-smoothstep(.08,.28,outer))*smoothstep(-.33,.26,n.b+frost.g*.7);
       float grooves=sin((rut.x<rut.y?p.y:p.x)*61.+road*55.)*detail;
       float track=(compacted*.044+tread*(.049+grooves*.017)-ridge*.034)
         *smoothstep(-.32,.31,n.g+.51*frost.b)*(1.-smoothstep(103.,133.,-p.y));
       vec2 boot=xz+.19*shift;
+      vec2 local=(boot-trailCenter)/16.;
+      if(expanded>.5)boot-=vec2(lane_south(boot.y),lane_crossing(boot.x));
       float prints=footprint(boot+vec2(6.83,0.),.25)
         +footprint(vec2(abs(boot.x)-curb-5.7,boot.y),2.45)
         +footprint(boot.yx-vec2(4.8,0.),1.5)
         +footprint(vec2(abs(boot.x)-curb+1.94,boot.y),.34)
         +footprint(boot.yx+vec2(18.52,0.),5.9);
-      vec2 local=(boot-trailCenter)/16.;
       vec2 impression=texture2D(tracks,local+.5).rg;
       prints+=dot(impression,vec2(.189,-.091))*(1.-smoothstep(.43,.499,max(abs(local.x),abs(local.y))));
       float scuff=.056*slush*(1.-smoothstep(85.,126.,-p.y));
@@ -338,7 +347,7 @@ function renderer(canvas) {
       c+=sheen*(field-vec3(dot(field,vec3(.3,.54,.16))))*vec3(.53,.54,.39);
       float sparkle=smoothstep(.36,.5,crystal)*smoothstep(-.2,.4,ripple.r);
       c+=vec3(.21,.22,.25)*sparkle*detail;
-      return streetSurface(xz+.27*shift,c,field,n,frost,dist);
+      return streetSurface(xz+.27*shift,lanes,c,field,n,frost,dist);
     }
     void main(){
       vec3 d=world-eye;
@@ -363,17 +372,17 @@ function renderer(canvas) {
               if(p.y< -2.51 && u<4.94+4.18*cathedral)discard;
               if(u<2.53 && (p.y<-.65 || world.y<.015))discard;
             }
-          }else if(p.y<.04 && p.y> -shellDepth && u<4.99*abs(roomScale.x)){
+          }else if((kind>=0. || p.y<-.42*roomScale.y) && p.y<.04 && p.y> -shellDepth && p.x>roomSides.x && p.x<roomSides.y){
             if(p.y> -1.28 && u<opening.x && world.y<opening.y)discard;
             if(world.y<3.55){
               if(p.y< -floorDepth+.26){
-                if(u<4.94*abs(roomScale.x) && world.y>.55 && world.y<3.19)discard;
+                if(p.x>roomSides.x+.06 && p.x<roomSides.y-.06 && world.y>.55 && world.y<3.19)discard;
                 if(p.y> -floorDepth && world.y<.015)discard;
               }else if(p.y< -1.28 || world.y<.015)discard;
               vec2 h=vec2(p.x,world.y);
               // Only remove the flat backing. Preserve projecting trim.
               if(p.y> -1.28 && (p.y<-.398 || kind==3.)){
-                if(windowAt(pane0,h)||windowAt(pane1,h)||windowAt(pane2,h)||windowAt(pane3,h))discard;
+                for(int i=0;i<12;i++)if(windowAt(panes[i],h))discard;
               }
             }
           }
@@ -459,8 +468,8 @@ function renderer(canvas) {
           vec2 lamp=vec2(abs(p.x)-(interior>4.5?3.35:2.84),mod(p.y,3.)-1.5);
           float warmth=.40/(1.+dot(lamp,lamp)*.59);
           float windowLight=1.-smoothstep(0.,4.8,p.y+floorDepth-6.);
-          vec2 roomHalf=vec2(5.+4.*cathedral,floorDepth*.5);
-          vec2 centered=p+vec2(0.,roomHalf.y-6.);
+          vec2 roomHalf=vec2((roomSides.y-roomSides.x)*.5,floorDepth*.5);
+          vec2 centered=p+vec2(-.5*(roomSides.x+roomSides.y),roomHalf.y-6.);
           vec2 wall=roomHalf-abs(centered);
           float rim=1.-smoothstep(.0,.75,min(wall.x,wall.y));
           float shade=.77+.17*N.y+.065*N.z+.055*N.x;
@@ -629,7 +638,7 @@ function renderer(canvas) {
       vec3 q=view*p;
       if(roomScale.x<0.){
         vec2 local=fromDoor(eye.xz+p.xz);
-        if(abs(local.x)<-5.*roomScale.x&&local.y<0.&&local.y> -12.*roomScale.y){
+        if(local.x>roomSides.x&&local.x<roomSides.y&&local.y<0.&&local.y> -12.*roomScale.y){
           gl_Position=vec4(0.,0.,2.,1.);gl_PointSize=1.;return;
         }
       }
@@ -950,7 +959,7 @@ function renderer(canvas) {
     function quad(l,r,b,t,v,dir=0){
       data.push(l,b,v,dir,r,b,v,dir,r,t,v,dir,l,b,v,dir,r,t,v,dir,l,t,v,dir);
     }
-    if(!d.hall)quad(-4.94*d.width,4.94*d.width,.55,3.19,-d.back+.04);
+    if(!d.hall)quad(d.left+.06,d.right-.06,.55,3.19,-d.back+.04);
     for(const rect of d.windows)quad(...rect);
     for(const dir of [-1,1]){
       const edge=dir*(d.span*.5-(d.glass?.06:0));
@@ -968,7 +977,9 @@ function renderer(canvas) {
       room=null;
     }
     if(model){
-      room={
+      const panes=new Float32Array(12*4);
+      door.windows.forEach((w,i)=>panes.set(w.slice(0,4),4*i));
+      room={panes,
         glass:glazing(door),
         decor:model.decor?texture(model.decor,5):null,
         type:model.type,
@@ -1021,6 +1032,11 @@ function renderer(canvas) {
       if(s===snow&&d)gl.uniform2f(s.roomScale,d.kind==='church'?-1.8:-d.width,d.hall?(d.kind==='church'?32/12:1):d.back/12);
       else gl.uniform2f(s.roomScale,d?(furniture?d.width:-d.width):0,d?.length||1);
     }
+    if(s.roomSides&&d){
+      const unit=buf===room?.mesh?d.width:1;
+      const half=d.kind==='church'?9:5;
+      gl.uniform2f(s.roomSides,d.hall?-half:d.left/unit,d.hall?half:d.right/unit);
+    }
     if(s.mirror)gl.uniform4fv(s.mirror,mirror);
     if(s===glass){
       gl.uniform1i(s.currentFrame,filter?6:0);
@@ -1040,10 +1056,7 @@ function renderer(canvas) {
       gl.uniform1f(s.floorDepth,buf===room?.mesh?length/d.length:length);
       if(d&&buf===world){
         gl.uniform2f(s.opening,d.span*.5,d.top);
-        for(let i=0;i<4;i++){
-          const [l,r,b,t]=d.windows[i]||[0,0,0,0];
-          gl.uniform4f(s['pane'+i],l,r,b,t);
-        }
+        gl.uniform4fv(s['panes[0]'],room.panes);
       }
       gl.uniform1f(s.slideDoor,d&&buf===world?Math.max(.00001,camera.doorSlide):0);
     }

@@ -1,4 +1,36 @@
 'use strict';
+
+// Keep real mouse samples separate from the recenter deltas produced by
+// some window managers. Never queue excess rotation across animation frames.
+function mouseLook(turn){
+  let acceptAt=0,last=-Infinity,previous=0,guardUntil=0;
+  function reset(now){
+    acceptAt=now+60;
+    last=-Infinity;previous=guardUntil=0;
+  }
+  function move(event,now){
+    const group=event.getCoalescedEvents?.();
+    const samples=group?.length?group:[event];
+    for(const e of samples){
+      const {movementX:x,movementY:y,timeStamp:t}=e;
+      if(!Number.isFinite(x+y+t)||t<acceptAt||t<last||now-t>105)continue;
+      const size=Math.hypot(x,y);
+      if(!size)continue;
+      // Reject the entire discontinuity, including its smaller trailing
+      // steps. A real flick has consecutive samples at the device poll rate.
+      const moving=t-last<26;
+      const limit=moving?Math.min(160,Math.max(56,previous*3.5)):48;
+      if(size>limit){
+        guardUntil=t+115;last=-Infinity;previous=0;
+        continue;
+      }
+      if(t<guardUntil&&size>20)continue;
+      last=t;previous=size;
+      turn(x,y,.0016);
+    }
+  }
+  return {move,reset};
+}
 (function(){
   const $=q=>document.querySelector(q);
   const canvas=$('#world');
@@ -9,6 +41,7 @@
   const keys=new Set();
   const camera={x:0,y:1.62,z:0,yaw:0,pitch:0,bob:0};
   let pendingYaw=0,pendingPitch=0;
+  const mouse=mouseLook(turn);
   const reducedMotion=matchMedia('(prefers-reduced-motion: reduce)');
   const motion=()=>reducedMotion.matches?0:settings.motion();
   let still=0,breathTime=0,breathStrength=0;
@@ -60,6 +93,7 @@
     if(mouseButtons&2)finishRightDrag();
     mouseButtons=0;
     keys.clear();dragging=false;
+    mouse.reset(performance.now());
     pendingYaw=pendingPitch=0;
     vx=vz=0;
     snow.releaseControls();map.show(false);
@@ -141,7 +175,7 @@
     request=door;
     loading=new AbortController();
     const {signal}=loading;
-    import('./interiors.js?v=add70985cf1a').then(async ({furnishRoom,loadDecor})=>{
+    import('./interiors.js?v=95fe88365352').then(async ({furnishRoom,loadDecor})=>{
       if(signal.aborted)return;
       const assets=await loadDecor(door.kind,signal);
       if(signal.aborted)return;
@@ -162,23 +196,19 @@
   }
   function doorway(){
     if(camera.inside)return Math.hypot(camera.x-camera.inside.x,camera.z-camera.inside.z)<2.25?camera.inside:null;
-    let distance=8,door=null,preview=null,nearest=8;
+    let door=null,nearest=8,preview=null,distance=2.32;
     for(const d of entrances){
       const x=camera.x-d.x,z=camera.z-d.z;
-      const v=d.nx*x+d.nz*z;
-      if(v<-.08){
-        if(!d.hall&&v<=-d.back+.05){
-          const gap=Math.hypot(Math.max(0,Math.abs(d.nz*x-d.nx*z)-4*d.width),v+d.back);
-          if(gap<nearest){nearest=gap;preview=d}
-        }
-        continue;
-      }
-      const r=Math.hypot(x,z);
-      if(r<distance){door=d;distance=r}
+      const v=d.nx*x+d.nz*z,u=d.nz*x-d.nx*z;
+      if(v>=-.08){
+        const r=Math.hypot(x,z);
+        if(r<distance){door=d;distance=r}
+      }else if(d.hall||v> -d.back+.05)continue;
+      const gap=Math.hypot(d.hall?u:Math.max(0,d.left-u,u-d.right),v<-.08?v+d.back:v);
+      if(gap<nearest){nearest=gap;preview=d}
     }
-    if(!door&&request&&Math.hypot(camera.x-request.x,camera.z-request.z)<10)door=request;
     preload(door||preview);
-    if(door&&distance<2.32)return door;
+    if(door)return door;
     pendingEntry=null;
     return null;
   }
@@ -236,11 +266,43 @@
     seatHint.hidden=true;
     flash(touch?'点起身或推动摇杆':'F、空格或移动起身');
   }
+  function nearbyBed(){
+    if(!camera.inside)return;
+    for(const bed of prepared.beds){
+      const dx=camera.x-bed.x,dz=camera.z-bed.z;
+      const along=dx*Math.sin(bed.yaw)-dz*Math.cos(bed.yaw);
+      const across=dx*Math.cos(bed.yaw)+dz*Math.sin(bed.yaw);
+      if(Math.hypot(across,along-Math.max(0,Math.min(1.44,along)))<1.66)return bed;
+    }
+  }
+  function lieDown(bed){
+    if(lift||velocity||snow.scooping()||activities.active())return;
+    if(!bed&&!canRecline(camera,slide,prepared)){
+      flash('这里伸不开腿，换个方向或去空地试试');return;
+    }
+    if(bed&&Array.from(company.people()).some(p=>p.seat===bed.id)){
+      flash('这张床有人了');return;
+    }
+    releaseControls();
+    const {x,z,yaw,pitch}=camera;
+    const sky=motion()>0?1.32:pitch;
+    rest={lying:true,seat:bed||{x,z,yaw},x,z,yaw,pitch,sky,turn:0,progress:0,leaving:false,
+      duration:Math.max(1.12,Math.abs(sky-pitch)*.83)};
+    camera.lieYaw=rest.seat.yaw;
+    if(bed){camera.seat=bed.id;camera.seatYaw=bed.yaw}
+    seatHint.hidden=true;
+    flash(touch?'点起身或推动摇杆':'Z、F、空格或移动起身');
+  }
   function rise(){
     rest.leaving=true;
     pendingYaw=pendingPitch=0;
-    delete camera.seat;
-    delete camera.seatYaw;
+    if(rest.lying){
+      rest.exitPitch=camera.pitch;
+      rest.exitProgress=rest.progress;
+    }else{
+      delete camera.seat;
+      delete camera.seatYaw;
+    }
     $('#toast').classList.remove('show');
   }
   function seatTaken(id){
@@ -252,10 +314,27 @@
   function sitting(dt){
     settle(dt);
     const p=rest;
-    p.progress=Math.max(0,Math.min(1,p.progress+dt*(p.leaving?-1.7:1/p.duration)));
+    const speed=p.leaving?(p.lying?-1/p.duration:-1.7):1/p.duration;
+    p.progress=Math.max(0,Math.min(1,p.progress+dt*speed));
     const t=p.progress*p.progress*(3-2*p.progress);
     camera.x=p.x+(p.seat.x-p.x)*t;
     camera.z=p.z+(p.seat.z-p.z)*t;
+    if(p.lying){
+      const bed=Number.isInteger(p.seat.id);
+      camera.y=1.62-1.38*t+(bed?.735*t:0);
+      if(p.leaving){
+        const f=p.progress/(p.exitProgress||1);
+        camera.pitch=p.pitch+(p.exitPitch-p.pitch)*f*f*(3-2*f);
+        if(!t){
+          delete camera.lieYaw;delete camera.seat;delete camera.seatYaw;
+          rest=null;
+        }
+      }else if(p.turn!==null){
+        camera.pitch=p.pitch+(p.sky-p.pitch)*t;
+        if(t===1)p.turn=null;
+      }
+      return;
+    }
     camera.y=1.62-.29*t;
     if(!p.leaving&&p.turn!==null){
       camera.yaw=p.yaw+p.turn*t;
@@ -267,6 +346,7 @@
     releaseControls();
     snow.clear();activities.clear();
     rest=null;seatHint.hidden=true;
+    delete camera.lieYaw;
     delete camera.seat;
     delete camera.seatYaw;
     [camera.x,camera.z,camera.yaw,camera.pitch]=pose;
@@ -299,7 +379,7 @@
   }
   function lock(){
     if(touch||!walking||settings.isOpen()||!composer.hidden||document.pointerLockElement===canvas)return;
-    try{canvas.requestPointerLock?.()?.catch(()=>{});}catch{}
+    try{canvas.requestPointerLock?.()?.catch(()=>{})}catch{}
   }
   function enter(preview=false){
     if(walking)return;
@@ -402,7 +482,7 @@
         const door=doorway();
         drawDoor(dt);
         const action=rest||lift||velocity||snow.scooping()||activities.active()||settings.isOpen()?''
-          :door?((opened?'关门':'开门')+' · '+door.name):closestSeat()?'坐下':'';
+          :door?((opened?'关门':'开门')+' · '+door.name):nearbyBed()?'躺下':closestSeat()?'坐下':'';
         seatHint.hidden=!action;
         if(seatHint.dataset.action!==action){
           seatHint.dataset.action=action;
@@ -457,6 +537,11 @@
     }else{
       if(e.code==='Tab'){map.show(true);return}
       if(e.repeat)return;
+      if(e.code==='KeyZ'){
+        if(!rest)lieDown(nearbyBed());
+        else if(!rest.leaving)rise();
+        return;
+      }
       if(rest&&['KeyF','Space','KeyW','KeyA','KeyS','KeyD','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.code)){
         if(!rest.leaving)rise();
         if(e.code.startsWith('Key')&&e.code!=='KeyF')keys.add(e.code);
@@ -465,9 +550,12 @@
       if(!rest&&e.code==='KeyF'){
         const door=doorway();
         if(door&&!activities.active()&&!lift&&!velocity&&!snow.scooping()){openDoor(door);return}
+        const bed=nearbyBed();
+        if(bed){lieDown(bed);return}
         const seat=closestSeat();
         if(seat){sit(seat);return}
       }
+      if(rest?.lying&&!['KeyH','KeyR'].includes(e.code))return;
       if(!camera.inside&&activities.key(e.code,true)){
         e.preventDefault();
         if(e.code==='KeyF')snow.releaseControls();
@@ -527,15 +615,24 @@
   }
   window.addEventListener('keydown',keyboard,true);
   window.addEventListener('keyup',keyboard,true);
-  window.addEventListener('blur',releaseControls);
+  let focused=true;
+  function resetLook(){
+    mouse.reset(performance.now());
+    pendingYaw=pendingPitch=0;
+  }
+  window.addEventListener('blur',()=>{focused=false;releaseControls()});
+  window.addEventListener('focus',()=>{focused=true;resetLook()});
+  window.addEventListener('resize',resetLook);
+  document.addEventListener('visibilitychange',()=>{
+    if(document.hidden)releaseControls();
+    else resetLook();
+  });
   window.addEventListener('pagehide',()=>{ambient.stop();company.clear()});
   window.addEventListener('pageshow',e=>{if(e.persisted&&walking)company.enter(avenueMap.id)});
-  let lockSettlesAt=0;
+  let dragX=0,dragY=0;
   document.addEventListener('pointerlockchange',()=>{
-    pendingYaw=pendingPitch=0;
+    resetLook();
     dragging=false;
-    // Ignore cursor recentering when a menu hands control back to the game.
-    lockSettlesAt=document.pointerLockElement===canvas?performance.now()+50:0;
     if(!document.pointerLockElement&&walking&&composer.hidden&&!settings.isOpen())openSettings();
   });
   document.addEventListener('pointerlockerror',()=>{
@@ -573,7 +670,7 @@
     }
     if(changed&1){
       if(buttons&1){
-        if(document.pointerLockElement===canvas){if(!camera.inside)snow.input('throw',true)}
+        if(document.pointerLockElement===canvas){if(!camera.inside&&!rest?.lying)snow.input('throw',true)}
         else dragging=true;
       }else{
         if(!dragging)snow.input('throw',false);
@@ -582,7 +679,7 @@
     }
   }
   function playPointer(e){
-    if(e.pointerType!=='mouse'||!playing()||(e.target!==canvas&&!mouseButtons))return;
+    if(e.pointerType!=='mouse'||!focused||document.hidden||!playing()||(e.target!==canvas&&!mouseButtons))return;
     if(e.type==='pointercancel'){releaseControls();return}
     if(e.type==='pointerdown'&&!document.pointerLockElement&&canvas.hasPointerCapture(e.pointerId)===false){
       if(e.isTrusted)canvas.setPointerCapture(e.pointerId);
@@ -590,10 +687,14 @@
     // Additional mouse buttons transition via pointermove while one is held.
     // Canceling pointerdown suppresses the corresponding legacy mouse events.
     const held=mouseButtons;
+    if(e.type==='pointerdown'){dragX=e.clientX;dragY=e.clientY}
     if(e.type!=='pointermove'||held||e.button!==-1)updateButtons(e.buttons&3);
     if(e.type==='pointermove'){
-      if((dragging||document.pointerLockElement===canvas)&&e.timeStamp>=lockSettlesAt)
-        turn(e.movementX,e.movementY,.0016);
+      if(e.button===-1){
+        if(document.pointerLockElement===canvas)mouse.move(e,performance.now());
+        else if(dragging)turn(e.clientX-dragX,e.clientY-dragY,.0016);
+      }
+      dragX=e.clientX;dragY=e.clientY;
       if(!held&&!mouseButtons)return;
     }
     consume(e);
@@ -607,7 +708,7 @@
   }
   canvas.onclick=()=>{if(!composer.hidden)toggleChat(false);else{music.begin();lock()}};
   function turn(dx,dy,rate){
-    if(!walking||settings.isOpen()||!composer.hidden||(rest&&(rest.turn!==null||rest.leaving)))return;
+    if(!Number.isFinite(dx+dy)||!walking||settings.isOpen()||!composer.hidden||(rest&&(rest.turn!==null||rest.leaving)))return;
     const gain=settings.sensitivity()*rate;
     pendingYaw+=dx*gain;
     pendingPitch-=dy*gain*.8;
@@ -619,10 +720,11 @@
     const budget=Math.min(dt,1/30);
     const scale=Math.min(1,budget/Math.hypot(pendingYaw/4.8,pendingPitch/3.2));
     camera.yaw+=pendingYaw*scale;
-    camera.pitch=Math.min(1.08,Math.max(-1.29,camera.pitch+pendingPitch*scale));
+    camera.pitch=Math.min(rest?.lying?1.54:1.08,Math.max(rest?.lying?Math.min(0,rest.pitch):-1.29,camera.pitch+pendingPitch*scale));
     if(rest){
-      const diff=camera.yaw-rest.seat.yaw;
-      camera.yaw=rest.seat.yaw+Math.max(-1.49,Math.min(1.49,Math.atan2(Math.sin(diff),Math.cos(diff))));
+      const base=rest.lying?rest.yaw:rest.seat.yaw;
+      const diff=camera.yaw-base;
+      camera.yaw=base+Math.max(-1.49,Math.min(1.49,Math.atan2(Math.sin(diff),Math.cos(diff))));
     }
     pendingYaw=pendingPitch=0;
   }

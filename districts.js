@@ -1,5 +1,37 @@
 'use strict';
 
+// Street centre lines in metres. The map, curb furniture and GPU markings
+// interpolate the same points, including at offset junctions.
+const streets={
+  west:[[-158,-119],[-129,-125],[-90,-116],[-43,-124],[8,-115],[58,-126],[113,-116],[156,-124],[205,-119]],
+  south:[[24,0],[59,5],[95,-6],[130,5.5],[158,-5],[183,0]],
+  east:[[-212,119],[-174,125],[-112,116],[-63,125],[-14,119],[15,119],[50,115],[92,123],[135,116],[174,125],[209,119]],
+  chapel:[[-211,-104],[-166,-111],[-123,-102],[-82,-109],[-29,-104],[22,-104],[61,-100],[99,-108],[153,-100],[188,-109],[220,-104]],
+  crossing:[[-219,0],[-180,9],[-126,-5],[-76,4],[-46,0],[44,0],[78,-5],[108,0],[131,0],[172,8],[216,0]],
+  quay:[[-217,108],[-175,101],[-115,115],[-66,104],[-26,112],[15,101],[61,116],[95,105],[148,114],[191,103],[225,108]]
+};
+function streetLine(name,t){
+  const points=streets[name];
+  for(let i=1;i<points.length;i++){
+    const [a,u]=points[i-1],[b,v]=points[i];
+    if(t>b)continue;
+    const f=Math.max(0,(t-a)/(b-a));
+    return u+(v-u)*f*f*(3-2*f);
+  }
+  return points.at(-1)[1];
+}
+function streetShader(){
+  const num=v=>v.toFixed(2);
+  return Object.entries(streets).map(([name,points])=>{
+    let expr=num(points[0][1]);
+    for(let i=1;i<points.length;i++){
+      const [a,u]=points[i-1],[b,v]=points[i];
+      if(v!==u)expr+=' + ('+num(v-u)+')*smoothstep('+num(a)+','+num(b)+',t)';
+    }
+    return 'float lane_'+name+'(float t){return '+expr+';}';
+  }).join('\n');
+}
+
 // The outer blocks can be approached from every side. Use the window atlas
 // for the upper floors and spend the extra geometry on the shop fronts.
 function snowBlock(g,x,z,w,d,levels,shop,roof=false){
@@ -51,38 +83,57 @@ function snowBlock(g,x,z,w,d,levels,shop,roof=false){
     const box=(u,y,o,W,H,D,c,m=0)=>g.box(...at(u,y,o),side?D:W,H,side?W:D,c,m);
     // A negative span flips lettering on north-facing panels.
     const panel=(u,y,o,W,H,i,b)=>g.panel(...at(u,y,o),face===2?-W:W,H,i,side,b);
-    const store=shop!==0&&(face%2===0||Math.sign(x)===-side);
     const cols=Math.max(3,Math.round(length/3.64)),bay=length/cols;
+    const entry=Math.floor(cols/2),center=bay*(entry+.5)-length/2;
+    const [dx,,dz]=at(center,0,.44);
+    const door=timberDoor(g,venue,dx,dz,side,side?0:dir,.397,1.42,1.65,2.82);
+    const drawLeaves=door.draw;
+    // Keep the seeded lighting order independent of the selected entrance.
+    const narrow=(face+venue.id)%3===1;
     for(let i=0;i<cols;i++){
       const u=bay*(i+.5)-length/2;
-      const entry=i===Math.floor(cols/2);
-      if(!entry)panel(u,1.72,.043,bay*(store?.91:.61),
-        store?2.61:1.68,store?(i%2===0?3:14):(i%3===1?1:0),.91);
-      if(entry){
-        const [dx,,dz]=at(u,0,.44);
-        timberDoor(g,venue,dx,dz,side,side?0:dir,.397,1.42,1.65,2.82);
-        box(u,.09,.37,2.04,.18,.87,slate);
-        box(u,2.93,.43,2.34,.13,.93,iron);
-        g.point(...at(u,2.84,.81),0xffcc86,.163,1.09);
-        const [px,,pz]=at(u,0,1.16);
-        g.pool(px,pz,side?5:3.8,side?3.8:5,store?'#ffb159':'#ffe4b5',.68);
-      }else if(store){
-        box(u,1.77,.069,.063,2.7,.091,iron);
-        box(u,2.5,.069,bay,.066,.093,iron);
-      }
       for(let j=0;j<levels;j++){
-        const bright=g.r();
-        panel(u,5.33+j*3.11,.048,bay*(levels>=5?.85:.57),levels>=5?2.33:1.74,
-          bright<.43?0:bright<.69?14:bright<.84?2:1,.62+.38*g.r());
+        const bright=g.r(),lum=.62+.38*g.r();
+        const width=bay*(narrow?.43:levels>=5?.85:.57);
+        panel(u,5.33+j*3.11,.048,width,levels>=5?2.33:1.74,
+          bright<.43?0:bright<.69?14:bright<.84?2:1,lum);
       }
-      if(!roof||store)box(u-bay*.48,h*.5,.085,.16,h,.23,slate);
+      if(!roof&&!narrow)box(u-bay*.48,h*.5,.085,.16,h,.23,slate);
     }
-    if(store){
+    door.draw=(active,rear)=>{
+      drawLeaves(active);
+      const display=active&&shop!==0;
+      const service=!active&&!rear&&(side||dir)<0;
+      for(let i=0;i<cols;i++){
+        const u=bay*(i+.5)-length/2;
+        if(active&&i===entry)continue;
+        if(service&&i%3===1)continue;
+        const width=bay*(display?.91:service?.38:rear?.73:.59);
+        const height=display?2.61:service?1.02:rear?1.82:1.56;
+        const y=service?2.12:1.72;
+        panel(u,y,.043,width,height,display?(i%2===0?3:14):service?0:(i+face)%3?1:14,display?.91:.76);
+        if(display){
+          box(u,1.77,.069,.063,2.7,.091,iron);
+          box(u,2.5,.069,bay,.066,.093,iron);
+        }else{
+          box(u,y-height/2-.07,.085,width+.21,.16,.24,slate);
+          box(u,y-height/2+.027,.115,width+.24,.058,.28,ice);
+          if(!rear&&!service)for(const edge of [-1,1])
+            box(u+edge*(width*.5+.15),y,.065,.24,height,.11,awning);
+        }
+      }
+      if(!active)return;
+      box(center,.09,.37,2.04,.18,.87,slate);
+      box(center,2.93,.43,2.34,.13,.93,iron);
+      g.point(...at(center,2.84,.81),0xffcc86,.163,1.09);
+      const [px,,pz]=at(center,0,1.16);
+      g.pool(px,pz,side?5:3.8,side?3.8:5,display?'#ffb159':'#ffe4b5',.68);
+      if(!display)return;
       box(0,3.41,.25,length+.23,.78,.56,awning);
       box(0,3.87,.46,length+.34,.17,1.13,ice);
       panel(0,3.4,.54,3.63,.72,shop,1.09);
       for(let j=0;j<length*1.72;j++)g.point(...at(j/1.72-length*.5,3.03,.58),white,.044,.81);
-    }
+    };
   }
 }
 
@@ -204,37 +255,40 @@ function streetside(g){
   // intersections and several ways to approach a snowbank.
   for(const side of [-1,1]){
     for(const [i,z] of [-174,-145,-84,-63,-31,29,52,84,132,161,181].entries()){
-      const x=side*119;
+      const verge=t=>streetLine(side<0?'west':'east',t);
+      const x=verge(z);
       laneLight(g,x+side*9.4,z,i%4===0);
-      laneLight(g,x-side*8.9,z+5);
-      if(i%4===1)kiosk(g,x+side*10.1,z+2.41);
-      if(i%3!==1)parkedCar(g,x+side*(i%2?7.4:-7.4),z-4,false,paint[(i+side+2)%6]);
+      laneLight(g,verge(z+5)-side*8.9,z+5);
+      if(i%4===1)kiosk(g,verge(z+2.41)+side*10.1,z+2.41);
+      if(i%3!==1)parkedCar(g,verge(z-4)+side*(i%2?7.4:-7.4),z-4,false,paint[(i+side+2)%6]);
       else bench(g,x-side*9.95,z-.94,-side);
       const sign=i%2?1:-1;
       g.drift(x+sign*6.5,-.085,z+2.5,1.04,.41+g.r()*.34,3.52,ice,9);
     }
-    for(const z of [-104,0,108]){
+    for(const [row,name] of ['chapel','crossing','quay'].entries()){
+      const lane=x=>streetLine(name,x);
       for(const [i,u] of [28,53,78,98,141,166,188].entries()){
-        if(z===0&&u<98)continue;
-        const x=side*u;
-        if(z!==108||side<0||u<126||u>166){
-          laneLight(g,x,z-9.84,z<0);
-          g.drift(x+2.92,-.09,z-7.38,3.98,.393+.42*g.r(),.864,ice,8);
+        if(row===1&&u<98)continue;
+        const x=side*u,z=lane(x);
+        if(row!==2||side<0||u<126||u>166){
+          const northGap=row===0&&(x===-53||x===-188)?7.25:9.84;
+          laneLight(g,x,z-northGap,row===0);
+          g.drift(x+2.92,-.09,lane(x+2.92)-7.38,3.98,.393+.42*g.r(),.864,ice,8);
         }
-        laneLight(g,x-4,z+9.54);
-        if(i%2===0)parkedCar(g,x+2.08,z+7.68,true,paint[(i+Math.abs(z)+1)%6]);
+        laneLight(g,x-4,lane(x-4)+(row===0&&x===53?7.2:9.54));
+        if(i%2===0)parkedCar(g,x+2.08,lane(x+2.08)+7.68,true,paint[(i+row+1)%6]);
         if(i%3===2)g.drift(x,0,z+9.91,2.04,.82,.91,ice,8);
       }
     }
     for(let j=0;j<6;j++){
       const z=82+j*19.7;
       if(Math.abs(z-108)<10)continue;
-      const x=side*10.4;
+      const x=streetLine('south',z)+side*10.4;
       laneLight(g,x,z);
-      if(j%2===0)parkedCar(g,x-side*2.4,z-3,false,paint[j]);
-      else fir(g,x+side*1.48,z-4,5.3+g.r()*1.9,1);
+      if(j%2===0)parkedCar(g,streetLine('south',z-3)+side*8,z-3,false,paint[j]);
+      else fir(g,streetLine('south',z-4)+side*9.5,z-4,5.3+g.r()*1.9,1);
     }
-    for(const u of [64,72,86])parkedCar(g,u*side,8.01,true,paint[(u+side)%6]);
+    for(const u of [64,72,86])parkedCar(g,u*side,streetLine('crossing',u*side)+8.01,true,paint[(u+side)%6]);
     for(const z of [-56,-89])parkedCar(g,side*22.94,z,false,paint[(side-z)%6]);
   }
 }
@@ -243,7 +297,25 @@ function streetside(g){
 // arcade, and small houses. Space between parcels forms walkable alleys.
 function neighbourhoods(g){
   for(const side of [-1,1]){
-    const lot=(u,z,w,d,levels,shop=0,roof=false)=>snowBlock(g,u*side,z,w,d,levels,shop,roof);
+    const lot=(u,z,w,d,levels,shop=0,roof=false)=>{
+      const outer=streetLine(side<0?'west':'east',z)-119*side;
+      let x=u*side;
+      if(u>=140){
+        x+=outer*(u>170?.51:.93);
+        z+=3.8*Math.sin(x*.11+z*.065);
+        if(u===145&&side<0&&z>124&&z<145)z=137;
+        if(u===145&&side>0){
+          if(z>70&&z<88)z=76;
+          if(z>124&&z<145)z=140;
+          if(z< -70&&z> -85)z=-74;
+        }
+      }else if(z>120){
+        if(u===36&&z<150){x=side*40;w=23}
+        else x+=u<55?streetLine('south',z)*.86:outer*.62;
+        z+=u===18?0:z<150?(streetLine('quay',x)-108)*.78:4.4*Math.cos(x*.081);
+      }else if(u>=98&&z!==79)x+=outer*.57;
+      snowBlock(g,x,z,w,d,levels,shop,roof);
+    };
     lot(100,36,13,24,4,7);
     lot(73,74,31,30,side<0?5:9,side<0?4:5);
     lot(101,79,11,25,2,6,true);
@@ -265,7 +337,7 @@ function neighbourhoods(g){
     }
     for(const z of [134,154,175]){
       lot(18,z,9,16,1,z===154?0:4,true);
-      g.drift(side*12.9,0,z-5,.86,.45,2.2,ice,9);
+      g.drift(streetLine('south',z)*.86+side*12.9,0,z-5,.86,.45,2.2,ice,9);
     }
     // Low cedar houses to the east, taller glass-and-brick hotels west.
     for(const [i,z] of [-176,-133,-77,-35,35,78,136,175].entries()){
@@ -275,7 +347,7 @@ function neighbourhoods(g){
       const shop=i===0||i===7?0:4+(i+1)%4;
       lot(145,z,23,26+g.r()*4,floors,shop,roof);
       lot(184+g.r()*2,z-1,23+g.r()*5,21+g.r()*9,low?1+i%2:3+i%4,shop&&4+i%4,low);
-      const lx=side*(162+g.r()*6);
+      const lx=side*(162+g.r()*6)+(streetLine(side<0?'west':'east',z)-119*side)*.7;
       laneLight(g,lx,z+3.6,side<0);
       if(i%2===0){
         g.drift(lx,-.16,z-4,1.76,.9,2.43,ice,10);
@@ -289,8 +361,9 @@ function neighbourhoods(g){
   for(let j=0;j<7;j++){
     const x=-92+j*31;
     if(Math.abs(x)<10)continue;
-    laneLight(g,x,155.4);
-    if(j!==2)cable(g,[x,4.31,155.4],[x+31,4.31,155.4],.66,51,j,true);
+    const path=u=>156.5+2.2*Math.sin(u*.066);
+    laneLight(g,x,path(x));
+    if(j!==2&&j<6)cable(g,[x,4.31,path(x)],[x+31,4.31,path(x+31)],.66,51,j,true);
   }
 }
 
@@ -396,7 +469,7 @@ function northernWalk(g){
       g.pool(x,z,1.6,2.3,'#ffc583',.58);
     }
     for(let i=0;i<7;i++){
-      const a=i*Math.PI/6,x=s*(10+4*Math.sin(a)),z=-226-15*Math.cos(a);
+      const a=i*Math.PI/6,x=s*(10+3*Math.sin(a)),z=-226-15*Math.cos(a);
       if(i===3)continue;
       if(i%2)bench(g,x,z,s);
       else fir(g,x,z,7.4+i*.53,1);

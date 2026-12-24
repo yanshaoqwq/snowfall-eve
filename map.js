@@ -30,9 +30,16 @@ function streetMap(camera,company,relay){
     for(const [l,k,r,f] of world.obstacles){
       if(Math.min(r-l,f-k)>4)g.fillRect(l,k,r-l,f-k);
     }
-    g.fillStyle='#849eb1';
-    for(const x of [-119,0,119])g.fillRect(x-4,x?-202:-134,8,x?394:326);
-    for(const z of [-104,0,108])g.fillRect(-206,z-4,412,8);
+    g.lineWidth=8;g.strokeStyle='#849eb1';
+    for(const name of ['west','south','east','chapel','crossing','quay']){
+      const alongZ=['west','south','east'].includes(name);
+      g.beginPath();
+      for(let t=alongZ?(name==='south'?-134:-272):-206;t<=(alongZ?192:206);t+=2){
+        const u=streetLine(name,t);
+        g.lineTo(alongZ?u:t,alongZ?t:u);
+      }
+      g.stroke();
+    }
     g.fillStyle='#d5e9ef';g.font='11px Georgia';g.textAlign='center';
     g.fillText('↑ N',213,-255);
     g.fillRect(-197,190,50,1);g.fillText('50 m',-172,185);
@@ -40,7 +47,6 @@ function streetMap(camera,company,relay){
     g.beginPath();g.lineWidth=6;g.strokeStyle='#98b5c8';
     for(let x=-202;x<=202;x+=2)g.lineTo(x,northLane(x));
     g.stroke();
-    for(const x of [-119,119])g.fillRect(x-3,-272,6,70);
     label(0,-222,'星桥广场');
     label(-153,-239,'松针巷');
     label(146,-242,'北坡街');
@@ -59,7 +65,8 @@ function streetMap(camera,company,relay){
     label(0,190,'港湾圣诞树');
     label(11.9,-25,'圣诞树',-3);
     label(146,98.4,'星光廊');
-    label(0,146,'木屋街');
+    label(streetLine('south',146),146,'木屋街');
+    label(-72,streetLine('quay',-72),'雪松弯');
     label(164,-40,'东街');
     label(-148,45,'旅馆街');
   }

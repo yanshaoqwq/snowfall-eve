@@ -318,30 +318,30 @@ function festival(g){
   for(let j=0;j<3;j++)marketChalet(g,40,8.45+j*6.04,j+1);
   hearth(g,-51,-9.3);
   for(const z of [-15,22,52]){
-    const h=z===-15?10.56:9.84;
+    const h=z===-15?10.56:9.84,axis=streetLine('south',z);
     for(const side of [-1,1]){
-      const x=side*16.78;
+      const x=axis+side*16.78;
       g.rod([x,0,z],[x,h+.21,z],.084,slate,8,.058);
       g.post(x,z,.084,h+.21);
       g.drift(x,0,z,.43,.32,.54);
     }
-    cable(g,[-16.78,h,z],[16.78,h,z],1.32,112,0,true,true);
+    cable(g,[axis-16.78,h,z],[axis+16.78,h,z],1.32,112,0,true,true);
     for(let j=-2;j<=2;j++){
-      const x=j*6.48,y=h-1.32*(1-(x/16.78)**2),r=j?.61:.87;
+      const x=axis+j*6.48,y=h-1.32*(1-((x-axis)/16.78)**2),r=j?.61:.87;
       g.rod([x,y,z],[x,y-.92,z],.012,slate,4);
       snowflake(g,x,y-.92-r,z,r);
     }
   }
   for(const side of [-1,1]){
     for(let j=0;j<4;j++){
-      const x=side*(22.5+j*18.5);
+      const x=side*(22.5+j*18.5),axis=streetLine('crossing',x);
       for(const dir of [-1,1]){
-        const z=dir*9.6;
+        const z=axis+dir*9.6;
         g.rod([x,0,z],[x,8.93,z],.092,iron,7,.064);
         g.post(x,z,.092,8.93);
         g.drift(x,0,z,.64,.39,.57);
       }
-      cable(g,[x,8.88,-9.6],[x,8.88,9.6],1.48,59,0,true,true);
+      cable(g,[x,8.88,axis-9.6],[x,8.88,axis+9.6],1.48,59,0,true,true);
     }
     for(let j=0;j<5;j++){
       const x=side*13.4,z=-13.1-j*22.7-(j===4?10:0);
@@ -363,7 +363,7 @@ function festival(g){
     for(const z of [-43.4,-76.1,-87.35,-122.6,-134.4]){
       winterBed(g,side*11.73,z,z===-122.6?4.52:3.36);
     }
-    for(const z of [16.65,31.4,48.2,63.5])winterBed(g,side*12.2,z,3.75);
+    for(const z of [16.65,31.4,48.2,63.5])winterBed(g,streetLine('south',z)+side*12.2,z,3.75);
     for(let j=0;j<11;j++){
       const z=-22-j*10.55;
       if(side===1&&j<4)continue;
