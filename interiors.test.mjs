@@ -56,8 +56,19 @@ for(const [id,name,seats,depth] of [[4,'cafe',18,27.66],[15,'books',10,20.66],[3
     }
     for(const [i,seat] of room.seats.entries()){
       assert.equal(seat.id,i);
+      if(seat.bed){
+        const other=room.seats[seat.bed.other];
+        assert.equal(other.bed.other,seat.id);
+        assert.equal(seat.bed.support,other.bed.support);
+        assert.ok(Math.abs(Math.cos(seat.bed.yaw-other.bed.yaw)+1)<.001);
+      }
       assert.ok(queue.some(([u,v])=>Math.hypot(seat.x-u/10,seat.z-v/10)<2.1),
         'no approach to seat '+i);
+    }
+    for(const bed of room.beds){
+      const s=bed.roomSide;
+      assert.ok(!clear(bed.x,-1.09),'lobby partition missing');
+      assert.ok(queue.some(([x,z])=>Math.abs(x/10-s*1.26)<.1&&Math.abs(z/10-bed.z)<.3),'bed unreachable');
     }
   });
 }

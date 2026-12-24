@@ -70,7 +70,7 @@ function mouseLook(turn){
   const activities=createActivities({camera,flash,send:(name,payload)=>company.send(name,payload)});
   const relay=starWalk(camera,id=>company.relay(id),flash);
   const company=visitors(camera,(shot,id)=>snow.receive(shot,id),activities.sync,seatTaken,flash,displayMessage,clearChat,relay.sync);
-  actors.paintSelf=g=>company.paintSelf(g);
+  actors.paintSelf=company.paintSelf;
   const map=streetMap(camera,company,relay);
   const snow=createSnowplay({
     camera,canvas,flash,onThrow:company.throwBall,
@@ -160,6 +160,36 @@ function mouseLook(turn){
   }
   let entrances=[],prepared,request,failedDoor,pendingEntry,loading;
   let opened=false,opening=0;
+  let builder,job=0;
+  let background=typeof Worker==='function'&&typeof OffscreenCanvas==='function';
+  function buildRoom(door,signal){
+    const fallback=async()=>{
+      const {loadDecor,furnishRoom}=await import('./interiors.js');
+      const assets=await loadDecor(door.kind,signal);
+      if(!signal.aborted)return furnishRoom(door.id,door.kind,assets,door);
+    };
+    if(!background)return fallback();
+    return new Promise((resolve,reject)=>{
+      builder??=new Worker('./room-worker.js');
+      const id=++job;
+      builder.onerror=e=>reject(Error(e.message));
+      builder.onmessage=({data})=>{
+        if(data.job!==id||signal.aborted){
+          data.model?.art.close();data.model?.decor.close();return;
+        }
+        if(data.error)reject(Error(data.error));
+        else resolve(data.model);
+      };
+      signal.addEventListener('abort',()=>{builder?.postMessage({});resolve()},{once:true});
+      const scripts=Array.from(document.scripts,s=>s.src).filter(s=>/\/(renderer|geometry|town)\.js(\?|$)/.test(s));
+      builder.postMessage({job:id,door,scripts,source:new URL('./interiors.js',location.href).href});
+    }).catch(error=>{
+      if(signal.aborted)return;
+      console.warn('Room worker unavailable',error);
+      builder?.terminate();builder=null;background=false;
+      return fallback();
+    });
+  }
   function releaseRoom(){
     loading?.abort();
     request=null;failedDoor=null;pendingEntry=null;
@@ -170,18 +200,21 @@ function mouseLook(turn){
   }
   function preload(door){
     if(door===request)return;
-    releaseRoom();
-    if(!door)return;
+    if(!door){releaseRoom();return}
+    loading?.abort();
+    failedDoor=pendingEntry=null;
+    opened=false;opening=0;
     request=door;
+    const ready=device.recallRoom(door);
+    if(ready){prepared=ready;return}
     loading=new AbortController();
     const {signal}=loading;
-    import('./interiors.js').then(async ({furnishRoom,loadDecor})=>{
+    buildRoom(door,signal).then(async model=>{
       if(signal.aborted)return;
-      const assets=await loadDecor(door.kind,signal);
+      await device.stageRoom(model,signal);
       if(signal.aborted)return;
-      const model=furnishRoom(door.id,door.kind,assets,door);
-      device.prepareRoom(model,door);
       prepared=roomSurface(door,model);
+      device.prepareRoom(model,door,prepared);
       if(pendingEntry===door){
         pendingEntry=null;
         if(walking&&!settings.isOpen()&&!rest&&!lift&&!velocity&&!snow.scooping()&&doorway()===door)openDoor(door);
@@ -196,7 +229,8 @@ function mouseLook(turn){
   }
   function doorway(){
     if(camera.inside)return Math.hypot(camera.x-camera.inside.x,camera.z-camera.inside.z)<2.25?camera.inside:null;
-    let door=null,nearest=8,preview=null,distance=2.32;
+    let door=null,nearest=Infinity,preview=null,distance=2.32;
+    const range=touch?19:28,fx=Math.sin(camera.yaw),fz=-Math.cos(camera.yaw);
     for(const d of entrances){
       const x=camera.x-d.x,z=camera.z-d.z;
       const v=d.nx*x+d.nz*z,u=d.nz*x-d.nx*z;
@@ -205,7 +239,10 @@ function mouseLook(turn){
         if(r<distance){door=d;distance=r}
       }else if(d.hall||v> -d.back+.05)continue;
       const gap=Math.hypot(d.hall?u:Math.max(0,d.left-u,u-d.right),v<-.08?v+d.back:v);
-      if(gap<nearest){nearest=gap;preview=d}
+      if(gap>range+(d===request?5:0))continue;
+      const facing=-(x*fx+z*fz)/Math.max(.1,Math.hypot(x,z));
+      const score=gap+(1-facing)*6-(d===request?3:0);
+      if(score<nearest){nearest=score;preview=d}
     }
     preload(door||preview);
     if(door)return door;
@@ -221,21 +258,25 @@ function mouseLook(turn){
     }
     if(opened){
       const p=roomPoint(door,camera);
-      if(p.z<6 && (6-p.z)*door.length<door.recess+.27){flash('往旁边退一步再关门');return}
+      if(p.z<6 && (6-p.z)*door.length<door.recess+.27+(door.hall?door.span*.5:0)){flash('往旁边退一步再关门');return}
     }
     opened=!opened;
   }
   function drawDoor(dt){
     if(!request)return;
-    opening=Math.max(0,Math.min(1,opening+(opened?1:-1)*dt*2.4));
+    opening=Math.max(0,Math.min(1,opening+(opened?1:-1)*dt*(request.hall?1.3:2.4)));
     const d=request;
     const t=opening*opening*(3-2*opening);
-    camera.building=prepared?.door===d?d:null;
+    camera.building=prepared?.door||null;
     camera.doorSlide=t*(d.span*.5+.035);
   }
 
   const seatHint=$('#seatHint');
   let foot=1,lift=0,velocity=0,pace=0,seats=[],rest=null,vx=0,vz=0;
+  function occupied(id){
+    for(const p of company.people())if(p.seat===id||p.other===id)return true;
+    return false;
+  }
   function closestSeat(){
     if(lift||velocity||snow.scooping()||activities.active()||settings.isOpen())return;
     let best,score=Infinity;
@@ -247,9 +288,7 @@ function mouseLook(turn){
       const facing=(dx*Math.sin(camera.yaw)-dz*Math.cos(camera.yaw))/distance;
       const cost=distance+.95*(1-facing);
       if(cost>=score||facing<.28||camera.pitch>.65)continue;
-      let taken=false;
-      for(const person of company.people())if(person.seat===seat.id){taken=true;break}
-      if(!taken){best=seat;score=cost}
+      if(!occupied(seat.id)){best=seat;score=cost}
     }
     return best;
   }
@@ -264,34 +303,53 @@ function mouseLook(turn){
     camera.seat=seat.id;
     camera.seatYaw=seat.yaw;
     seatHint.hidden=true;
-    flash(touch?'点起身或推动摇杆':'F、空格或移动起身');
+    flash(touch?'点躺下休息，推摇杆起身':'Z 躺下 · F、空格或移动起身');
   }
   function nearbyBed(){
     if(!camera.inside)return;
+    const room=roomPoint(camera.inside,camera);
     for(const bed of prepared.beds){
+      if(bed.roomSide&&(room.z> -1.16||room.z< -5.23||room.x*bed.roomSide<.88||Math.abs(room.x)>4.75))continue;
       const dx=camera.x-bed.x,dz=camera.z-bed.z;
       const along=dx*Math.sin(bed.yaw)-dz*Math.cos(bed.yaw);
       const across=dx*Math.cos(bed.yaw)+dz*Math.sin(bed.yaw);
       if(Math.hypot(across,along-Math.max(0,Math.min(1.44,along)))<1.66)return bed;
     }
   }
-  function lieDown(bed){
+  function recline(seat){
+    if(!rest)sit(seat);
+    if(rest.progress<1){rest.requestLie=true;return}
+    if(seat.bed&&!occupied(seat.bed.other)){
+      lieDown({...seat.bed,id:seat.id});
+      return;
+    }
+    const s=Math.sin(seat.yaw),c=Math.cos(seat.yaw);
+    lieDown({...seat,x:seat.x-.22*s,z:seat.z+.22*c},true);
+    if(seat.bed)flash('旁边有人，先靠着休息');
+  }
+  function lieDown(bed,lean=false){
     if(lift||velocity||snow.scooping()||activities.active())return;
     if(!bed&&!canRecline(camera,slide,prepared)){
       flash('这里伸不开腿，换个方向或去空地试试');return;
     }
-    if(bed&&Array.from(company.people()).some(p=>p.seat===bed.id)){
-      flash('这张床有人了');return;
+    if(bed&&occupied(bed.id)){
+      flash('这个位置有人了');return;
     }
     releaseControls();
-    const {x,z,yaw,pitch}=camera;
-    const sky=motion()>0?1.32:pitch;
-    rest={lying:true,seat:bed||{x,z,yaw},x,z,yaw,pitch,sky,turn:0,progress:0,leaving:false,
-      duration:Math.max(1.12,Math.abs(sky-pitch)*.83)};
-    camera.lieYaw=rest.seat.yaw;
+    const {x,y,z,yaw,pitch}=camera;
+    const sky=motion()>0?(lean?.36:1.32):pitch;
+    const turn=bed?Math.atan2(Math.sin(bed.yaw-yaw),Math.cos(bed.yaw-yaw)):0;
+    const correction=Math.sign(turn)*Math.max(0,Math.abs(turn)-.85);
+    rest={lying:true,lean,returnTo:rest,seat:bed||{x,z,yaw},x,y,z,yaw,pitch,sky,turn:correction,progress:0,leaving:false,
+      duration:Math.max(1.12,Math.abs(sky-pitch)*.83,Math.abs(correction)*.65)};
+    if(!lean)camera.lieYaw=rest.seat.yaw;
+    if(bed?.other!==undefined){camera.other=bed.other;camera.support=bed.support}
     if(bed){camera.seat=bed.id;camera.seatYaw=bed.yaw}
     seatHint.hidden=true;
     flash(touch?'点起身或推动摇杆':'Z、F、空格或移动起身');
+  }
+  function clearSeat(){
+    for(const key of ['seat','seatYaw','lieYaw','other','support','lean'])delete camera[key];
   }
   function rise(){
     rest.leaving=true;
@@ -299,10 +357,7 @@ function mouseLook(turn){
     if(rest.lying){
       rest.exitPitch=camera.pitch;
       rest.exitProgress=rest.progress;
-    }else{
-      delete camera.seat;
-      delete camera.seatYaw;
-    }
+    }else rest.requestLie=false;
     $('#toast').classList.remove('show');
   }
   function seatTaken(id){
@@ -320,17 +375,23 @@ function mouseLook(turn){
     camera.x=p.x+(p.seat.x-p.x)*t;
     camera.z=p.z+(p.seat.z-p.z)*t;
     if(p.lying){
-      const bed=Number.isInteger(p.seat.id);
-      camera.y=1.62-1.38*t+(bed?.735*t:0);
+      const height=p.lean?1.247:.24+(p.seat.support??(Number.isInteger(p.seat.id)?.735:0));
+      camera.y=p.y+(height-p.y)*t;
+      if(p.lean)camera.lean=t;
       if(p.leaving){
         const f=p.progress/(p.exitProgress||1);
         camera.pitch=p.pitch+(p.exitPitch-p.pitch)*f*f*(3-2*f);
         if(!t){
-          delete camera.lieYaw;delete camera.seat;delete camera.seatYaw;
-          rest=null;
+          clearSeat();
+          rest=p.returnTo;
+          if(rest){
+            camera.seat=rest.seat.id;camera.seatYaw=rest.seat.yaw;
+            rise();
+          }
         }
       }else if(p.turn!==null){
         camera.pitch=p.pitch+(p.sky-p.pitch)*t;
+        camera.yaw=p.yaw+p.turn*t;
         if(t===1)p.turn=null;
       }
       return;
@@ -340,15 +401,14 @@ function mouseLook(turn){
       camera.yaw=p.yaw+p.turn*t;
       if(t===1)p.turn=null;
     }
-    if(p.leaving&&t===0)rest=null;
+    if(p.leaving&&t===0){clearSeat();rest=null}
+    else if(t===1&&p.requestLie){p.requestLie=false;recline(p.seat)}
   }
   function home(pose=avenueMap.start){
     releaseControls();
     snow.clear();activities.clear();
     rest=null;seatHint.hidden=true;
-    delete camera.lieYaw;
-    delete camera.seat;
-    delete camera.seatYaw;
+    clearSeat();
     [camera.x,camera.z,camera.yaw,camera.pitch]=pose;
     camera.y=1.62;
     lift=velocity=0;
@@ -482,7 +542,7 @@ function mouseLook(turn){
         const door=doorway();
         drawDoor(dt);
         const action=rest||lift||velocity||snow.scooping()||activities.active()||settings.isOpen()?''
-          :door?((opened?'关门':'开门')+' · '+door.name):nearbyBed()?'躺下':closestSeat()?'坐下':'';
+          :door?((opened?'关门':'开门')+' · '+door.name):nearbyBed()?'躺下':closestSeat()?(touch?'坐下':'坐下 · Z 躺下'):'';
         seatHint.hidden=!action;
         if(seatHint.dataset.action!==action){
           seatHint.dataset.action=action;
@@ -496,7 +556,7 @@ function mouseLook(turn){
       }
       camera.quality=settings.quality();
       camera.visibility=settings.visibility();
-      pad.update({walking,scene:avenueMap.id,indoors:!!camera.inside,menu:settings.isOpen()||!composer.hidden,seated:!!rest&&!rest.leaving,game:activities.active()});
+      pad.update({walking,scene:avenueMap.id,indoors:!!camera.inside,menu:settings.isOpen()||!composer.hidden,seated:!!rest&&!rest.leaving,lying:!!rest?.lying,game:activities.active()});
       studio.update(elapsed,settings.isOpen());
       // Keep the full crouching pose for other players and the reflection.
       // Most of the gathering motion comes from the hands in first person.
@@ -538,8 +598,13 @@ function mouseLook(turn){
       if(e.code==='Tab'){map.show(true);return}
       if(e.repeat)return;
       if(e.code==='KeyZ'){
-        if(!rest)lieDown(nearbyBed());
-        else if(!rest.leaving)rise();
+        if(rest?.leaving)return;
+        if(rest?.lying)rise();
+        else if(rest)recline(rest.seat);
+        else{
+          const bed=nearbyBed(),seat=!bed&&closestSeat();
+          if(seat)recline(seat);else lieDown(bed);
+        }
         return;
       }
       if(rest&&['KeyF','Space','KeyW','KeyA','KeyS','KeyD','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.code)){
@@ -720,9 +785,9 @@ function mouseLook(turn){
     const budget=Math.min(dt,1/30);
     const scale=Math.min(1,budget/Math.hypot(pendingYaw/4.8,pendingPitch/3.2));
     camera.yaw+=pendingYaw*scale;
-    camera.pitch=Math.min(rest?.lying?1.54:1.08,Math.max(rest?.lying?Math.min(0,rest.pitch):-1.29,camera.pitch+pendingPitch*scale));
+    camera.pitch=Math.min(rest?.lying?1.54:1.08,Math.max(rest?.lying&&!rest.lean?Math.min(-.2,rest.pitch):-1.51,camera.pitch+pendingPitch*scale));
     if(rest){
-      const base=rest.lying?rest.yaw:rest.seat.yaw;
+      const base=rest.seat.yaw;
       const diff=camera.yaw-base;
       camera.yaw=base+Math.max(-1.49,Math.min(1.49,Math.atan2(Math.sin(diff),Math.cos(diff))));
     }

@@ -43,6 +43,18 @@ function buildProgram(gl,vertex,fragment) {
     }
     return {p,attributes,...locations};
 }
+function packVertices(data,out=new Float32Array(data.length/12*7)){
+  const n=new Int8Array(out.buffer),s=new Int16Array(out.buffer);
+  for(let j=0;j<data.length/12;j++){
+    const i=j*12;
+    for(let k=0;k<3;k++){
+      out[j*7+k]=data[i+k];
+      n[j*28+12+k]=Math.round(Math.max(-1,Math.min(1,data[i+3+k]))*127);
+    }
+    for(let k=0;k<6;k++)s[j*14+8+k]=Math.round(data[i+6+k]*4096);
+  }
+  return n.subarray(0,data.length/12*28);
+}
 function renderer(canvas) {
   const gl = canvas.getContext('webgl',{antialias:false,alpha:false,powerPreference:'high-performance'});
   if (!gl) throw Error('需要支持 WebGL 的浏览器，请打开硬件加速。');
@@ -143,6 +155,7 @@ function renderer(canvas) {
     attribute vec3 tex;
     uniform float attributeScale;
     uniform float slideDoor;
+    uniform vec2 hinge;
     varying float doorLeaf;
     varying vec3 world, col, N, tile;
     void main(){
@@ -158,7 +171,13 @@ function renderer(canvas) {
         if(slideDoor>0. && abs(p.x)<1.7 && abs(p.y)<.7){
           doorLeaf=1.;
           vec2 n=doorway.zw;
-          world.xz+=vec2(n.y,-n.x)*dir*slideDoor+n*min(.38,slideDoor*.85);
+          if(hinge.x>0.){
+            float a=dir*1.54*slideDoor/(hinge.x+.035);
+            mat2 turn=mat2(cos(a),sin(a),-sin(a),cos(a));
+            vec2 pivot=vec2(dir*hinge.x,-hinge.y);
+            world.xz=doorway.xy+pivot+turn*(p-pivot);
+            N.xz=turn*N.xz;
+          }else world.xz+=vec2(n.y,-n.x)*dir*slideDoor+n*min(.38,slideDoor*.85);
         }
       }
       vec3 point=roomScale.x>0.?placed(pos):world;
@@ -794,18 +813,9 @@ function renderer(canvas) {
     gl.bindBuffer(gl.ARRAY_BUFFER,b);
     gl.bufferData(gl.ARRAY_BUFFER,count*28,gl.STATIC_DRAW);
     const batch=32768,f=new Float32Array(batch*7);
-    const n=new Int8Array(f.buffer),s=new Int16Array(f.buffer);
     for(let base=0;base<count;base+=batch){
       const length=Math.min(count-base,batch);
-      for(let j=0;j<length;j++){
-        const i=(base+j)*12;
-        for(let k=0;k<3;k++){
-          f[j*7+k]=data[i+k];
-          n[j*28+12+k]=Math.round(Math.max(-1,Math.min(1,data[i+3+k]))*127);
-        }
-        for(let k=0;k<6;k++)s[j*14+8+k]=Math.round(data[i+6+k]*4096);
-      }
-      gl.bufferSubData(gl.ARRAY_BUFFER,base*28,n.subarray(0,length*28));
+      gl.bufferSubData(gl.ARRAY_BUFFER,base*28,packVertices(data.subarray(base*12,(base+length)*12),f));
     }
     return {b,count,packed:true,stride:7,layout:{pos:3,normal:3,tint:3,tex:3}};
   }
@@ -893,7 +903,7 @@ function renderer(canvas) {
   function pickWindow(camera){
     mirror.fill(0);
     if(!canReflect)return false;
-    const range=camera.quality<1?12:23;
+    const range=camera.quality<1?21:34;
     let best=0;
     for(const p of panes){
       const x=p.x-camera.x,z=p.z-camera.z;
@@ -961,32 +971,65 @@ function renderer(canvas) {
     }
     if(!d.hall)quad(d.left+.06,d.right-.06,.55,3.19,-d.back+.04);
     for(const rect of d.windows)quad(...rect);
-    for(const dir of [-1,1]){
+    if(!d.hall)for(const dir of [-1,1]){
       const edge=dir*(d.span*.5-(d.glass?.06:0));
       quad(Math.min(0,edge),Math.max(0,edge),d.glass?.13:d.top-d.height*.49,d.glass?2.51:d.top,-d.recess,dir);
     }
     return buffer(new Float32Array(data),{pos:4});
   }
-  function prepareRoom(model,door){
-    if(room){
-      gl.deleteBuffer(room.mesh.b);
-      gl.deleteBuffer(room.glass.b);
-      gl.deleteBuffer(room.lights.b);
-      if(room.art)gl.deleteTexture(room.art);
-      if(room.decor)gl.deleteTexture(room.decor);
-      room=null;
+  let previousRoom;
+  function freeRoom(r){
+    if(!r)return;
+    for(const buf of [r.mesh,r.glass,r.lights])gl.deleteBuffer(buf.b);
+    if(r.art)gl.deleteTexture(r.art);
+    if(r.decor)gl.deleteTexture(r.decor);
+  }
+  function recallRoom(door){
+    if(room?.door===door)return room.surface;
+    if(previousRoom?.door!==door)return;
+    [room,previousRoom]=[previousRoom,room];
+    oldEye=null;
+    return room.surface;
+  }
+  async function stageRoom(model,signal){
+    if(!model.mesh)return;
+    // A large shop can exceed 25 MB even after packing. Stage the mesh in
+    // slices and keep the existing storefront visible until the last upload.
+    const mesh=model.mesh,b=gl.createBuffer(),slice=3*1024*1024;
+    const frame=()=>new Promise(resolve=>requestAnimationFrame(resolve));
+    const cancel=()=>{
+      gl.deleteBuffer(b);
+      model.art.close();model.decor.close();
+    };
+    gl.bindBuffer(gl.ARRAY_BUFFER,b);
+    gl.bufferData(gl.ARRAY_BUFFER,mesh.byteLength,gl.STATIC_DRAW);
+    for(let i=0;i<mesh.byteLength;i+=slice){
+      await frame();
+      if(signal.aborted){cancel();return}
+      gl.bindBuffer(gl.ARRAY_BUFFER,b);
+      gl.bufferSubData(gl.ARRAY_BUFFER,i,mesh.subarray(i,i+slice));
     }
+    await frame();
+    if(signal.aborted){cancel();return}
+    model.readyMesh={b,layout:moving.layout,count:mesh.byteLength/28,stride:7,packed:true};
+  }
+  function prepareRoom(model,door,surface){
+    freeRoom(previousRoom);
+    previousRoom=model?room:null;
+    if(!model)freeRoom(room);
+    room=null;
     if(model){
       const panes=new Float32Array(12*4);
       door.windows.forEach((w,i)=>panes.set(w.slice(0,4),4*i));
-      room={panes,
+      room={panes,door,surface,
         glass:glazing(door),
         decor:model.decor?texture(model.decor,5):null,
         type:model.type,
-        mesh:buffer(model.data.array(),moving.layout),
-        lights:buffer(model.lights.array(),movingLights.layout),
+        mesh:model.readyMesh||buffer(model.data.array(),moving.layout),
+        lights:buffer(model.mesh?model.lights:model.lights.array(),movingLights.layout),
         art:model.art?texture(model.art,2):null
       };
+      model.art?.close?.();model.decor?.close?.();
       if(room.art)gl.bindTexture(gl.TEXTURE_2D,ground);
       gl.activeTexture(gl.TEXTURE5);gl.bindTexture(gl.TEXTURE_2D,image);
     }
@@ -1038,6 +1081,7 @@ function renderer(canvas) {
       gl.uniform2f(s.roomSides,d.hall?-half:d.left/unit,d.hall?half:d.right/unit);
     }
     if(s.mirror)gl.uniform4fv(s.mirror,mirror);
+    if(s.hinge)gl.uniform2f(s.hinge,d?.hall?d.span*.5:0,d?.recess||0);
     if(s===glass){
       gl.uniform1i(s.currentFrame,filter?6:0);
       gl.uniform1i(s.sceneDepth,filter?8:0);
@@ -1124,7 +1168,11 @@ function renderer(canvas) {
     const sy=Math.sin(camera.yaw),cy=Math.cos(camera.yaw);
     const sp=Math.sin(camera.pitch),cp=Math.cos(camera.pitch);
     // Keep the eye's small weight shifts out of collisions and network poses.
-    const rise=(camera.bob||0)+(camera.breath||0);
+    // While looking towards the boots, lift the head clear of the collar.
+    // Leave the body on its support and the skyward view at resting height.
+    const chin=Number.isFinite(camera.lieYaw)?Math.min(1,Math.max(0,(1.32-camera.pitch)/.91))*
+      Math.min(1,Math.max(0,(1.62-camera.y)/.645)):0;
+    const rise=(camera.bob||0)+(camera.breath||0)+chin*.255;
     if(Math.abs(rise)>.00001)camera={...camera,y:camera.y+rise};
     view.set([cy,-sy*sp,sy*cp, 0,cp,sp, sy,cy*sp,-cy*cp]);
     upload(moving,actors?.data);
@@ -1158,6 +1206,12 @@ function renderer(canvas) {
     }
     if(filter)gl.bindFramebuffer(gl.FRAMEBUFFER,sceneBuffer);
     drawScene(camera,time);
+    if(actors?.paintSelf&&(camera.pitch<-.3||camera.seat!==undefined||camera.lieYaw!==undefined)){
+      self.data.n=self.lights.n=0;
+      actors.paintSelf(self,true);
+      upload(selfMesh,self.data);
+      draw(mesh,selfMesh,gl.TRIANGLES,camera,time);
+    }
     if(camera.building&&room){
       drawRoom(camera);
       gl.enable(gl.BLEND);gl.depthMask(false);gl.blendFunc(gl.ONE,gl.ONE);
@@ -1202,5 +1256,5 @@ function renderer(canvas) {
     gl.depthMask(true);
     gl.disable(gl.BLEND);
   }
-  return {load,render,stamp,prepareRoom};
+  return {load,render,stamp,prepareRoom,recallRoom,stageRoom};
 }

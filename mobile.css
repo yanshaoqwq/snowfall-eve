@@ -40,7 +40,7 @@
 }
 #touchPad [data-input=settings] {right:calc(var(--right) + var(--edge))}
 #touchPad [data-input=KeyZ] {left:calc(var(--left) + var(--edge) + 150px)}
-#touchPad.seated [data-input=KeyZ],#touchPad:not([data-game=""]) [data-input=KeyZ] {display:none}
+#touchPad.lying [data-input=KeyZ],#touchPad:not([data-game=""]) [data-input=KeyZ] {display:none}
 #touchPad [data-input=KeyH] {left:calc(var(--left) + var(--edge) + 92px)}
 #touchPad [data-input=Tab] {left:calc(var(--left) + var(--edge))}
 .touch-actions,.touch-move,.touch-orders,.touch-brew {

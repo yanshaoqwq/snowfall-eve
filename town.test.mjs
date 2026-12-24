@@ -149,14 +149,15 @@ function checkStreetNetwork(scene,world) {
     const obstacle=world.obstacles.find(([a,b,c,d])=>a<r&&b<f&&c>l&&d>k);
     assert.equal(obstacle,undefined,`Street [${l},${k},${r},${f}] obstructed by ${obstacle}`);
   }
-  // Each curve is monotone between integer knots. Sweep its full six-metre
-  // corridor, conservatively enclosing every metre in a rectangle.
-  for(const name of ['west','south','east','chapel','crossing','quay']){
-    const horizontal=['chapel','crossing','quay'].includes(name);
+  // Sweep the six-metre corridor, including each bend between sloping streets.
+  const northLane=runInContext('northLane',context);
+  for(const name of ['west','south','east','chapel','crossing','quay','north']){
+    const horizontal=['chapel','crossing','quay','north'].includes(name);
+    const lane=name==='north'?northLane:t=>streetLine(name,t);
     const start=horizontal?-196:name==='south'?-143:-186;
     let min=Infinity,max=-Infinity;
     for(let i=start;i<(horizontal?196:182);i++){
-      const u=streetLine(name,i),v=streetLine(name,i+1);
+      const u=lane(i),v=lane(i+1);
       min=Math.min(min,u);max=Math.max(max,u);
       const l=Math.min(u,v)-3,r=Math.max(u,v)+3;
       if(horizontal)clearLane(i,l,i+1,r);else clearLane(l,i,r,i+1);
@@ -189,7 +190,7 @@ for (const id of [0, 1, 2]) {
     assert.ok(world.obstacles.some(([l,k,r,f]) => r-l>14 && Math.abs((l+r)/2)<20 && k<-126 && f>scene.far));
     if(id===1){
       await t.test('at least one door of each building is reachable from spawn',()=>checkDoors(scene,world));
-      await t.test('all glass district views and six through streets are clear',()=>checkStreetNetwork(scene,world));
+      await t.test('all glass district views, six streets and the north promenade are clear',()=>checkStreetNetwork(scene,world));
       await t.test('landmarks and activities connect to the street network',()=>checkAvenuePaths(scene,world));
     }
   });

@@ -3,31 +3,43 @@
 // Street centre lines in metres. The map, curb furniture and GPU markings
 // interpolate the same points, including at offset junctions.
 const streets={
-  west:[[-158,-119],[-129,-125],[-90,-116],[-43,-124],[8,-115],[58,-126],[113,-116],[156,-124],[205,-119]],
-  south:[[24,0],[59,5],[95,-6],[130,5.5],[158,-5],[183,0]],
-  east:[[-212,119],[-174,125],[-112,116],[-63,125],[-14,119],[15,119],[50,115],[92,123],[135,116],[174,125],[209,119]],
-  chapel:[[-211,-104],[-166,-111],[-123,-102],[-82,-109],[-29,-104],[22,-104],[61,-100],[99,-108],[153,-100],[188,-109],[220,-104]],
-  crossing:[[-219,0],[-180,9],[-126,-5],[-76,4],[-46,0],[44,0],[78,-5],[108,0],[131,0],[172,8],[216,0]],
-  quay:[[-217,108],[-175,101],[-115,115],[-66,104],[-26,112],[15,101],[61,116],[95,105],[148,114],[191,103],[225,108]]
+  west:[[-156,-119],[-121,-125],[-78,-116],[-55,-116],[-23,-123],[12,-126],[82,-114],[147,-118],[180,-126],[208,-124]],
+  south:[[30,0],[56,6],[75,4],[103,-7],[128,-6],[168,4],[190,0]],
+  east:[[-204,123],[-147,114],[-109,115],[-80,124],[-51,125],[-12,119],[15,119],[49,114],[107,123],[140,124],[169,116],[206,119]],
+  chapel:[[-208,-109],[-151,-100],[-130,-100],[-81,-111],[-57,-111],[-23,-104],[21,-104],[72,-99],[144,-110],[167,-108],[203,-99]],
+  crossing:[[-206,8],[-171,7],[-126,-6],[-99,-6],[-44,0],[42,0],[77,-6],[125,1],[169,3],[197,9],[225,7]],
+  quay:[[-213,102],[-150,115],[-105,113],[-78,104],[-48,102],[-9,114],[24,115],[87,100],[132,110],[191,112],[225,107]]
 };
-function streetLine(name,t){
-  const points=streets[name];
-  for(let i=1;i<points.length;i++){
-    const [a,u]=points[i-1],[b,v]=points[i];
-    if(t>b)continue;
-    const f=Math.max(0,(t-a)/(b-a));
-    return u+(v-u)*f*f*(3-2*f);
+// Round the corners of sloping streets without zeroing the tangent at each
+// waypoint. Each bend changes the slope over its own approach distance.
+function streetBends(points){
+  let slope=0;
+  return points.map(([t,u],i)=>{
+    const before=i?t-points[i-1][0]:40,after=points[i+1]?points[i+1][0]-t:40;
+    const next=points[i+1]?(points[i+1][1]-u)/after:0;
+    const bend=[t,Math.min(18,before*.44,after*.44),next-slope];
+    slope=next;
+    return bend;
+  });
+}
+const bends=Object.fromEntries(Object.entries(streets).map(([name,p])=>[name,streetBends(p)]));
+function followBends(offset,turns,t){
+  for(const [k,w,delta] of turns){
+    const x=t-k;
+    if(x<=-w)break;
+    offset+=delta*(x>=w?x:(x+w)*(x+w)/(4*w));
   }
-  return points.at(-1)[1];
+  return offset;
+}
+function streetLine(name,t){
+  return followBends(streets[name][0][1],bends[name],t);
 }
 function streetShader(){
-  const num=v=>v.toFixed(2);
-  return Object.entries(streets).map(([name,points])=>{
-    let expr=num(points[0][1]);
-    for(let i=1;i<points.length;i++){
-      const [a,u]=points[i-1],[b,v]=points[i];
-      if(v!==u)expr+=' + ('+num(v-u)+')*smoothstep('+num(a)+','+num(b)+',t)';
-    }
+  const num=v=>v.toFixed(8);
+  const curve='float bend(float x,float w){float r=clamp(x+w,0.,2.*w);return max(0.,x-w)+r*r/(4.*w);}';
+  return curve+Object.entries(bends).map(([name,points])=>{
+    let expr=num(streets[name][0][1]);
+    for(const [t,w,delta] of points)expr+=' + ('+num(delta)+')*bend(t-('+num(t)+'),'+num(w)+')';
     return 'float lane_'+name+'(float t){return '+expr+';}';
   }).join('\n');
 }
@@ -285,7 +297,10 @@ function streetside(g){
       if(Math.abs(z-108)<10)continue;
       const x=streetLine('south',z)+side*10.4;
       laneLight(g,x,z);
-      if(j%2===0)parkedCar(g,streetLine('south',z-3)+side*8,z-3,false,paint[j]);
+      if(j%2===0){
+        const bay=z-3,x=streetLine('south',bay)+side*8;
+        if(Math.abs(bay-streetLine('quay',x))>7)parkedCar(g,x,bay,false,paint[j]);
+      }
       else fir(g,streetLine('south',z-4)+side*9.5,z-4,5.3+g.r()*1.9,1);
     }
     for(const u of [64,72,86])parkedCar(g,u*side,streetLine('crossing',u*side)+8.01,true,paint[(u+side)%6]);
@@ -420,8 +435,11 @@ function outskirts(g){
   }
 }
 
+const promenade=[[-208,-235],[-162,-222],[-112,-220],[-83,-227],[-47,-224],
+  [-12,-226],[14,-226],[66,-217],[88,-218],[159,-236],[207,-230]];
+const promenadeBends=streetBends(promenade);
 function northLane(x){
-  return -226+6*Math.sin(x*.038)+3*Math.sin(x*.076);
+  return followBends(promenade[0][1],promenadeBends,x);
 }
 
 function northernWalk(g){

@@ -60,3 +60,34 @@ test('lying facing the sky keeps the head, boots, normals and snow contacts alig
     assert.ok(pose.at(...pose.limbs[0].ankle)[0]>1.4);
   }
 });
+
+test('bench poses follow the seat height and keep boots inside both armrests',()=>{
+  for(const support of [.509,.534,.68]){
+    const pose=guestPose({id:0,x:0,z:0,seat:0,other:1,support,lieYaw:Math.PI/2,
+      y:support+.24,yaw:Math.PI/2,pitch:1.32,walk:0,phase:0});
+    assert.ok(Math.abs(pose.head(0,1.62,0)[1]-support-.275)<.01);
+    for(const limb of pose.limbs){
+      const ankle=pose.at(...limb.ankle);
+      assert.ok(ankle[1]>support&&ankle[0]>1.42&&ankle[0]<1.65);
+      assert.ok(Math.abs(pose.at(...limb.elbow)[2])<.25);
+    }
+  }
+});
+
+test('coats flex across poses and first-person meshes omit the head and hat',()=>{
+  const {paintGuest,World}=runInNewContext(readFileSync('renderer.js','utf8')+'\n'+source+
+    '\n({paintGuest,World})',{paintFrost(){}});
+  const g=World.movingObjects();
+  for(let look=0;look<4;look++){
+    for(const change of [{},{wave:.8},{throwTime:.28},{walk:1,phase:1.2},{y:1.08},
+      {seat:3,y:1.33},{seat:3,y:1.247,lean:1},{lieYaw:0,y:.24,pitch:1.32}]){
+      for(const firstPerson of [false,true]){
+        g.data.n=0;
+        paintGuest(g,{id:0,look,x:0,z:0,y:1.62,yaw:0,walk:0,phase:0,time:1,firstPerson,...change},2,firstPerson);
+        const data=g.data.array();
+        assert.ok(data.length%36===0&&data.length>1000&&data.every(Number.isFinite));
+        if(firstPerson)for(let i=11;i<data.length;i+=12)assert.ok(data[i]<6);
+      }
+    }
+  }
+});

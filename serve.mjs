@@ -25,7 +25,7 @@ const publicFiles = new Set([
   ...['sofa','chair','arm','bed','book','day','settee','table','dining','rock'].flatMap(key=>['decor/'+key+'.jpg','decor/'+key+'.bin']),
   'districts.js','collision.js','snowplay.js','activities.js','company.js','map.js',
   'bells.js','cocoa.js','settings.js','frost.js','relay.js','starwalk.js',
-  'interiors.js','portraits.js','face.bin','face.png','character.js','wardrobe.js','mobile.js','mobile.css',
+  'interiors.js','room-worker.js','portraits.js','face.bin','face.png','character.js','wardrobe.js','mobile.js','mobile.css',
 ]);
 
 function music(request,response,path){

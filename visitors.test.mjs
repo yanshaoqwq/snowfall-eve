@@ -76,6 +76,35 @@ test('one visitor per seat, with seats freed on standing or disconnecting',async
   await until(()=>a.guests.guests[0]?.seat===0);
 });
 
+test('lying across a bench reserves both places, leaning back uses only one',async t=>{
+  const {player}=await town(t);
+  const a=await player(18,-33),b=await player(19,-33);
+  const pose={type:'move',scene:1,x:18,z:-33,yaw:0,seatYaw:0,seat:0,y:1.33};
+  const bench={...pose,lieYaw:Math.PI,other:1,support:.534,y:.774};
+  a.post(bench);
+  await until(()=>b.guests.guests[0]?.other===1);
+  assert.equal(b.guests.guests[0].support,.534);
+  b.post({...pose,seat:1});
+  await until(()=>b.seatTaken?.seat===1);
+  a.post({...pose,lean:1});
+  await until(()=>b.guests.guests[0]?.lean===1);
+  assert.equal(b.guests.guests[0].other,undefined);
+  b.post({...pose,seat:1});
+  await until(()=>a.guests.guests[0]?.seat===1);
+  a.post(bench);
+  await until(()=>a.seatTaken?.seat===0);
+  b.close();
+  await until(()=>!a.guests.guests.length);
+  const c=await player(17,-33);
+  a.post(bench);
+  await until(()=>c.guests.guests[0]?.other===1);
+  a.close();
+  await until(()=>!c.guests.guests.length);
+  const d=await player(18,-33);
+  c.post({...pose,seat:1});
+  await until(()=>d.guests.guests[0]?.seat===1);
+});
+
 test('the bell stall shares cues and rotates turns only for guests at the stall',async t=>{
   const {player,advance}=await town(t);
   const a=await player(18,-25.6);

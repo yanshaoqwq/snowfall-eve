@@ -22,7 +22,8 @@ function mark(socket,hit,now){
   const {x,y,z,lieYaw,seatYaw,yaw:look}=socket.pose,yaw=lieYaw??seatYaw??look;
   const dx=hit.x-x,dz=hit.z-z;
   const u=dx*Math.cos(yaw)+dz*Math.sin(yaw),forward=dx*Math.sin(yaw)-dz*Math.cos(yaw);
-  const upright=lieYaw===undefined?1:Math.max(0,1-(1.62-y)/(seatYaw===undefined?1.38:.645));
+  const support=socket.pose.support??(seatYaw===undefined?0:.735);
+  const upright=lieYaw===undefined?Math.cos((socket.pose.lean||0)*.46):Math.max(0,1-(1.62-y)/(1.38-support));
   const flat=Math.sqrt(1-upright*upright);
   const v=forward*upright+(hit.y-y)*flat,height=1.62+(hit.y-y)*upright-forward*flat;
   if(Math.hypot(u,v)>.79||hit.y<0||height<-.12||height>2.04)return;
@@ -182,12 +183,21 @@ export function createTown(clients,{roomSize=24,publicSquare=false}={}){
         }
         if(Number.isFinite(p.lieYaw)&&p.y<=1.62)socket.pose.lieYaw=p.lieYaw%(Math.PI*2);
         if(Number.isInteger(p.seat)&&p.seat>=0&&Number.isFinite(p.seatYaw)){
+          const paired=Number.isFinite(p.lieYaw)&&Number.isInteger(p.other)&&p.other>=0&&
+            Math.abs(p.other-p.seat)===1&&Math.floor(p.seat/32)===Math.floor(p.other/32)&&
+            Number.isFinite(p.support)&&p.support>=.35&&p.support<=.72;
           const occupied=[...socket.room.members].some(other=>other!==socket&&
-            other.pose?.scene===p.scene&&other.pose.seat===p.seat);
-          if(occupied)socket.send(JSON.stringify({type:'seatTaken',scene:p.scene,seat:p.seat}));
+            other.pose?.scene===p.scene&&(other.pose.seat===p.seat||other.pose.other===p.seat||
+            paired&&(other.pose.seat===p.other||other.pose.other===p.other)));
+          if(occupied){
+            delete socket.pose.lieYaw;
+            socket.send(JSON.stringify({type:'seatTaken',scene:p.scene,seat:p.seat}));
+          }
           else{
             socket.pose.seat=p.seat;
             socket.pose.seatYaw=p.seatYaw%(Math.PI*2);
+            if(paired){socket.pose.other=p.other;socket.pose.support=p.support}
+            if(!Number.isFinite(p.lieYaw)&&Number.isFinite(p.lean))socket.pose.lean=Math.max(0,Math.min(1,p.lean));
           }
         }
       }else if(p.type==='snow'&&pose&&pose.scene<3&&now-socket.lastShot>=400){

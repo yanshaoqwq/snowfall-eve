@@ -122,12 +122,14 @@ function snowLantern(g,x,z,h){
 }
 
 function bench(g,x,z,side){
+  const pair=g.seats.length;
   for(const offset of [-.5,.5]){
-    g.seats.push({id:g.seats.length,x:x-side*.12,z:z+offset,yaw:-side*Math.PI/2});
+    g.seats.push({id:g.seats.length,x:x-side*.12,z:z+offset,yaw:-side*Math.PI/2,
+      bed:{x:x-side*.035,z:z+offset*1.2,yaw:offset<0?Math.PI:0,support:.534,other:pair+(offset<0?1:0)}});
   }
   g.block(x+side*.052,z,.9,2.72,1.215,.065);
   g.shadow(x,z,1.18,2.3);
-  for(const v of [-1.03,1.03]){
+  for(const v of [-1.22,1.22]){
     for(const u of [-.27,.27])g.rod([x+u,0,z+v],[x+u,.53,z+v],.053,iron);
     g.rod([x+side*.27,.12,z+v],[x+side*.48,1.16,z+v],.048,iron);
     g.box(x,.684,z+v,.78,.063,.085,iron);
@@ -139,8 +141,8 @@ function bench(g,x,z,side){
     if(i<3)g.box(x+side*(.34+i*.037),.739+i*.169,z,.094,.147,2.66,0xa6673c);
   }
   g.box(x+side*.43,1.175,z,.145,.08,2.72,ice);
-  g.drift(x,.531,z-.39,.382,.129,.96);
-  g.drift(x+.059,.535,z+.99,.283,.077,.36);
+  g.drift(x+side*.29,.531,z-.39,.078,.051,.96);
+  g.drift(x+side*.23,.535,z+.99,.128,.047,.36);
 }
 
 function snowFriend(g,x,z,angle){
