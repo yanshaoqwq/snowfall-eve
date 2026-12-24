@@ -424,7 +424,9 @@ function church(g,x,z,h,chapels=false){
     }
     rod([0,4.46,2.98],[side*2.23,3.46,2.98],.15,ice);
     g.face([x,4.46,z+2.98],[x+side*2.23,3.46,z+2.98],[x+side*2.23,3.46,z+2.04],[x,4.46,z+2.04],ice,0,[side*.45,.89,0]);
-    box(side*1.67,1.91,2.23,.2,3.26,.34,iron);
+    box(side*1.67,1.69,2.23,.2,3.38,.34,iron);
+    box(side*1.73,1.63,2.49,.27,3.26,.24,slate);
+    for(const y of [.15,3.16])box(side*1.73,y,2.49,.38,.22,.35,trim);
     box(side*1.95,2.43,2.89,.255,.53,.22,white,1);
     box(side*1.95,2.76,2.89,.34,.14,.36,iron);
     box(side*1.95,2.12,2.89,.30,.10,.32,iron);
@@ -433,7 +435,7 @@ function church(g,x,z,h,chapels=false){
       box(side*(2.36+.03*j),3.66+j*.42,2.53,.84,.059,.34,trim);
     }
   }
-  if(venue)timberDoor(g,venue,x,z+2.49,0,1,.396,1.98,3.15,3.35,1);
+  if(venue)hallDoor(g,venue,x,z+2.49);
   else pane(0,1.98,2.094,3.15,3.35,11);
   pane(0,7.08,2.09,3.45,3.45,10);
   light(0,7.08,2.19,white,.6,.40);
@@ -441,7 +443,7 @@ function church(g,x,z,h,chapels=false){
     const t=tau*j/32;
     light(Math.sin(t)*1.74,7.08+1.74*Math.cos(t),2.12,white,.05,.84);
   }
-  for(let j=0;j<3;j++)box(0,.072+j*.11,2.75-j*.26,4.66-j*.22,.14,1.51,ice);
+  for(let j=0;j<3;j++)box(0,.011+j*.022,2.94-j*.26,4.66-j*.22,.022,1.1,ice);
   for(let j=0;j<=26;j++){
     const f=j/26;
     light(-2.17+f*4.34,4.28-Math.abs(f-.5)*2,3.02,colors[j%7],.078,1.18);
@@ -490,6 +492,53 @@ function timberDoor(g,venue,x,z,nx,nz,recess,y,w,h,brightness=.91){
   };
   return door;
 }
+function hallDoor(g,venue,x,z){
+  const d=threshold(venue,x,z,0,1,3.15);
+  Object.assign(d,{recess:.25,top:3.18,height:3.12});
+  const walnut=0x733f32,oak=0x9c5e40,bronze=0xe1aa5c;
+  const box=(u,y,v,w,h,t,color,mode)=>g.box(x+u,y,z+v,w,h,t,color,mode);
+  // The fanlight and stone reveal stay above the swept volume of both leaves.
+  box(0,3.25,-.025,3.64,.14,.56,slate);
+  box(0,3.32,.24,3.62,.035,.052,bronze);
+  const arc=(i,r,v)=>[x+1.56*r*Math.cos(i*Math.PI/16),3.345+.64*r*Math.sin(i*Math.PI/16),z+v];
+  for(let i=0;i<16;i++){
+    g.face(arc(0,0,.02),arc(i,1,.02),arc(i+1,1,.02),null,
+      [0xe08450,0xffdb86,0x79a6bb,0xffedbf][i%4],1);
+    g.rod(arc(i,1,.045),arc(i+1,1,.045),.054,bronze);
+    g.rod(arc(0,0,.04),arc(i,1,.04),.022,iron);
+  }
+  d.draw=active=>{
+    if(!active)return;
+    for(const dir of [-1,1]){
+      const start=g.data.n;
+      box(dir*.786,1.626,-.25,1.567,3.10,.112,walnut);
+      for(const face of [-1,1]){
+        const v=t=>-.25+face*t;
+        for(const u of [.09,.786,1.48])box(dir*u,1.626,v(.069),.125,3.10,.045,oak);
+        for(const y of [.2,1.19,3.055])box(dir*.786,y,v(.069),1.55,.16,.052,oak);
+        for(const u of [.44,1.132]){
+          for(const [y,h] of [[.695,.69],[2.12,1.55]]){
+            box(dir*u,y,v(.059),.51,h,.012,0x8b4934);
+            for(const s of [-1,1]){
+              box(dir*u+s*.26,y,v(.072),.024,h,.028,bronze);
+              box(dir*u,y+s*h*.5,v(.072),.54,.024,.028,bronze);
+            }
+          }
+          const diamond=(a,b)=>[x+dir*u+a,2.12+b,z+v(.081)];
+          g.face(diamond(-.175,0),diamond(0,.46),diamond(.175,0),diamond(0,-.46),bronze);
+          g.face(diamond(-.127,.0),diamond(0,.35),diamond(.127,0),diamond(0,-.35),0x3d5366);
+        }
+        for(const y of [.39,1.36,2.85]){
+          box(dir*1.31,y,v(.098),.498,.078,.027,iron);
+          for(const u of [1.12,1.31,1.5])box(dir*u,y,v(.117),.039,.039,.02,bronze);
+        }
+        box(dir*.177,1.37,v(.143),.046,.52,.045,bronze);
+        for(const y of [1.12,1.62])box(dir*.177,y,v(.1),.082,.076,.12,bronze);
+      }
+      d.leaves.push({start,end:g.data.n,dir});
+    }
+  };
+}
 function streetDoors(g){
   const clear=(x,z)=>Math.abs(x)<g.s.maxX&&z>g.s.far&&z<g.s.front&&
     !g.obstacles.some(([l,k,r,f])=>x>l&&x<r&&z>k&&z<f);
@@ -535,7 +584,7 @@ function streetDoors(g){
       g.entrances.push(d);
       g.block(x-nx*.054,z-nz*.054,nx?.052:1.89,nx?1.89:.052,2.62);
       // Small warm sconces identify usable thresholds at a distance.
-      for(const side of [-1,1]){
+      if(!d.hall)for(const side of [-1,1]){
         const offset=d.span*.5+.135;
         const u=x+side*nz*offset,v=z-side*nx*offset;
         g.box(u-nx*.24,2.18,v-nz*.24,.119,.39,.119,0x543e32);

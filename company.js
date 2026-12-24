@@ -62,7 +62,8 @@ function visitors(camera,receive,sync=()=>{},seatTaken=()=>{},notice=()=>{},onCh
   }
   function move(){
     return post({type:'move',scene,x:camera.x,y:camera.y,z:camera.z,yaw:camera.yaw,pitch:camera.pitch,
-      look:camera.look,hair:camera.hair,nickname:camera.nickname,meeting:camera.meeting,seat:camera.seat,seatYaw:camera.seatYaw,lieYaw:camera.lieYaw});
+      look:camera.look,hair:camera.hair,nickname:camera.nickname,meeting:camera.meeting,seat:camera.seat,seatYaw:camera.seatYaw,
+      lieYaw:camera.lieYaw,other:camera.other,support:camera.support,lean:camera.lean});
   }
   function send(name,payload){
     if(solo&&(localGame||ws?.readyState!==1)){
@@ -90,6 +91,7 @@ function visitors(camera,receive,sync=()=>{},seatTaken=()=>{},notice=()=>{},onCh
         p.nickname=pose.nickname;p.meeting=pose.meeting;p.wave=pose.wave;
         p.marks=pose.marks;
         p.seat=pose.seat;p.seatYaw=pose.seatYaw;p.lieYaw=pose.lieYaw;
+        p.other=pose.other;p.support=pose.support;p.lean=pose.lean;
         p.look=pose.look;p.hair=pose.hair;
       }
     }
@@ -178,10 +180,11 @@ function visitors(camera,receive,sync=()=>{},seatTaken=()=>{},notice=()=>{},onCh
     p.throwTime=Math.max(0,p.throwTime-dt);
     for(const mark of p.marks)mark.age+=dt;
   }
-  function paintSelf(g){
+  function paintSelf(g,firstPerson=false){
     if(scene===undefined)return;
-    // The mirror follows the local camera, without network interpolation.
-    paintGuest(g,{...self,...camera},2);
+    const body={...self,...camera,firstPerson};
+    if(firstPerson)body.walk*=.7;
+    paintGuest(g,body,2,firstPerson);
   }
   function update(dt,g){
     solo?.update(dt);

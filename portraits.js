@@ -122,6 +122,11 @@ const winterMaterial=`
     vec3 shade=mix(vec3(.58,.56,.71),vec3(.91,.90,.99),diffuse);
     shade+=vec3(.14,.12,.06)*silk;
     vec3 c=albedo*shade;
+    if(tile.z<5.5){
+      // Wool scatters light over a wider angle than the glossy hair.
+      vec3 wool=mix(vec3(.56,.54,.67),vec3(1.11,1.06,1.07),smoothstep(-.75,.86,key));
+      c=mix(c,albedo*wool,.64);
+    }
     if(tile.z>6.5)c+=vec3(.079,.055,.069)*smoothstep(.87,.95,dot(n,normalize(v+vec3(-.15,.69,.04))));
     return c+vec3(.15,.19,.235)*rim;
   }

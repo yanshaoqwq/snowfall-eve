@@ -196,10 +196,16 @@ function roomSurface(d,model){
   const bounds=model.bounds||{maxX:4.64,far:-5.59};
   walls.push([(bounds.minX??-bounds.maxX)-1,5.67,-.67,6.37],[.67,5.67,bounds.maxX+1,6.37]);
   const solve=walkingSurface({id:1,...bounds,front:6.52},walls);
-  const seats=model.seats.map(seat=>({...streetPoint(d,seat.x,seat.z),yaw:seat.yaw-d.angle,id:1024+d.id*32+seat.id}));
+  const base=1024+d.id*32;
+  const seats=model.seats.map(({x,z,yaw,id,bed})=>{
+    const seat={...streetPoint(d,x,z),yaw:yaw-d.angle,id:base+id};
+    if(bed)seat.bed={...streetPoint(d,bed.x,bed.z),yaw:bed.yaw-d.angle,
+      support:bed.support,other:base+bed.other};
+    return seat;
+  });
   // The last two slots in an inn are reserved for its beds.
   const beds=(model.beds||[]).map((bed,i)=>({...streetPoint(d,bed.x,bed.z),
-    yaw:bed.yaw-d.angle,id:1024+d.id*32+30+i}));
+    yaw:bed.yaw-d.angle,id:1024+d.id*32+30+i,roomSide:bed.roomSide}));
   return {door:d,seats,beds,solve};
 }
 // Trace the head and feet with the same wall and furniture solver as walking.

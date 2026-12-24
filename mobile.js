@@ -45,7 +45,7 @@ function mobileControls({canvas,look,press,release,settings}){
     '<div><dt>移动 / 环视</dt><dd>左侧摇杆 / 滑动画面</dd></div>'+
     '<div><dt>慢步 / 奔跑</dt><dd>轻推摇杆 / 点奔跑切换</dd></div>'+
     '<div><dt>室内</dt><dd>点开门，再用摇杆走进去</dd></div><div><dt>长椅</dt><dd>走近点坐下，推动摇杆起身</dd></div>'+
-    '<div><dt>躺下</dt><dd>在空地或床边点躺下，推摇杆起身</dd></div>'+
+    '<div><dt>躺下</dt><dd>在座位、床边或空地点躺下，推摇杆起身</dd></div>'+
     '<div><dt>捧雪</dt><dd>按住直到揉成雪球</dd></div>'+
     '<div><dt>抛雪</dt><dd>按住蓄力，滑动瞄准，松开抛出</dd></div>'+
     '<div><dt>玻璃街区地图</dt><dd>按住地图查看</dd></div></dl>'+
@@ -141,6 +141,7 @@ function mobileControls({canvas,look,press,release,settings}){
       app.dataset.touchGame=game;
     }
     if(!next)return;
+    pad.classList.toggle('lying',!!state.lying);
     const label=seated?'起身':game?'离开':seat&&!seat.hidden?(seat.dataset.action?.split(' · ')[0]||'坐下'):
       Array.prototype.some.call(prompts,el=>!el.hidden)?'加入':'互动';
     if(action.textContent!==label)action.textContent=label;
