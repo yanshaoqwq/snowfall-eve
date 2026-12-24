@@ -65,7 +65,7 @@ function visitors(camera,receive,sync=()=>{},seatTaken=()=>{},notice=()=>{},onCh
   }
   function move(){
     return post({type:'move',scene,x:camera.x,y:camera.y,z:camera.z,yaw:camera.yaw,pitch:camera.pitch,listen:voice?.listening(),
-      look:camera.look,hair:camera.hair,nickname:camera.nickname,meeting:camera.meeting,seat:camera.seat,seatYaw:camera.seatYaw,
+      base:camera.base||undefined,look:camera.look,hair:camera.hair,nickname:camera.nickname,meeting:camera.meeting,seat:camera.seat,seatYaw:camera.seatYaw,
       lieYaw:camera.lieYaw,other:camera.other,support:camera.support,lean:camera.lean});
   }
   function send(name,payload){
@@ -87,7 +87,7 @@ function visitors(camera,receive,sync=()=>{},seatTaken=()=>{},notice=()=>{},onCh
       const who=pose.nickname||'旅人'+pose.id;
       if(pose.wave>0&&!(p?.wave>0))notice(who+' 向你招手');
       if(pose.meeting&&pose.meeting!==p?.meeting&&meetingPlaces[pose.meeting])notice(who+' 约你在「'+meetingPlaces[pose.meeting][0]+'」见');
-      if(!p||Math.hypot(pose.x-p.x,pose.z-p.z)>6){
+      if(!p||Math.hypot(pose.x-p.x,pose.y-p.y,pose.z-p.z)>6){
         present.set(pose.id,{...pose,goal:pose,walk:0,phase:0,throwTime:0});
       }else{
         p.goal=pose;
@@ -206,10 +206,11 @@ function visitors(camera,receive,sync=()=>{},seatTaken=()=>{},notice=()=>{},onCh
       const a=p.goal,dx=a.x-p.x,dz=a.z-p.z;
       const travel=Math.hypot(dx,dz)*f;
       p.x+=dx*f;p.y+=(a.y-p.y)*f;p.z+=dz*f;
+      p.base=(p.base||0)*(1-f)+(a.base||0)*f;
       p.yaw+=Math.atan2(Math.sin(a.yaw-p.yaw),Math.cos(a.yaw-p.yaw))*f;
       p.pitch=(p.pitch||0)+((a.pitch||0)-(p.pitch||0))*f;
       animate(p,dt,f,travel);
-      const d=Math.hypot(p.x-camera.x,p.z-camera.z);
+      const d=Math.hypot(p.x-camera.x,p.y-camera.y,p.z-camera.z);
       if(d>.47&&d<98)paintGuest(g,p,d);
     }
   }

@@ -206,14 +206,57 @@ function roomSurface(d,model){
   // The last two slots in an inn are reserved for its beds.
   const beds=(model.beds||[]).map((bed,i)=>({...streetPoint(d,bed.x,bed.z),
     yaw:bed.yaw-d.angle,id:1024+d.id*32+30+i,roomSide:bed.roomSide}));
-  return {door:d,seats,beds,solve};
+  const result={door:d,seats,beds,solve};
+  if(model.tower){
+    const {stairs,levels,obstacles}=model.tower;
+    const upper=walkingSurface({id:1,...bounds,front:5.02},obstacles);
+    result.tower={stairs,levels,upper};
+    for(let i=1;i<levels.length;i++){
+      const offset=8192+i*32;
+      for(const p of model.tower.seats){
+        const seat={...streetPoint(d,p.x,p.z),level:i,yaw:p.yaw-d.angle,id:offset+p.id};
+        if(p.bed)seat.bed={...streetPoint(d,p.bed.x,p.bed.z),yaw:p.bed.yaw-d.angle,
+          support:p.bed.support,other:offset+p.bed.other};
+        seats.push(seat);
+      }
+      model.tower.beds.forEach((p,k)=>beds.push({...streetPoint(d,p.x,p.z),level:i,
+        yaw:p.yaw-d.angle,id:offset+30+k}));
+    }
+  }
+  return result;
+}
+
+// A flight index disambiguates the stacked staircases at identical X/Z.
+// Change storeys only at the open end, so reversing halfway is continuous.
+function climb(camera,room,p,dx,dz){
+  const {stairs:q,levels,upper}=room.tower;
+  const level=camera.level||0;
+  (level?upper:room.solve)(p,dx,dz);
+  if(p.x<=q.left||p.x>=q.right||p.z<=q.end)return;
+  if(p.z<q.start&&camera.flight==null){
+    const flight=level-(p.x<q.split?0:1);
+    if(flight<0||flight>=levels.length-1){p.z=q.start;return}
+    camera.flight=flight;
+  }
+  if(camera.flight==null)return;
+  const i=camera.flight;
+  if(p.z>=q.start){
+    camera.level=i+(p.x<q.split?0:1);
+    camera.base=levels[camera.level];
+    delete camera.flight;
+    return;
+  }
+  const fraction=Math.max(0,(p.z-q.turn)/(q.start-q.turn));
+  const progress=.5+(p.x<q.split?-.5:.5)*fraction;
+  camera.base=levels[i]+progress*(levels[i+1]-levels[i]);
 }
 // Trace the head and feet with the same wall and furniture solver as walking.
 function canRecline(camera,street,room){
+  if(camera.flight!=null)return false;
   for(const length of [-.39,1.63]){
     const p={...camera},dx=length*Math.sin(p.yaw),dz=-length*Math.cos(p.yaw);
     walkThrough(p,dx,dz,street,room,false);
-    if(Math.hypot(p.x-camera.x-dx,p.z-camera.z-dz)>.01)return false;
+    if(p.flight!=null||Math.hypot(p.x-camera.x-dx,p.z-camera.z-dz)>.01)return false;
   }
   return true;
 }
@@ -226,7 +269,7 @@ function walkThrough(camera,dx,dz,street,room,passable){
   const u=(dx*d.nz-dz*d.nx)/steps/d.width,v=(dx*d.nx+dz*d.nz)/steps/d.length;
   for(let i=0;i<steps;i++){
     const p=roomPoint(d,camera);
-    const throat=passable&&p.z<=6+.34/d.length&&Math.abs(p.x)<=half&&Math.abs(p.x+u)<=half;
+    const throat=passable&&!camera.level&&p.z<=6+.34/d.length&&Math.abs(p.x)<=half&&Math.abs(p.x+u)<=half;
     if(!camera.inside&&!throat){
       street(camera,dx/steps,dz/steps);
       continue;
@@ -234,7 +277,8 @@ function walkThrough(camera,dx,dz,street,room,passable){
     if(p.z>=stop&&throat){
       p.x+=u;p.z+=v;
     }else{
-      room.solve(p,u,v);
+      if(room.tower)climb(camera,room,p,u,v);
+      else room.solve(p,u,v);
       if(p.z>stop&&!throat){
         const prev=roomPoint(d,camera);
         p.z=Math.max(stop,Math.min(prev.z,p.z));

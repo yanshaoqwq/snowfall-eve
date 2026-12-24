@@ -138,7 +138,7 @@ function building(g,sign,x,z,w,d,floors,type,front,shop) {
     if(cafe)sign=4;
     const kind=home?'home':cafe?'cafe':shop?shopTypes[sign-4]:['gifts','tea','toys','inn'][g.buildings.length%4];
     venue=address(g,x,z,kind,w,d);
-    if(home)shop=false;
+    if(home){shop=false;venue.levels=[0,...Array.from({length:floors},(_,i)=>4.05+i*3.12)]}
   }
   const h=4.05+floors*3.12;
   const color=[0x56687e,0x34475a,0x635b5d,0x83909b,0,0x4a3338][type];
@@ -559,6 +559,7 @@ function streetDoors(g){
       d.back=d.depth+Math.abs((x-building.x)*nx+(z-building.z)*nz)-d.depth*.5;
       d.hall=building.kind==='church'||building.kind==='clock';
       d.length=d.hall?1:Math.min(1,d.back/12);
+      if(building.levels)d.levels=building.levels;
       // Generate door hardware only after the accessible face is known.
       for(const face of building.doors){
         face.draw(face===d,face.nx===-nx&&face.nz===-nz);

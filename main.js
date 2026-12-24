@@ -167,13 +167,13 @@ function mouseLook(turn){
   let background=typeof Worker==='function'&&typeof OffscreenCanvas==='function';
   function buildRoom(door,signal){
     const fallback=async()=>{
-      const {loadDecor,furnishRoom}=await import('./interiors.js?v=4d4eb9e796f8');
+      const {loadDecor,furnishRoom}=await import('./interiors.js?v=fb5d80914f80');
       const assets=await loadDecor(door.kind,signal);
       if(!signal.aborted)return furnishRoom(door.id,door.kind,assets,door);
     };
     if(!background)return fallback();
     return new Promise((resolve,reject)=>{
-      builder??=new Worker('./room-worker.js?v=a6374b0fffa5');
+      builder??=new Worker('./room-worker.js?v=a5c637df85c5');
       const id=++job;
       builder.onerror=e=>reject(Error(e.message));
       builder.onmessage=({data})=>{
@@ -185,7 +185,7 @@ function mouseLook(turn){
       };
       signal.addEventListener('abort',()=>{builder?.postMessage({});resolve()},{once:true});
       const scripts=Array.from(document.scripts,s=>s.src).filter(s=>/\/(renderer|geometry|town)\.js(\?|$)/.test(s));
-      builder.postMessage({job:id,door,scripts,source:new URL('./interiors.js?v=4d4eb9e796f8',location.href).href});
+      builder.postMessage({job:id,door,scripts,source:new URL('./interiors.js?v=fb5d80914f80',location.href).href});
     }).catch(error=>{
       if(signal.aborted)return;
       console.warn('Room worker unavailable',error);
@@ -231,7 +231,7 @@ function mouseLook(turn){
     });
   }
   function doorway(){
-    if(camera.inside)return Math.hypot(camera.x-camera.inside.x,camera.z-camera.inside.z)<2.25?camera.inside:null;
+    if(camera.inside)return !camera.base&&Math.hypot(camera.x-camera.inside.x,camera.z-camera.inside.z)<2.25?camera.inside:null;
     let door=null,nearest=Infinity,preview=null,distance=2.32;
     const range=touch?19:28,fx=Math.sin(camera.yaw),fz=-Math.cos(camera.yaw);
     for(const d of entrances){
@@ -281,9 +281,10 @@ function mouseLook(turn){
     return false;
   }
   function closestSeat(){
-    if(lift||velocity||snow.scooping()||activities.active()||settings.isOpen())return;
+    if(camera.flight!=null||lift||velocity||snow.scooping()||activities.active()||settings.isOpen())return;
     let best,score=Infinity;
     for(const seat of camera.inside?prepared.seats:seats){
+      if((seat.level||0)!==(camera.level||0))continue;
       const dx=seat.x-camera.x,dz=seat.z-camera.z;
       if(Math.abs(dx)>2.1||Math.abs(dz)>2.1)continue;
       const distance=Math.hypot(dx,dz);
@@ -309,9 +310,10 @@ function mouseLook(turn){
     flash(touch?'点躺下休息，推摇杆起身':'Z 躺下 · F、空格或移动起身');
   }
   function nearbyBed(){
-    if(!camera.inside)return;
+    if(!camera.inside||camera.flight!=null)return;
     const room=roomPoint(camera.inside,camera);
     for(const bed of prepared.beds){
+      if((bed.level||0)!==(camera.level||0))continue;
       if(bed.roomSide&&(room.z> -1.16||room.z< -5.23||room.x*bed.roomSide<.88||Math.abs(room.x)>4.75))continue;
       const dx=camera.x-bed.x,dz=camera.z-bed.z;
       const along=dx*Math.sin(bed.yaw)-dz*Math.cos(bed.yaw);
@@ -378,7 +380,7 @@ function mouseLook(turn){
     camera.x=p.x+(p.seat.x-p.x)*t;
     camera.z=p.z+(p.seat.z-p.z)*t;
     if(p.lying){
-      const height=p.lean?1.247:.24+(p.seat.support??(Number.isInteger(p.seat.id)?.735:0));
+      const height=(camera.base||0)+(p.lean?1.247:.24+(p.seat.support??(Number.isInteger(p.seat.id)?.735:0)));
       camera.y=p.y+(height-p.y)*t;
       if(p.lean)camera.lean=t;
       if(p.leaving){
@@ -399,7 +401,7 @@ function mouseLook(turn){
       }
       return;
     }
-    camera.y=1.62-.29*t;
+    camera.y=(camera.base||0)+1.62-.29*t;
     if(!p.leaving&&p.turn!==null){
       camera.yaw=p.yaw+p.turn*t;
       if(t===1)p.turn=null;
@@ -413,6 +415,7 @@ function mouseLook(turn){
     rest=null;seatHint.hidden=true;
     clearSeat();
     [camera.x,camera.z,camera.yaw,camera.pitch]=pose;
+    camera.level=camera.base=0;delete camera.flight;
     camera.y=1.62;
     lift=velocity=0;
     foot=1;
@@ -511,7 +514,13 @@ function mouseLook(turn){
     vx+=(targetX-vx)*response;
     vz+=(targetZ-vz)*response;
     const {x,z}=camera;
+    const before=camera.inside,level=camera.level;
     walkThrough(camera,dx,dz,slide,prepared,opened&&opening>.84&&!lift&&!velocity&&!snow.scooping()&&!activities.active());
+    if(camera.inside?.levels){
+      camera.y=camera.base+1.62;
+      if(!before)flash('高层公寓 · 进门右转，沿楼梯可到 10 楼');
+      else if(level!==camera.level)flash('高层公寓 · '+(camera.level+1)+' 楼'+(camera.level===9?' · 顶层':''));
+    }
     const moved=Math.hypot(camera.x-x,camera.z-z);
     if(lift||moved<.00001){settle(dt);return}
     effort+=dt;

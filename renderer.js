@@ -72,10 +72,11 @@ function renderer(canvas) {
     uniform vec4 doorway;
     uniform vec2 roomScale;
     uniform vec2 roomSides;
+    uniform float storey;
     vec3 placed(vec3 p){
       vec2 n=doorway.zw;
       vec2 xz=doorway.xy+vec2(n.y,-n.x)*p.x*roomScale.x+n*(p.z-6.)*roomScale.y;
-      return vec3(xz.x,p.y,xz.y);
+      return vec3(xz.x,p.y+storey,xz.y);
     }
     vec2 fromDoor(vec2 p){
       vec2 n=doorway.zw,v=p-doorway.xy;
@@ -233,6 +234,7 @@ function renderer(canvas) {
     uniform float ambient;
     uniform float interior;
     uniform float shellDepth;
+    uniform float highRise;
     uniform vec2 opening;
     uniform vec4 panes[12];
     bool windowAt(vec4 bounds,vec2 p){
@@ -393,6 +395,11 @@ function renderer(canvas) {
             }
           }else if((kind>=0. || p.y<-.42*roomScale.y) && p.y<.04 && p.y> -shellDepth && p.x>roomSides.x && p.x<roomSides.y){
             if(p.y> -1.28 && u<opening.x && world.y<opening.y)discard;
+            if(highRise>0. && world.y>4.05 && world.y<32.1 && p.y> -1.28 &&
+                abs(world.y-eye.y)<3.1 && (kind==3. || p.y<-.54)){
+              float height=mod(world.y-4.05,3.12);
+              if(height>.58 && height<2.67)discard;
+            }
             if(world.y<3.55){
               if(p.y< -floorDepth+.26){
                 if(p.x>roomSides.x+.06 && p.x<roomSides.y-.06 && world.y>.55 && world.y<3.19)discard;
@@ -970,6 +977,7 @@ function renderer(canvas) {
       data.push(l,b,v,dir,r,b,v,dir,r,t,v,dir,l,b,v,dir,r,t,v,dir,l,t,v,dir);
     }
     if(!d.hall)quad(d.left+.06,d.right-.06,.55,3.19,-d.back+.04);
+    if(d.levels)for(const y of d.levels.slice(1))quad(d.left,d.right,y+.59,y+2.66,-.53);
     for(const rect of d.windows)quad(...rect);
     if(!d.hall)for(const dir of [-1,1]){
       const edge=dir*(d.span*.5-(d.glass?.06:0));
@@ -1021,7 +1029,7 @@ function renderer(canvas) {
     if(model){
       const panes=new Float32Array(12*4);
       door.windows.forEach((w,i)=>panes.set(w.slice(0,4),4*i));
-      room={panes,door,surface,
+      room={panes,door,surface,tower:model.tower,
         glass:glazing(door),
         decor:model.decor?texture(model.decor,5):null,
         type:model.type,
@@ -1061,10 +1069,11 @@ function renderer(canvas) {
   let zoomX,zoomY;
   let enabledAttributes=0;
   const view=new Float32Array(9);
-  function draw(s,buf,mode,camera,time) {
+  function draw(s,buf,mode,camera,time,start=0,end=buf.count,storey=0) {
     gl.useProgram(s.p);
     const {x,y,z}=camera;
     gl.uniform3f(s.eye,x,y,z);
+    if(s.storey)gl.uniform1f(s.storey,storey);
     gl.uniformMatrix3fv(s.view,false,view);
     gl.uniform2f(s.zoom,zoomX,zoomY);
     gl.uniform1f(s.scale,(reflecting?mirrorH:canvas.height)*zoomY*.5);
@@ -1096,6 +1105,7 @@ function renderer(canvas) {
       gl.uniform1f(s.cathedral,d?.kind==='church'?1:0);
       gl.uniform1f(s.porch,d?.kind==='church'?32.5:d?.kind==='clock'?19:0);
       gl.uniform1f(s.shellDepth,d&&buf===world?d.back+.68:0);
+      gl.uniform1f(s.highRise,d?.levels&&camera.inside?1:0);
       const length=d?.hall?(d.kind==='church'?32:12):d?.back||12;
       gl.uniform1f(s.floorDepth,buf===room?.mesh?length/d.length:length);
       if(d&&buf===world){
@@ -1150,7 +1160,7 @@ function renderer(canvas) {
     for(let loc=0;unused;loc++,unused>>>=1)if(unused&1)gl.disableVertexAttribArray(loc);
     enabledAttributes=used;
     if(buf.grid)drawSections(buf.grid,camera);
-    else gl.drawArrays(mode,0,buf.count);
+    else gl.drawArrays(mode,start,end-start);
   }
   function render(camera,time,actors) {
     const w=canvas.clientWidth,h=canvas.clientHeight;
@@ -1171,7 +1181,7 @@ function renderer(canvas) {
     // While looking towards the boots, lift the head clear of the collar.
     // Leave the body on its support and the skyward view at resting height.
     const chin=Number.isFinite(camera.lieYaw)?Math.min(1,Math.max(0,(1.32-camera.pitch)/.91))*
-      Math.min(1,Math.max(0,(1.62-camera.y)/.645)):0;
+      Math.min(1,Math.max(0,(1.62+(camera.base||0)-camera.y)/.645)):0;
     const rise=(camera.bob||0)+(camera.breath||0)+chin*.255;
     if(Math.abs(rise)>.00001)camera={...camera,y:camera.y+rise};
     view.set([cy,-sy*sp,sy*cp, 0,cp,sp, sy,cy*sp,-cy*cp]);
@@ -1180,10 +1190,20 @@ function renderer(canvas) {
     // The history pass and the character material share texture unit 7.
     gl.activeTexture(gl.TEXTURE7);
     gl.bindTexture(gl.TEXTURE_2D,faces);
+    function drawFloors(program,buf,mode,eye){
+      const tower=room.tower;
+      if(!tower){draw(program,buf,mode,eye,time);return}
+      const first=program===mesh?tower.upper:tower.light;
+      draw(program,buf,mode,eye,time,program===mesh&&eye.y>7.6?tower.ground:0,first);
+      if(!eye.inside)return;
+      for(const y of tower.levels){
+        if(y&&Math.abs(y+1.5-eye.y)<4.65)draw(program,buf,mode,eye,time,first,buf.count,y);
+      }
+    }
     function drawRoom(eye){
       gl.activeTexture(gl.TEXTURE2);gl.bindTexture(gl.TEXTURE_2D,room.art);
       gl.activeTexture(gl.TEXTURE5);gl.bindTexture(gl.TEXTURE_2D,room.decor||ground);
-      draw(mesh,room.mesh,gl.TRIANGLES,eye,time);
+      drawFloors(mesh,room.mesh,gl.TRIANGLES,eye);
       gl.activeTexture(gl.TEXTURE2);gl.bindTexture(gl.TEXTURE_2D,ground);
       gl.activeTexture(gl.TEXTURE5);gl.bindTexture(gl.TEXTURE_2D,image);
     }
@@ -1215,7 +1235,7 @@ function renderer(canvas) {
     if(camera.building&&room){
       drawRoom(camera);
       gl.enable(gl.BLEND);gl.depthMask(false);gl.blendFunc(gl.ONE,gl.ONE);
-      draw(sparks,room.lights,gl.POINTS,camera,time);
+      drawFloors(sparks,room.lights,gl.POINTS,camera);
       gl.depthMask(true);gl.disable(gl.BLEND);
     }
     if(filter){
