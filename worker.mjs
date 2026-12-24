@@ -1,5 +1,6 @@
 import { DurableObject } from 'cloudflare:workers';
 import { createTown } from './town-server.mjs';
+import {mailLifetime} from './post-office.mjs';
 
 export default {
   fetch(request,env){
@@ -19,11 +20,17 @@ export class SnowTown extends DurableObject{
     super(ctx,env);
     const basket={count:0,gold:0,save:value=>ctx.waitUntil(ctx.storage.put('apples',value))};
     ctx.blockConcurrencyWhile(async()=>{
-      const value=await ctx.storage.get('apples');
+      const [value,cards]=await Promise.all([ctx.storage.get('apples'),ctx.storage.get('postcards')]);
       if(value){basket.count=value.count;basket.gold=value.gold}
+      const mailStore={cards,save:next=>{
+        ctx.waitUntil(ctx.storage.put('postcards',next));
+        if(next.length)ctx.waitUntil(ctx.storage.setAlarm(Math.min(...next.map(c=>c.at))+mailLifetime));
+        else ctx.waitUntil(ctx.storage.deleteAlarm());
+      }};
+      this.town=createTown(this.clients,{roomSize:40,publicSquare:true,appleBasket:basket,mailStore});
     });
-    this.town=createTown(this.clients,{roomSize:40,publicSquare:true,appleBasket:basket});
   }
+  alarm(){this.town.expireMail()}
   timer=null;
   fetch(){
     if(this.clients.size>=40)return new Response('Full',{status:503});

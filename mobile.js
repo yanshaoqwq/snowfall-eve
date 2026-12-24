@@ -43,6 +43,7 @@ function mobileControls({canvas,look,press,release,settings}){
   if(note)note.textContent='同区域可见 · 点招手打招呼 · 地图上看约见点';
   if(guide)guide.innerHTML='<h3>触控操作</h3><dl>'+
     '<div><dt>公共聊天</dt><dd>点聊天输入，发送后收起</dd></div>'+
+    '<div><dt>圣诞邮局</dt><dd>点邮局查看回信，走近红邮筒寄信</dd></div>'+
     '<div><dt>移动 / 环视</dt><dd>左侧摇杆 / 滑动画面</dd></div>'+
     '<div><dt>慢步 / 奔跑</dt><dd>轻推摇杆 / 点奔跑切换</dd></div>'+
     '<div><dt>室内</dt><dd>点开门，再用摇杆走进去</dd></div><div><dt>长椅</dt><dd>走近点坐下，推动摇杆起身</dd></div>'+

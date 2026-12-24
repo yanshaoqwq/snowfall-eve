@@ -18,7 +18,7 @@ const districts=[
   {
     id:1,name:'玻璃街区',seed:19125,
     edge:15,sidewalk:12,cross:14,setback:22,maxX:206,front:192,far:-272,start:[-8,3,.227,.19],widths:[21,27],
-    views:{tree:[11.9,-18,0,.06],north:[0,-201,0,.13],promenade:[-57,-221,1.39,.05],clock:[-119,-153,0,.30],crossing:[119,21,0,.18],
+    views:{post:[-10.45,-3.25,.26,-.18],tree:[11.9,-18,0,.06],north:[0,-201,0,.13],promenade:[-57,-221,1.39,.05],clock:[-119,-153,0,.30],crossing:[119,21,0,.18],
       apartment:[-25.1,-36.85,-1.57,0],lounge:[-25.2,-63.2125,-1.57,0],nave:[-.9,-147,0,.08],
       harbour:[0,186,2.99,.124],chapel:[-9,-122,.19,.41],stalls:[19.84,-33.2,1.18,.015],
       spire:[-119,-186,0,0],books:[-24.6,59.6667,-Math.PI/2,0],flowers:[-93.8,79,-Math.PI/2,0],bakery:[41.85,-19.62,0,0],
@@ -519,7 +519,7 @@ function makeTown(s) {
       cable(g,[x,7.25,s.cross+31],[x,7.25,s.cross+7],1,28,1,true);
     }
   }
-  if(s.id===1)streetDoors(g);
+  if(s.id===1){streetDoors(g);buildPostboxes(g)}
   return g;
 }
 

@@ -1,6 +1,7 @@
 import { createBellsGame } from './bells.mjs';
 import { createCocoaGame } from './cocoa.mjs';
 import starRelay from './relay.js';
+import {postOffice} from './post-office.mjs';
 const relay=starRelay();
 
 // Same thresholds as nearby() in the two stalls. A visitor can watch the
@@ -35,8 +36,10 @@ function mark(socket,hit,now){
 }
 
 // Transport-independent game state shared by Node and the public Worker.
-export function createTown(clients,{roomSize=24,publicSquare=false,appleBasket={count:0}}={}){
+export function createTown(clients,{roomSize=24,publicSquare=false,appleBasket={count:0},mailStore}={}){
   const rooms=new Map();
+  const offices=new Map();
+  if(publicSquare)offices.set(1,postOffice(mailStore));
   function publishRooms(recipients=clients){
     const list=Array.from(rooms.values(),r=>[r.id,r.members.size]).sort((a,b)=>a[0]-b[0]);
     for(const s of recipients){
@@ -64,7 +67,8 @@ export function createTown(clients,{roomSize=24,publicSquare=false,appleBasket={
     if(!room){
       let id=requested;
       if(!id){id=1;while(rooms.has(id))id++}
-      room={id,members:new Set(),relay:relay.initial(),basket:publicSquare?appleBasket:{count:0},
+      if(!offices.has(id))offices.set(id,postOffice());
+      room={id,office:offices.get(id),members:new Set(),relay:relay.initial(),basket:publicSquare?appleBasket:{count:0},
         games:{bells:createBellsGame(),cocoa:createCocoaGame()}};
       rooms.set(id,room);
     }
@@ -72,6 +76,7 @@ export function createTown(clients,{roomSize=24,publicSquare=false,appleBasket={
     s.room=room;
     s.room.members.add(s);
     s.pose=null;s.active=null;s.waveUntil=0;s.marks=[];
+    s.mailKey=s.mailBox=undefined;
     s.shot=null;s.listen=false;s.voiceUntil=0;s.apple=false;s.contribution=null;
     publishRooms();
     // Wait for the client to finish its WebSocket handshake before the first snapshot.
@@ -246,6 +251,7 @@ export function createTown(clients,{roomSize=24,publicSquare=false,appleBasket={
       if(p.type==='activity')return activity(socket,p.name,p.payload);
       const now=Date.now();
       const pose=socket.pose;
+      if(p.type==='mail')return socket.room.office.receive(socket,p,now);
       if(p.type==='apple')return apples(socket,p,now);
       if(p.type==='relay')return relayAction(socket,p.id,now);
       if(p.type==='chat'&&pose){
@@ -268,7 +274,10 @@ export function createTown(clients,{roomSize=24,publicSquare=false,appleBasket={
       if(p.type==='move'){
         if((publicSquare?p.scene!==1:![0,1,2,3,4,5].includes(p.scene))||!Number.isFinite(p.yaw))return;
         socket.listen=p.listen===true;
-        if(!pose){sendRelay(socket.room,[socket]);appleState(socket)}
+        if(!pose){
+          sendRelay(socket.room,[socket]);appleState(socket);
+          socket.send(JSON.stringify({type:'mailReady'}));
+        }
         if(socket.game&&venue(p)!==socket.game)leave(socket);
         if(pose&&pose.scene!==p.scene){socket.marks.length=0;socket.waveUntil=0;socket.active=null}
         // A join or hit can immediately follow a move. Keep the last pose
@@ -362,5 +371,6 @@ export function createTown(clients,{roomSize=24,publicSquare=false,appleBasket={
       }
     }
   }
-  return {connect,tick};
+  function expireMail(){for(const office of offices.values())office.prune(Date.now())}
+  return {connect,tick,expireMail};
 }

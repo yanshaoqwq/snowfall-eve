@@ -11,6 +11,7 @@ const files=[...html.matchAll(/<script src="([\w-]+\.js)"><\/script>/g)].map(mat
 files.push('interiors.js','room-worker.js','voice-input.js','face.bin','face.png','style.css','mobile.css','snow.svg','glass.jpg','clock.jpg','square.jpg',
   'music/silent.mp3','music/midnight.mp3','music/bells.mp3','music/bell.mp3','music/footfalls.mp3','music/embers.mp3',
   ...['sofa','chair','arm','bed','book','day','settee','table','dining','rock'].flatMap(key=>['decor/'+key+'.jpg','decor/'+key+'.bin']),'music/CREDITS.md');
+files.push('postcard.jpg');
 for(const file of files)await copyFile(file,join(out,file));
 const gift=join(out,'music/gift.mp3');
 let hasGift=true;

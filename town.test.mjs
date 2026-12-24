@@ -12,6 +12,7 @@ const drawingContext = {
   createRadialGradient() { return { addColorStop() {} }; },
 };
 const context = createContext({ testSurface: () => drawingContext });
+runInContext(readFileSync('postboxes.js','utf8'),context);
 for (const file of ['renderer.js', 'geometry.js', 'collision.js', 'textures.js', 'architecture.js', 'town.js', 'festival.js','districts.js']) {
   runInContext(readFileSync(new URL(file, import.meta.url), 'utf8'), context, { filename: file });
 }

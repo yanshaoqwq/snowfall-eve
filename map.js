@@ -4,7 +4,7 @@ const meetingPlaces={
   bells:['市集敲铃',22,-25.6],cocoa:['电车热可可',-9,-32],harbour:['港湾圣诞树',0,190],
   park:['雪灯广场',-78,-75]
 };
-function streetMap(camera,company,relay,buddies){
+function streetMap(camera,company,relay,buddies,mail){
   const card=document.querySelector('#mapCard'),map=document.querySelector('#atlas');
   const pen=map.getContext('2d');
   const city=document.createElement('canvas');
@@ -87,6 +87,7 @@ function streetMap(camera,company,relay,buddies){
     }
     relay.drawMap(pen);
     buddies?.drawMap(pen);
+    pen.save();mail?.drawMap(pen);pen.restore();
     meeting(camera);
     for(const p of company.people()){
       meeting(p);

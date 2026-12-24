@@ -18,13 +18,13 @@ const contentTypes = {
   '.jpg': 'image/jpeg',
 };
 const publicFiles = new Set([
-  'index.html', 'style.css', 'main.js', 'town.js', 'architecture.js',
+  'index.html', 'style.css', 'main.js', 'town.js', 'architecture.js', 'postcard.jpg',
   'geometry.js', 'renderer.js', 'textures.js', 'snow.svg', 'clock.jpg',
   'glass.jpg', 'square.jpg', 'references.html', 'references.jpg', 'festival.js','music.js',
   'music/silent.mp3', 'music/midnight.mp3', 'music/bells.mp3','music/bell.mp3','music/footfalls.mp3','music/embers.mp3',
   ...['sofa','chair','arm','bed','book','day','settee','table','dining','rock'].flatMap(key=>['decor/'+key+'.jpg','decor/'+key+'.bin']),
   'districts.js','collision.js','snowplay.js','activities.js','company.js','map.js','voice.js','voice-input.js',
-  'bells.js','cocoa.js','settings.js','frost.js','relay.js','starwalk.js','eve.js','buddies.js',
+  'bells.js','cocoa.js','settings.js','frost.js','relay.js','starwalk.js','eve.js','buddies.js','postboxes.js','mail.js',
   'interiors.js','room-worker.js','portraits.js','face.bin','face.png','character.js','wardrobe.js','mobile.js','mobile.css',
 ]);
 
