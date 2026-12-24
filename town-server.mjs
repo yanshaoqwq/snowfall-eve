@@ -12,7 +12,10 @@ function venue({scene,x,z}){
 }
 
 function position(p){
-  return [p.x,p.y,p.z].every(Number.isFinite)&&Math.abs(p.x)<=210&&p.z>=-276&&p.z<=210&&p.y>=.2&&p.y<=2.85;
+  const base=p.base??0;
+  if(base!==0&&!(p.type==='move'&&p.scene===1&&Number.isFinite(base)&&base>0&&base<=29.02&&
+    p.x>=-54.1&&p.x<=-27&&p.z>=-49&&p.z<=-22))return false;
+  return [p.x,p.y,p.z].every(Number.isFinite)&&Math.abs(p.x)<=210&&p.z>=-276&&p.z<=210&&p.y-base>=.19&&p.y-base<=2.85;
 }
 
 // A hit belongs to its recipient. Keep coordinates local to the outfit so
@@ -200,6 +203,7 @@ export function createTown(clients,{roomSize=24,publicSquare=false}={}){
         // A join or hit can immediately follow a move. Keep the last pose
         // accurate while broadcasting only one pose per 80 ms tick.
         socket.pose={id:socket.id,scene:p.scene,x:p.x,y:p.y,z:p.z,yaw:p.yaw%(Math.PI*2)};
+        if(p.base)socket.pose.base=p.base;
         if(typeof p.nickname==='string'){
           socket.pose.nickname=Array.from(p.nickname.normalize('NFC').replace(/[\p{Cc}\p{Cf}<>]/gu,'').trim()).slice(0,12).join('');
         }
@@ -208,7 +212,7 @@ export function createTown(clients,{roomSize=24,publicSquare=false}={}){
         for(const key of ['look','hair']){
           if(Number.isInteger(p[key])&&p[key]>=0&&p[key]<4)socket.pose[key]=p[key];
         }
-        if(Number.isFinite(p.lieYaw)&&p.y<=1.62)socket.pose.lieYaw=p.lieYaw%(Math.PI*2);
+        if(Number.isFinite(p.lieYaw)&&p.y-(p.base||0)<=1.621)socket.pose.lieYaw=p.lieYaw%(Math.PI*2);
         if(Number.isInteger(p.seat)&&p.seat>=0&&Number.isFinite(p.seatYaw)){
           const paired=Number.isFinite(p.lieYaw)&&Number.isInteger(p.other)&&p.other>=0&&
             Math.abs(p.other-p.seat)===1&&Math.floor(p.seat/32)===Math.floor(p.other/32)&&

@@ -276,7 +276,7 @@ function winterAmbience(camera){
     wind.level.gain.setTargetAtTime((.014+.024*gust)*(inside ? .105 : 1),now,.38);
     wind.filter.frequency.setTargetAtTime(inside?150:240+270*gust,now,.5);
     let distance=12,pan=0;
-    const hearth=inside?.kind==='home'&&streetPoint(inside,-4.05,-1.9);
+    const hearth=inside?.kind==='home'&&!camera.base&&streetPoint(inside,-4.05,-1.9);
     const fires=hearth?[[hearth.x,hearth.z]]:inside?[]:courtyard;
     for(const [x,z] of fires){
       const dx=x-camera.x,dz=z-camera.z,d=Math.hypot(dx,dz);

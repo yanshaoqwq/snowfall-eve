@@ -3,6 +3,8 @@
 // Metres in the visitor's local frame. +Z faces forwards. Coat, sleeves, legs
 // and head each carry their own snow contact points as the pose changes.
 function guestPose(p){
+  const base=p.base||0;
+  if(base)p={...p,y:p.y-base};
   const lying=Number.isFinite(p.lieYaw),bench=lying&&Number.isInteger(p.other);
   const support=lying&&Number.isInteger(p.seat)?p.support??.735:0;
   const seated=!lying&&Number.isInteger(p.seat),yaw=p.lieYaw??p.seatYaw??p.yaw;
@@ -19,7 +21,7 @@ function guestPose(p){
   const lift=.027*Math.abs(walk)-crouch+jump+breath*.35;
   const wind=Math.sin(t*1.93+p.id)*.013+walk*.022;
   // Rotate head, joints, surface normals and snow contacts in the same frame.
-  const world=(x,y,z)=>[p.x+x*cos+z*sin,y,p.z+x*sin-z*cos];
+  const world=(x,y,z)=>[p.x+x*cos+z*sin,y+base,p.z+x*sin-z*cos];
   const at=(x,y,z)=>{
     // Rest the back against the surface. Compress the lining at contact
     // without lowering the head or the soles through the seat.

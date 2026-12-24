@@ -55,6 +55,19 @@ async function town(t,options){
   return {player,advance:ms=>{now+=ms},origin,BrowserSocket};
 }
 
+test('apartment elevation and reclining pose survive the room snapshot only in the tower',async t=>{
+  const {player}=await town(t);
+  const a=await player(-32,-35),b=await player(-31,-35);
+  const move={type:'move',scene:1,x:-32,z:-35,yaw:0,y:29.985,base:29.01,lieYaw:1,seat:8510,seatYaw:0};
+  a.post(move);
+  await until(()=>b.guests.guests[0]?.base===29.01);
+  assert.equal(b.guests.guests[0].lieYaw,1);
+  a.post({...move,x:20});
+  a.post({type:'wave'});
+  await until(()=>b.guests.guests[0].wave>0);
+  assert.equal(b.guests.guests[0].x,-32);
+});
+
 test('one visitor per seat, with seats freed on standing or disconnecting',async t=>{
   const {player}=await town(t);
   const a=await player(-6.25,-62.5),b=await player(-6.2,-63.5);

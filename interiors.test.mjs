@@ -88,3 +88,39 @@ test('a wide off-centre shop meets both walls without exposing wood beyond the s
   }
   assert.ok(min>=door.left-.32&&min<=door.left&&max<=door.right+.32&&max>=door.right);
 });
+
+test('apartment stairs reach all ten floors and return via both halves of every landing',()=>{
+  const d={id:3,x:-26.34,z:-36.85,nx:1,nz:0,angle:Math.PI/2,span:1.863,recess:.449,
+    back:27.66,depth:27,length:1,width:1,left:-14.53,right:11.83,
+    levels:[0,...Array.from({length:9},(_,i)=>4.05+i*3.12)]};
+  const model=furnish(3,'home',null,d);
+  const {roomSurface,walkThrough,roomPoint,streetPoint,canRecline}=runInNewContext(source+'\n'+
+    readFileSync('collision.js','utf8')+'\n({roomSurface,walkThrough,roomPoint,streetPoint,canRecline})',{document});
+  const room=roomSurface(d,model),camera={inside:d,level:0,base:0,yaw:0,...streetPoint(d,0,3.5)};
+  const walk=(x,z)=>{
+    const target=streetPoint(d,x,z);
+    const n=Math.ceil(Math.hypot(target.x-camera.x,target.z-camera.z)/.054)||1;
+    for(let i=n;i>0;i--){
+      const height=camera.base;
+      walkThrough(camera,(target.x-camera.x)/i,(target.z-camera.z)/i,noop,room,true);
+      assert.ok(Math.abs(camera.base-height)<.04,'abrupt stair height');
+    }
+    const pos=roomPoint(d,camera);
+    assert.ok(Math.hypot(pos.x-x,pos.z-z)<.01,JSON.stringify({pos,x,z}));
+  };
+  assert.equal(room.beds.length,18);
+  assert.equal(new Set([...room.seats,...room.beds].map(p=>p.id)).size,room.seats.length+18);
+  walk(7.22,3.5);walk(7.22,-1);
+  assert.equal(canRecline(camera,noop,room),false);
+  walk(7.22,2.5);assert.equal(camera.base,0);
+  for(let i=1;i<=9;i++){
+    walk(7.22,2.5);walk(7.22,-3.7);walk(9.65,-3.7);walk(9.65,2.5);
+    assert.equal(camera.base,d.levels[i]);
+    assert.equal(camera.level,i);
+  }
+  walk(0,2.5);walk(0,4.91);walk(0,2.5);
+  for(let i=8;i>=0;i--){
+    walk(9.65,2.5);walk(9.65,-3.7);walk(7.22,-3.7);walk(7.22,2.5);
+    assert.equal(camera.base,d.levels[i]);assert.equal(camera.level,i);
+  }
+});
