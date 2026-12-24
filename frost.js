@@ -99,3 +99,96 @@ function frostOnLens(){
   ],{duration:1030,easing:'ease-out',fill:'forwards'});
   effect.onfinish=()=>layer.remove();
 }
+
+// A narrow canvas follows the lower edge. Redraw only on resize, keeping
+// each crystal circular even on ultrawide and portrait displays.
+function drawSnowEdge(canvas){
+  const ctx=canvas.getContext('2d');
+  function paint(){
+    const w=canvas.clientWidth,h=canvas.clientHeight;
+    if(!w||!h)return;
+    const d=Math.min(devicePixelRatio,2),scale=Math.max(.57,Math.min(1.48,w/1260,h/312));
+    canvas.width=Math.round(w*d);canvas.height=Math.round(h*d);
+    ctx.scale(d,d);
+    let seed=87341;
+    const rnd=()=>((seed=Math.imul(1664525,seed)+1013904223>>>0)/4294967296);
+    // The rightmost third rises more sharply, like the lip of a snowdrift.
+    const button=document.getElementById('enterButton').getBoundingClientRect();
+    const base=t=>h*(.986+.013*Math.sin(t*14)-.31*t*t-.49*t**9);
+    const start=Math.max(.16,(button.left+6)/w);
+    const lift=Math.max(0,base(start)-(button.top-canvas.getBoundingClientRect().top)+16);
+    const edge=t=>base(t)-lift*Math.sin(Math.PI*.5*Math.min(1,t/start))**3*(t>start?(1-t)/(1-start):1);
+    function line(x,y,a,b,width,color){
+      ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(a,b);
+      ctx.strokeStyle=color;ctx.lineWidth=width;ctx.stroke();
+    }
+    function crystal(x,y,r,angle,detail){
+      ctx.save();ctx.translate(x,y);ctx.rotate(angle);ctx.scale(r,r);
+      ctx.lineCap='round';ctx.lineJoin='round';
+      ctx.beginPath();
+      for(let k=0;k<6;k++){
+        ctx.rotate(Math.PI/3);
+        ctx.moveTo(0,0);ctx.lineTo(0,-1);
+        for(const s of [-1,1]){
+          ctx.moveTo(0,-.53);ctx.lineTo(s*.21,-.75);
+          if(detail){
+            ctx.moveTo(0,-.25);ctx.lineTo(s*.22,-.38);ctx.lineTo(s*.22,-.54);
+            ctx.moveTo(0,-.72);ctx.lineTo(s*.14,-.86);
+            ctx.moveTo(0,-.94);ctx.lineTo(s*.046,-1);ctx.lineTo(0,-1.07);
+          }
+        }
+      }
+      ctx.lineWidth=Math.max(.023,scale*.95/r);ctx.strokeStyle='#e9fbff';ctx.stroke();
+      ctx.restore();
+    }
+    function shine(x,y,r){
+      ctx.save();ctx.translate(x,y);
+      const aura=ctx.createRadialGradient(0,0,0,0,0,r*2.7);
+      aura.addColorStop(0,'#f6ffffdc');aura.addColorStop(.28,'#99edff68');aura.addColorStop(1,'#6fdcff00');
+      ctx.fillStyle=aura;ctx.fillRect(-3*r,-3*r,r*6,r*6);
+      ctx.fillStyle='#fff';ctx.beginPath();
+      for(let k=0;k<4;k++){
+        ctx.rotate(Math.PI/2);ctx.lineTo(0,r);ctx.lineTo(.13*r,.13*r);
+      }
+      ctx.fill();ctx.restore();
+    }
+    const rim=new Path2D();
+    rim.moveTo(-2,edge(0));
+    for(let i=0;i<=300;i++)rim.lineTo(w*i/300,edge(i/300));
+    const fill=new Path2D(rim);
+    fill.lineTo(w,h);fill.lineTo(0,h);fill.closePath();
+    const drift=ctx.createLinearGradient(w*.77,h*.58,w*.88,h*1.06);
+    drift.addColorStop(0,'#e8fdffcd');drift.addColorStop(.28,'#d5f2ffe0');
+    drift.addColorStop(.7,'#f3fcfffa');drift.addColorStop(1,'#d8edfffa');
+    ctx.fillStyle=drift;ctx.fill(fill);
+    for(const [weight,color] of [[13,'#74dcff22'],[5,'#95e7ff8c'],[1.6,'#fcffff']]){
+      ctx.strokeStyle=color;ctx.lineWidth=weight*scale;ctx.stroke(rim);
+    }
+    ctx.lineCap='round';
+    for(let x=0;x<w;x+=scale*(2+rnd()*5)){
+      const t=x/w,y=edge(t),slope=Math.atan2(edge(t+.001)-y,w*.001);
+      const len=scale*(2+rnd()**3*(8+31*t**5));
+      const a=slope-(.48+rnd()*.91);
+      const dx=len*Math.cos(a),dy=len*Math.sin(a);
+      line(x,y,x+dx,y+dy,scale*(.55+rnd()),rnd()>.5?'#bbedffdc':'#f8ffffba');
+      if(len>8)for(const f of [.36,.68])for(const side of [-1,1]){
+        const p=x+dx*f,q=y+dy*f;
+        line(p,q,p+len*.23*Math.cos(a+side*.94),q+len*.23*Math.sin(a+side*.94),.85*scale,'#e0fbff');
+      }
+    }
+    for(let j=0;j<w*.58/scale;j++){
+      const t=rnd(),x=w*t,y=edge(t)+(rnd()-.72)*(5+96*rnd()**3)*scale;
+      ctx.fillStyle=j%2?'#f9ffffbc':'#9edcffbe';
+      ctx.beginPath();ctx.arc(x,y,(.32+1.37*rnd()**3)*scale,0,Math.PI*2);ctx.fill();
+    }
+    for(const [t,r,offset] of [[.035,24,5],[.088,12,17],[.192,16,2],[.344,9,9],[.476,20,3],[.563,11,11],[.667,28,3],[.737,14,20],[.804,11,2],[.862,25,4],[.916,15,18],[.961,34,7],[.992,14,20]]){
+      const x=w*t,y=edge(t)-offset*scale;
+      crystal(x,y,r*scale,rnd(),r>=15);shine(x,y,r*.46*scale);
+    }
+    for(let i=0;i<28;i++){
+      const t=rnd();shine(w*t,edge(t)-scale*rnd()*16,scale*(2+rnd()*5));
+    }
+  }
+  new ResizeObserver(paint).observe(canvas);
+  paint();
+}

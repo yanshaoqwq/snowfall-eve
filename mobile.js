@@ -39,7 +39,7 @@ function mobileControls({canvas,look,press,release,settings}){
   if(sensitivity)sensitivity.firstChild.nodeValue='环视灵敏度 ';
   const guide=app.querySelector('.settings-columns section:last-child');
   const note=app.querySelector('#meetOptions small');
-  if(note)note.textContent='同场景可见 · 点招手打招呼 · 地图上看约见点';
+  if(note)note.textContent='同区域可见 · 点招手打招呼 · 地图上看约见点';
   if(guide)guide.innerHTML='<h3>触控操作</h3><dl>'+
     '<div><dt>移动 / 环视</dt><dd>左侧摇杆 / 滑动画面</dd></div>'+
     '<div><dt>慢步 / 奔跑</dt><dd>轻推摇杆 / 点奔跑切换</dd></div>'+

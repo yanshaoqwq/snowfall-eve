@@ -391,3 +391,36 @@ function harbour(g){
   }
   for(let j=-17;j<=17;j++)g.point(j*3,1.11,234.38,0xffb469,.1,.98);
 }
+
+// The west road ends at the clock spire. The east road crosses the
+// illuminated shopping street without a loading screen.
+function winterCrossroads(g){
+  const x=-119,z=-190;
+  church(g,x,z,30.8);
+  for(const side of [-1,1]){
+    fir(g,x+side*9.8,z+6,8.6,1);
+    fir(g,x+side*10.7,z+14,6.1,0);
+    for(let i=0;i<7;i++)snowLantern(g,x+side*5.5,z+4+i*2.8,.55);
+  }
+  cable(g,[x-9.4,8,-174],[x+9.4,8,-174],1.31,47,0,true,true);
+  const center=119;
+  for(const side of [-1,1]){
+    const u=center+side*10;
+    for(const v of [-11,11]){
+      g.rod([u,0,v],[u,9.45,v],.12,iron,8,.072);
+      g.post(u,v,.12,9.45);
+      g.point(u,9.48,v,white,.18,1.1);
+      g.box(u,1.1,v,.39,2.2,.39,slate);
+      g.pool(u,v,5,5,'#ffbf75',.62);
+      cable(g,[u,9.37,v],[center,11,0],1.25,33,2,true,true);
+    }
+    cable(g,[u,9.2,-11],[u,9.2,11],1.9,51,1,false,true);
+    cable(g,[center-10,9.2,side*11],[center+10,9.2,side*11],1.76,55,0,false,true);
+    fir(g,center+side*12.4,side*14.5,9.2,2);
+    for(let j=0;j<2;j++)marketStand(g,center+side*11.9,-16-j*5.8,side,j);
+    snowflake(g,center,6.29,side*11,.99);
+    snowflake(g,center+side*10,6.24,0,.97,true);
+  }
+  star(g,center,10.24,0,.82);
+  g.pool(center,0,10,10,'#ffc171',.38);
+}

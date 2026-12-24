@@ -3,7 +3,7 @@
 function createSettings({music,flash,resume,leave}){
   const dialog=document.querySelector('#settings');
   const find=q=>dialog.querySelector(q);
-  const full=find('#full'),back=find('#backToScenes'),done=find('#resume');
+  const full=find('#full'),back=find('#backToTitle'),done=find('#resume');
   const toggle=find('#musicToggle'),volume=find('#volume'),look=find('#sensitivity');
   const visibility=find('#visibility');
   const walkSpeed=find('#walkSpeed'),motion=find('#headMotion');

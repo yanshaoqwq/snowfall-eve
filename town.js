@@ -18,7 +18,8 @@ const districts=[
   {
     id:1,name:'玻璃街区',seed:19125,
     edge:15,sidewalk:12,cross:14,setback:22,maxX:206,front:192,far:-202,start:[-8,3,.227,.19],widths:[21,27],
-    views:{apartment:[-25.1,-36.85,-1.57,0],lounge:[-25.2,-61.9,-1.57,0],nave:[-.9,-147,0,.08],
+    views:{clock:[-119,-153,0,.30],crossing:[119,21,0,.18],
+      apartment:[-25.1,-36.85,-1.57,0],lounge:[-25.2,-61.9,-1.57,0],nave:[-.9,-147,0,.08],
       harbour:[0,186,2.99,.124],chapel:[-9,-122,.19,.41],stalls:[19.84,-33.2,1.18,.015],
       market:[20.32,-22,.53,-.083],church:[0,-99,0,.204],cafe:[-5,-17,-.37,.02],fire:[-5,-58,-.49,-.07],
       bench:[-6.25,-62.5,Math.PI/2,-.48],
@@ -456,6 +457,7 @@ function glassAvenue(g){
   for(let j=0;j<5;j++)marketChalet(g,25,-25.6-j*6.15,j);
   festival(g);
   outerDistricts(g);
+  winterCrossroads(g);
 }
 
 function christmasSquare(g) {
