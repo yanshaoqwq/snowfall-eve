@@ -163,7 +163,10 @@ function snowBank(g,x,z,dx,dz,length){
       const slopeU=(height(t,u-.08)-height(t,u+.08))/.16;
       const norm=Math.hypot(1,slopeT,slopeU);
       const normal=[(dx*slopeT+dz*slopeU)/norm,1/norm,(dz*slopeT-dx*slopeU)/norm];
-      row.push([[x+dx*t+dz*u,h,z+dz*t-dx*u],normal,ice,0,0,-2]);
+      const a=x+dx*t+dz*u,b=z+dz*t-dx*u;
+      const sx=g.s.id===1&&!dx?streetLine('south',b):0;
+      const sz=g.s.id===1&&!dz?streetLine('crossing',a):0;
+      row.push([[a+sx,h,b+sz],normal,ice,0,0,-2]);
     }
     if(previous) for(let j=1;j<row.length;j++){
       for(const point of [previous[j-1],row[j-1],row[j],previous[j-1],row[j],previous[j]])g.vertex(...point);
@@ -185,23 +188,31 @@ function avenue(g){
       const x=side*s.edge;
       const corner=s.cross;
       ctx.fillStyle='#f3faff39';
-      ctx.fillRect(side>0?s.edge:-s.edge-s.sidewalk,dir>0?corner: -219,s.sidewalk,dir>0?103-corner:219-corner);
-      ctx.fillRect(side>0?s.edge:-159,dir>0?corner:-corner-s.sidewalk,159-s.edge,s.sidewalk);
+      if(expanded){
+        for(let t=corner;t<102;t++){
+          ctx.fillRect(x+streetLine('south',dir*t),dir*t,side*s.sidewalk,dir);
+          ctx.fillRect(side*t,dir*corner+streetLine('crossing',side*t),side,dir*s.sidewalk);
+        }
+      }else{
+        ctx.fillRect(side>0?s.edge:-s.edge-s.sidewalk,dir>0?corner: -219,s.sidewalk,dir>0?103-corner:219-corner);
+        ctx.fillRect(side>0?s.edge:-159,dir>0?corner:-corner-s.sidewalk,159-s.edge,s.sidewalk);
+      }
       const count=dir>0?24:62;
       if(expanded){
-        const cross=dir===1?108:104;
+        const cross=dir===1?streetLine('quay',x):104;
         snowBank(g,x,dir*corner,0,dir,cross-corner-9.5);
-        snowBank(g,x,dir*(cross+9.5),0,dir,dir===1?74:21);
+        snowBank(g,x,dir*(cross+9.5),0,dir,dir===1?178-cross:21);
       }else snowBank(g,x,dir*corner,0,dir,count*2.67);
       snowBank(g,x,dir*corner,side,0,31*2.67);
       for(let j=0;j<count;j++){
         const z=dir*(corner+.5+2.67*j);
         if(expanded&&(Math.abs(z+104)<10||z< -134))continue;
-        g.pool(x,z,1.94,3.5,'#445f81',.47);
-        g.drift(x+side*g.r()*.79,-.04,z,.38+g.r()*.56,.18+g.r()*.39,1.23);
-        g.drift(x-side*.81,-.02,z,.26+g.r()*.36,.11+g.r()*.18,1.04,ice,8);
+        const laneX=x+(expanded?streetLine('south',z):0);
+        g.pool(laneX,z,1.94,3.5,'#445f81',.47);
+        g.drift(laneX+side*g.r()*.79,-.04,z,.38+g.r()*.56,.18+g.r()*.39,1.23);
+        g.drift(laneX-side*.81,-.02,z,.26+g.r()*.36,.11+g.r()*.18,1.04,ice,8);
         if(j<31){
-          const bx=side*(s.edge+1.4+j*2.67),bz=dir*corner;
+          const bx=side*(s.edge+1.4+j*2.67),bz=dir*corner+(expanded?streetLine('crossing',bx):0);
           g.pool(bx,bz,3.5,1.94,'#445f81',.47);
           g.drift(bx,-.04,bz+dir*.55,1.32,.22+g.r()*.31,.63);
         }

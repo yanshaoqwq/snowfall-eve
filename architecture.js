@@ -9,6 +9,7 @@ function facade(g,x,z,side,width,floors,type,sign,shop,venue) {
   const wall=type===1?0x61778a:0x8995a2;
   const tower=type===1 && floors>=9 && g.s.id===1;
   const height=4.05+floors*3.12;
+  let entrance;
   block(0,.06,width,.12,3.3);
   for(let i=0;i<cols;i++){
     const u=(i+.5)*bay-width/2;
@@ -18,22 +19,42 @@ function facade(g,x,z,side,width,floors,type,sign,shop,venue) {
     pane(u,1.65,.108,bay-.24,2.82,kind,tower?1.17:kind?.87:.72);
     if(entry){
       const door=bay*.69;
-      block(u,.106,door,.212,2.6);
-      block(u,.265,.26,.13,1.4);
       const dx=x+(side?side*.66:u),dz=z+(side?-side*u:.66);
       const entryDoor=venue&&threshold(venue,dx,dz,side,side?0:1,door);
       if(entryDoor)Object.assign(entryDoor,{glass:true,recess:.449,top:2.61});
-      for(const dir of [-1,1]){
-        const start=g.data.n;
-        // A single two-sided pane and its metal rails, with no opaque core.
-        for(const y of [.075,2.56])box(u+dir*door/4,y,.148,door/2,.116,.11,iron);
-        box(u+dir*(door*.5-.029),1.32,.148,.058,2.58,.11,iron);
-        g.panel(x+(side?side*.211:u),1.32,z+(side?-side*u:.211),door-.12,2.38,kind===3?14:2,side,.92,dir);
-        box(u+dir*.018,1.32,.24,.036,2.48,.091,iron);
-        box(u+dir*.11,1.14,.306,.037,.52,.048,0x9f8865);
-        entryDoor?.leaves.push({start,end:g.data.n,dir});
+      function drawEntry(active){
+        if(!active){
+          box(u,.23,.26,bay,.23,.39,slate);
+          box(u,.37,.26,bay,.10,.42,ice);
+          return;
+        }
+        block(u,.106,door,.212,2.6);
+        block(u,.265,.26,.13,1.4);
+        for(const dir of [-1,1]){
+          const start=g.data.n;
+          // A single two-sided pane and its metal rails, with no opaque core.
+          for(const y of [.075,2.56])box(u+dir*door/4,y,.148,door/2,.116,.11,iron);
+          box(u+dir*(door*.5-.029),1.32,.148,.058,2.58,.11,iron);
+          g.panel(x+(side?side*.211:u),1.32,z+(side?-side*u:.211),door-.12,2.38,kind===3?14:2,side,.92,dir);
+          box(u+dir*.018,1.32,.24,.036,2.48,.091,iron);
+          box(u+dir*.11,1.14,.306,.037,.52,.048,0x9f8865);
+          entryDoor?.leaves.push({start,end:g.data.n,dir});
+        }
+        box(u,.049,.33,door+.18,.1,.63,slate);
+        if(tower&&side!==-1){
+          box(u,3.26,1.63,3*bay,.22,3.29,iron);
+          box(u,3.41,1.67,3*bay+.08,.13,3.34,ice);
+          box(u,3.21,3.292,3*bay,.084,.025,0xffdaa4,1);
+          for(const dir of [-1,1]){
+            const p=u+dir*bay*1.42;
+            const anchor=(y,v)=>[x+(side?side*v:p),y,z+(side?-side*p:v)];
+            g.rod(anchor(5.36,.21),anchor(3.39,3.01),.045,slate,6);
+            g.point(...anchor(3.12,3.18),white,.19,.86);
+          }
+        }
       }
-      box(u,.049,.33,door+.18,.1,.63,slate);
+      if(entryDoor){entrance=entryDoor;entryDoor.draw=drawEntry}
+      else drawEntry(true);
     }
     if(tower||kind===3||kind===2) {
       g.pool(x+(side?side*1.2:u),z+(side?-side*u:1.25),side?4.5:2.9,side?2.9:4.5,shop?'#ffb969':'#ffffdf',.50);
@@ -56,17 +77,6 @@ function facade(g,x,z,side,width,floors,type,sign,shop,venue) {
       box(u,3.02,.86,bay-.07,.069,.155,0xffd595,1);
       box(u,height-.27,.46,bay,.135,.108,0xffedcd,1);
       for(const y of [3.97,height-.29])g.point(x+(side?side*.69:axis),y,z+(side?-side*axis:.69),white,.147,.57);
-      if(entry&&side!==-1){
-        box(u,3.26,1.63,3*bay,.22,3.29,iron);
-        box(u,3.41,1.67,3*bay+.08,.13,3.34,ice);
-        box(u,3.21,3.292,3*bay,.084,.025,0xffdaa4,1);
-        for(const dir of [-1,1]){
-          const p=u+dir*bay*1.42;
-          const anchor=(y,v)=>[x+(side?side*v:p),y,z+(side?-side*p:v)];
-          g.rod(anchor(5.36,.21),anchor(3.39,3.01),.045,slate,6);
-          g.point(...anchor(3.12,3.18),white,.19,.86);
-        }
-      }
     }
     for(let f=0;f<floors;f++){
       const y=5.51+f*3.12;
@@ -93,15 +103,19 @@ function facade(g,x,z,side,width,floors,type,sign,shop,venue) {
   }
   box(0,3.61,.19,width,.89,.39,iron);
   if(shop){
-    pane(0,3.62,.398,4.53,.81,sign,1);
-    if(side&&!(tower&&side<0)){
-      box(width*.37,3.16,1.17,.13,2.1,.84,iron);
-      g.panel(x+side*1.17,3.16,z-side*width*.37+.075,.81,2.05,15);
-    }
-    for(let j=0;j<width*3;j++){
-      const u=j/3-width/2;
-      g.point(x+(side?.85*side:u),3.01+.07*Math.cos(u*3),z+(side?-side*u:.85),white,.028,.77);
-    }
+    const signboard=()=>{
+      pane(0,3.62,.398,4.53,.81,sign,1);
+      if(side&&!(tower&&side<0)){
+        box(width*.37,3.16,1.17,.13,2.1,.84,iron);
+        g.panel(x+side*1.17,3.16,z-side*width*.37+.075,.81,2.05,15);
+      }
+      for(let j=0;j<width*3;j++){
+        const u=j/3-width/2;
+        g.point(x+(side?.85*side:u),3.01+.07*Math.cos(u*3),z+(side?-side*u:.85),white,.028,.77);
+      }
+    };
+    if(entrance)entrance.signboard=signboard;
+    else signboard();
   }
   box(0,3.16,.51,width+.22,.16,1.05,slate);
   box(0,3.28,.79,width+.27,.13,.54,ice);
@@ -466,11 +480,15 @@ function threshold(building,x,z,nx,nz,span){
 function timberDoor(g,venue,x,z,nx,nz,recess,y,w,h,brightness=.91){
   const door=threshold(venue,x,z,nx,nz,w);
   Object.assign(door,{recess,top:y+h/2,height:h});
-  for(const dir of [-1,1]){
-    const start=g.data.n;
-    g.panel(x-nx*recess,y,z-nz*recess,nz<0?-w:w,h,11,nx,brightness,dir);
-    door.leaves.push({start,end:g.data.n,dir});
-  }
+  door.draw=active=>{
+    if(!active)return;
+    for(const dir of [-1,1]){
+      const start=g.data.n;
+      g.panel(x-nx*recess,y,z-nz*recess,nz<0?-w:w,h,11,nx,brightness,dir);
+      door.leaves.push({start,end:g.data.n,dir});
+    }
+  };
+  return door;
 }
 function streetDoors(g){
   const clear=(x,z)=>Math.abs(x)<g.s.maxX&&z>g.s.far&&z<g.s.front&&
@@ -482,13 +500,23 @@ function streetDoors(g){
       const {x,z,nx,nz}=d;
       if(![.02,.35,.7,1,1.35].every(v=>clear(x+nx*v,z+nz*v)))continue;
       const span=nx?building.depth:building.w;
-      const offset=Math.abs(nx?z-building.z:x-building.x);
-      d.width=Math.min(1,(span-2*offset-.58)/10.4);
+      // Local zero is the door centre, which can be a half bay off centre.
+      const offset=(building.x-x)*nz-(building.z-z)*nx;
+      d.left=offset-span/2+.32;
+      d.right=offset+span/2-.32;
+      d.width=Math.min(1,-d.left/5,d.right/5);
       d.depth=nx?building.w:building.depth;
       // The threshold is on the pavement, in front of the building footprint.
       d.back=d.depth+Math.abs((x-building.x)*nx+(z-building.z)*nz)-d.depth*.5;
       d.hall=building.kind==='church'||building.kind==='clock';
       d.length=d.hall?1:Math.min(1,d.back/12);
+      // Generate door hardware only after the accessible face is known.
+      for(const face of building.doors){
+        face.draw(face===d,face.nx===-nx&&face.nz===-nz);
+        if(face===d)face.signboard?.();
+        delete face.draw;
+        delete face.signboard;
+      }
       // Mark the two original facade leaves in the unused range of the UV
       // channel. Non-entrance panels remain part of the fixed facade.
       for(const {start,end,dir} of d.leaves){
@@ -501,7 +529,7 @@ function streetDoors(g){
         if(pane.leaf||pane.y>2.1||pane.alongX!==!!nx)continue;
         const dx=pane.x-x,dz=pane.z-z,v=dx*nx+dz*nz,u=dx*nz-dz*nx;
         if(v<-.69||v>-.29||Math.abs(u)<.2)continue;
-        const l=Math.max(-4.95*d.width,u-pane.width/2),r=Math.min(4.95*d.width,u+pane.width/2);
+        const l=Math.max(d.left+.05,u-pane.width/2),r=Math.min(d.right-.05,u+pane.width/2);
         if(r-l>.08)d.windows.push([l,r,pane.y-pane.height/2,pane.y+pane.height/2,v]);
       }
       g.entrances.push(d);

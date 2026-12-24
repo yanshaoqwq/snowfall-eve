@@ -19,11 +19,14 @@ function position(p){
 // snow turns with the wearer even if a later snapshot has a different yaw.
 function mark(socket,hit,now){
   if(![hit.x,hit.y,hit.z].every(Number.isFinite))return;
-  const {x,y,z,seatYaw,yaw:look}=socket.pose,yaw=seatYaw??look;
+  const {x,y,z,lieYaw,seatYaw,yaw:look}=socket.pose,yaw=lieYaw??seatYaw??look;
   const dx=hit.x-x,dz=hit.z-z;
-  if(Math.hypot(dx,dz)>.79||hit.y<0||hit.y>y+.42)return;
-  const u=dx*Math.cos(yaw)+dz*Math.sin(yaw),v=dx*Math.sin(yaw)-dz*Math.cos(yaw);
-  socket.marks.push({angle:Math.atan2(u,v),y:Math.max(.1,Math.min(1.86,hit.y-y+1.62)),at:now});
+  const u=dx*Math.cos(yaw)+dz*Math.sin(yaw),forward=dx*Math.sin(yaw)-dz*Math.cos(yaw);
+  const upright=lieYaw===undefined?1:Math.max(0,1-(1.62-y)/(seatYaw===undefined?1.38:.645));
+  const flat=Math.sqrt(1-upright*upright);
+  const v=forward*upright+(hit.y-y)*flat,height=1.62+(hit.y-y)*upright-forward*flat;
+  if(Math.hypot(u,v)>.79||hit.y<0||height<-.12||height>2.04)return;
+  socket.marks.push({angle:Math.atan2(u,v),y:Math.max(.1,Math.min(1.86,height)),at:now});
   if(socket.marks.length>5)socket.marks.shift();
 }
 
@@ -66,7 +69,7 @@ export function createTown(clients,{roomSize=24,publicSquare=false}={}){
     s.pose=null;s.active=null;s.waveUntil=0;s.marks=[];
     s.shot=null;
     publishRooms();
-    sendRelay(room,[s]);
+    // Wait for the client to finish its WebSocket handshake before the first snapshot.
   }
   function sendRelay(room,members=room.members){
     const packet=JSON.stringify({type:'relay',state:room.relay,now:Date.now()});
@@ -163,6 +166,7 @@ export function createTown(clients,{roomSize=24,publicSquare=false}={}){
       if(!position(p))return;
       if(p.type==='move'){
         if((publicSquare?p.scene!==1:![0,1,2,3,4,5].includes(p.scene))||!Number.isFinite(p.yaw))return;
+        if(!pose)sendRelay(socket.room,[socket]);
         if(socket.game&&venue(p)!==socket.game)leave(socket);
         if(pose&&pose.scene!==p.scene){socket.marks.length=0;socket.waveUntil=0;socket.active=null}
         // A join or hit can immediately follow a move. Keep the last pose
@@ -176,6 +180,7 @@ export function createTown(clients,{roomSize=24,publicSquare=false}={}){
         for(const key of ['look','hair']){
           if(Number.isInteger(p[key])&&p[key]>=0&&p[key]<4)socket.pose[key]=p[key];
         }
+        if(Number.isFinite(p.lieYaw)&&p.y<=1.62)socket.pose.lieYaw=p.lieYaw%(Math.PI*2);
         if(Number.isInteger(p.seat)&&p.seat>=0&&Number.isFinite(p.seatYaw)){
           const occupied=[...socket.room.members].some(other=>other!==socket&&
             other.pose?.scene===p.scene&&other.pose.seat===p.seat);

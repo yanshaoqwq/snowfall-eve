@@ -38,6 +38,7 @@ for(const [id,name,seats,depth] of [[4,'cafe',18,27.66],[15,'books',10,20.66],[3
     }
     assert.ok(room.data.n>furnish(id,name,null,door).data.n);
     assert.equal(room.seats.length,seats);
+    assert.equal(room.beds.length,name==='inn'?2:0);
     assert.ok(room.data.n>0&&room.data.n%36===0);
     assert.ok(room.data.array().every(Number.isFinite));
     assert.ok(room.lights.n>0&&room.lights.array().every(Number.isFinite));
@@ -60,3 +61,19 @@ for(const [id,name,seats,depth] of [[4,'cafe',18,27.66],[15,'books',10,20.66],[3
     }
   });
 }
+
+test('a wide off-centre shop meets both walls without exposing wood beyond the storefront',()=>{
+  const door={back:21.66,depth:21,length:1,width:1,left:-10.81,right:8.18};
+  const room=furnish(8,'toys',models('toys'),door);
+  assert.equal(room.bounds.minX,door.left+.36);
+  assert.equal(room.bounds.maxX,door.right-.36);
+  assert.ok(room.seats.some(p=>p.x< -5)&&room.seats.some(p=>p.x>5));
+  const vertices=room.data.array();
+  let min=0,max=0;
+  for(let i=0;i<vertices.length;i+=12){
+    const x=vertices[i],y=vertices[i+1],z=vertices[i+2];
+    min=Math.min(min,x);max=Math.max(max,x);
+    if(y>.05)assert.ok(z<=5.34,'interior beyond facade: '+z);
+  }
+  assert.ok(min>=door.left-.32&&min<=door.left&&max<=door.right+.32&&max>=door.right);
+});

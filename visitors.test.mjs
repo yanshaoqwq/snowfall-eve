@@ -264,6 +264,7 @@ test('public square keeps all visitors on the same map and ignores room switches
   for(const s of clients)s.receive(JSON.stringify({type:'activity',name:'bells',payload:{type:'join'}}));
   hub.tick();
   assert.equal(a.room,b.room);
+  for(const socket of clients)assert.equal(socket.messages.filter(m=>m.type==='relay').length,1);
   assert.equal(a.messages.findLast(m=>m.type==='guests').guests[0].x,19);
   assert.equal(b.messages.findLast(m=>m.type==='activity').state.players.length,2);
   clients.delete(b);b.depart();hub.tick();
@@ -346,4 +347,26 @@ test('relay shares all 18 stops, checks throws, and restarts only after the fire
   assert.equal(count(current()),0);
   assert.equal(current().best,best);
   assert.equal(other.relay.state.round,1);
+});
+
+test('other visitors see a fixed lying direction, a bed is exclusive and standing clears both',async t=>{
+  const {player}=await town(t);
+  const a=await player(-8,3),b=await player(-7,3);
+  const pose={type:'move',scene:1,x:-8,z:3,y:.24,yaw:.4,lieYaw:0,pitch:1.32};
+  a.post(pose);
+  await until(()=>b.guests.guests[0]?.lieYaw===0);
+  assert.equal(b.guests.guests[0].yaw,.4);
+  a.post({type:'mark',x:-8,y:.32,z:1.6});
+  await until(()=>b.guests.guests[0]?.marks.length===1);
+  assert.ok(Math.abs(b.guests.guests[0].marks[0].y-.22)<.001);
+  const bed={...pose,y:.975,seat:1086,seatYaw:1,lieYaw:1};
+  a.post(bed);
+  await until(()=>b.guests.guests[0]?.seat===1086);
+  b.post(bed);
+  await until(()=>b.seatTaken?.seat===1086);
+  a.move(-8,3);
+  await until(()=>b.guests.guests[0]?.lieYaw===undefined);
+  b.post(bed);
+  await until(()=>a.guests.guests[0]?.seat===1086);
+  assert.equal(a.guests.guests[0].lieYaw,1);
 });

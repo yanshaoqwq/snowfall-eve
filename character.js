@@ -3,22 +3,31 @@
 // Metres in the visitor's local frame. +Z faces forwards. Coat, sleeves, legs
 // and head each carry their own snow contact points as the pose changes.
 function guestPose(p){
-  const seated=Number.isInteger(p.seat),yaw=seated?p.seatYaw:p.yaw;
+  const lying=Number.isFinite(p.lieYaw),bed=lying&&Number.isInteger(p.seat);
+  const seated=!lying&&Number.isInteger(p.seat),yaw=p.lieYaw??p.seatYaw??p.yaw;
+  const recline=lying?Math.max(0,Math.min(1,(1.62-p.y)/(bed?.645:1.38))):0;
+  const upright=1-recline,flat=Math.sqrt(1-upright*upright);
   const sin=Math.sin(yaw),cos=Math.cos(yaw),t=p.time||0;
-  const crouch=Math.max(0,1.62-p.y),jump=Math.max(0,p.y-1.62);
+  const crouch=lying?0:Math.max(0,1.62-p.y),jump=Math.max(0,p.y-1.62);
   const sit=seated?Math.min(1,crouch/.29):0;
-  const walk=seated?0:p.walk*Math.sin(p.phase);
+  const walk=seated||lying?0:p.walk*Math.sin(p.phase);
   // Chest and head rise together, heels stay planted. Fade on takeoff.
   const cycle=t*1.14;
   const breath=.012*Math.sin(cycle+.22*(1-Math.cos(cycle)))*(1-p.walk)*Math.max(0,1-jump*12);
   const lift=.027*Math.abs(walk)-crouch+jump+breath*.35;
   const wind=Math.sin(t*1.93+p.id)*.013+walk*.022;
-  const at=(x,y,z)=>[p.x+x*cos+z*sin,y,p.z+x*sin-z*cos];
+  // Rotate head, joints, surface normals and snow contacts in the same frame.
+  const world=(x,y,z)=>[p.x+x*cos+z*sin,y,p.z+x*sin-z*cos];
+  const at=(x,y,z)=>world(x,y*upright+flat*z+recline*(bed?.975:.24),z*upright+(1.62-y)*flat);
+  const ground=(x,z)=>world(x,.009+(bed?.735*recline:0),z+.61*flat);
   const local=(x,y,z)=>at(x,y+lift,z);
-  const dir=(x,y,z)=>[x*cos+z*sin,y,x*sin-z*cos];
-  const angle=seated?Math.max(-.94,Math.min(.94,Math.atan2(Math.sin(p.yaw-yaw),Math.cos(p.yaw-yaw)))):0;
+  const dir=(x,y,z)=>{
+    const v=z*upright-y*flat;
+    return [x*cos+v*sin,y*upright+z*flat,x*sin-v*cos];
+  };
+  const angle=seated||lying?Math.max(-.94,Math.min(.94,Math.atan2(Math.sin(p.yaw-yaw),Math.cos(p.yaw-yaw)))):0;
   const headYaw=angle+.026*Math.sin(t*.88),hc=Math.cos(headYaw),hs=Math.sin(headYaw);
-  const bow=(seated?0:crouch*.61)-Math.min(.32,Math.max(-.32,(p.pitch||0)*.56))+.018*Math.sin(t*1.17);
+  const bow=(seated?0:crouch*.61)-Math.min(.32,Math.max(-.32,((p.pitch||0)-1.32*flat)*.56))+.018*Math.sin(t*1.17);
   const bc=Math.cos(bow),bs=Math.sin(bow);
   function head(x,y,z){
     const height=y-1.58,v=z*bc+height*bs;
@@ -29,17 +38,17 @@ function guestPose(p){
   for(const side of [-1,1]){
     const u=.104*side,s=side*walk;
     const leap=Math.min(1,jump*3),toe=Math.max(0,s)*.118+jump+leap*(side>0?.11:.025);
-    const forward=s*.29+sit*.47-.13*leap;
+    const forward=-.105*flat+s*.29+sit*.47-.13*leap;
     const hip=[u,.838+lift,0];
-    const knee=[u,.49+jump-crouch*.42+sit*.18+leap*.09,.047+s*.15+crouch*.44+sit*.25+leap*.15];
+    const knee=[u,.49+jump-crouch*.42+sit*.18+leap*.09,.047+flat*.068+s*.15+crouch*.44+sit*.25+leap*.15];
     const ankle=[u,.186+toe,forward];
     const reach=side>0?Math.min(1,(p.throwTime||0)/.32):0;
     const scoop=seated?0:crouch/.54;
-    const arm=side*(.215+.019*Math.abs(s));
+    const arm=side*(.215+.06*flat+.019*Math.abs(s));
     const shoulder=[side*.179,1.331+lift+breath,0];
     const elbow=[arm*1.18,1.103+lift+.233*reach+.03*scoop,-s*.14+reach*.147+.21*scoop];
     const hand=[arm*(1.12-.4*sit-.65*scoop),.902+lift+.66*reach+.16*sit-.185*scoop,
-      .085-s*.24+.38*reach+.27*sit+.35*scoop];
+      .085-.12*flat-s*.24+.38*reach+.27*sit+.35*scoop];
     if(side<0&&p.wave>0&&!scoop){
       const amount=Math.min(1,p.wave*4,(1.7-p.wave)*4);
       const swing=Math.sin(p.wave*11)*.108;
@@ -49,7 +58,7 @@ function guestPose(p){
     }
     limbs.push({side,u,toe,forward,reach,hip,knee,ankle,shoulder,elbow,hand});
   }
-  return {t,lift,sit,walk,breath,wind,at,local,dir,head,headNormal,limbs};
+  return {t,lift,sit,walk,breath,wind,at,local,dir,head,headNormal,limbs,flat,ground};
 }
 
 // Sample the same moving joints as the artwork, including the seated legs,
@@ -86,7 +95,7 @@ function paintGuest(g,p,dist){
   const {hair,shine}=winterStyles[haircut];
   const ink=0x302339,gold=0xf6be60,shoe=0x542f34;
   const near=dist<10,mid=dist<23,n=near?20:mid?12:7;
-  const {t,lift,sit,walk,breath,wind,at,local,dir,head,headNormal,limbs}=guestPose(p);
+  const {t,lift,sit,walk,breath,wind,at,local,dir,head,headNormal,limbs,flat,ground}=guestPose(p);
   // A profile row contains height, horizontal radius, depth and optional
   // offsets. Shared normals keep the round silhouettes smooth in cel light.
   function shape(place,rows,color,segments=n,mode=5){
@@ -131,8 +140,8 @@ function paintGuest(g,p,dist){
   const shut=p.marks?.some(m=>m.age<.3)?1:Math.min(1,Math.max(0,(.126-Math.abs(blink-4.46))/.083));
   // Oval footprint and articulated boots.
   for(let i=0;i<n;i++){
-    const edge=a=>at(.34*Math.cos(a),.009,.23*Math.sin(a));
-    g.face(at(0,.009,0),edge(i*tau/n),edge((i+1)*tau/n),null,0x51586a,0,[0,1,0]);
+    const edge=a=>ground(.34*Math.cos(a),(.23+.76*flat)*Math.sin(a));
+    g.face(ground(0,0),edge(i*tau/n),edge((i+1)*tau/n),null,0x51586a,0,[0,1,0]);
   }
   for(const {side,u,toe,forward,reach,hip,knee,ankle,shoulder,elbow,hand} of limbs){
     g.rod(at(...hip),at(...knee),.09,ink,mid?10:6,.068,5);

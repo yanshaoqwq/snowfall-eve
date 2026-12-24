@@ -158,7 +158,7 @@ function walkingSurface(area,obstacles){
     for(let i=0;i<steps;i++){
       let x=camera.x+dx/steps,z=camera.z+dz/steps;
       for(let pass=0;pass<5;pass++){
-        x=clamp(x,-area.maxX,area.maxX);z=clamp(z,area.far,area.front);
+        x=clamp(x,area.minX??-area.maxX,area.maxX);z=clamp(z,area.far,area.front);
         if(area.id!==1&&Math.abs(x)>edge&&Math.abs(z)>cross){
           if(Math.abs(camera.x)<=edge)x=clamp(x,-edge,edge);
           else z=clamp(z,-cross,cross);
@@ -193,14 +193,23 @@ function roomPoint(d,p){
 }
 function roomSurface(d,model){
   const walls=model.obstacles.slice();
-  for(const s of [-1,1]){
-    const x=s*2.95;
-    walls.push([x-2.28,5.67,x+2.28,6.37]);
-  }
   const bounds=model.bounds||{maxX:4.64,far:-5.59};
+  walls.push([(bounds.minX??-bounds.maxX)-1,5.67,-.67,6.37],[.67,5.67,bounds.maxX+1,6.37]);
   const solve=walkingSurface({id:1,...bounds,front:6.52},walls);
   const seats=model.seats.map(seat=>({...streetPoint(d,seat.x,seat.z),yaw:seat.yaw-d.angle,id:1024+d.id*32+seat.id}));
-  return {door:d,seats,solve};
+  // The last two slots in an inn are reserved for its beds.
+  const beds=(model.beds||[]).map((bed,i)=>({...streetPoint(d,bed.x,bed.z),
+    yaw:bed.yaw-d.angle,id:1024+d.id*32+30+i}));
+  return {door:d,seats,beds,solve};
+}
+// Trace the head and feet with the same wall and furniture solver as walking.
+function canRecline(camera,street,room){
+  for(const length of [-.39,1.63]){
+    const p={...camera},dx=length*Math.sin(p.yaw),dz=-length*Math.cos(p.yaw);
+    walkThrough(p,dx,dz,street,room,false);
+    if(Math.hypot(p.x-camera.x-dx,p.z-camera.z-dz)>.01)return false;
+  }
+  return true;
 }
 function walkThrough(camera,dx,dz,street,room,passable){
   if(!room){street(camera,dx,dz);return}

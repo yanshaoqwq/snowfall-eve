@@ -44,3 +44,19 @@ test('breathing moves the upper body while standing and sitting, with grounded b
     assert.deepEqual(a.limbs[0].ankle,b.limbs[0].ankle);
   }
 });
+
+test('lying facing the sky keeps the head, boots, normals and snow contacts aligned',()=>{
+  const guestTargets=runInNewContext(source+'\nguestTargets');
+  for(const bed of [false,true]){
+    const base=bed?.735:0;
+    const person={id:1,x:0,z:0,y:base+.24,lieYaw:Math.PI/2,yaw:Math.PI/2,pitch:1.32,walk:0,phase:0,seat:bed?1030:undefined};
+    const pose=guestPose(person),targets=[];
+    guestTargets(person,'self',targets);
+    assert.ok(pose.headNormal(0,0,1)[1]>.99);
+    assert.ok(pose.head(0,1.62,0)[1]>base+.21);
+    assert.ok(targets.every(t=>t.y>base&&t.y<base+.55));
+    assert.ok(targets.some(t=>t.x>1.5));
+    assert.ok(targets.some(t=>t.x<-.25));
+    assert.ok(pose.at(...pose.limbs[0].ankle)[0]>1.4);
+  }
+});

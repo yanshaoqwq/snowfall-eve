@@ -45,13 +45,23 @@ function checkDoors(scene,world){
   }
   const {roomSurface,walkThrough}=runInContext('({roomSurface,walkThrough})',context);
   const clear=new Set(),walk=runInContext('walkingSurface',context)(scene,world.obstacles);
+  for(const building of world.buildings){
+    const doors=building.doors.filter(d=>d.leaves.length);
+    assert.equal(doors.length,1,'duplicate door on building '+building.id);
+    assert.ok(world.entrances.includes(doors[0]));
+    assert.ok(building.doors.every(d=>!d.draw&&!d.signboard));
+  }
   for(const d of world.entrances){
     assert.deepEqual(Array.from(d.leaves,l=>l.dir),[-1,1]);
-    assert.ok(d.windows.length<=4);
+    assert.ok(d.windows.length<=12);
+    const building=world.buildings.find(b=>b.id===d.id);
+    const center=(building.x-d.x)*d.nz-(building.z-d.z)*d.nx;
+    assert.ok(Math.abs((d.left+d.right)/2-center)<1e-5);
+    assert.ok(Math.abs(d.right-d.left+.64-(d.nx?building.depth:building.w))<1e-5);
     if(!d.hall)assert.ok(d.back>=12*d.length-.001 && d.back<=35);
     assert.ok(d.windows.length>=2||['church','clock'].includes(d.kind));
     for(const [l,r,b,t,v] of d.windows){
-      assert.ok(l<r&&b<t&&v<0&&l>=-5*d.width&&r<=5*d.width);
+      assert.ok(l<r&&b<t&&v<0&&l>=d.left&&r<=d.right);
     }
     for(const {dir,start,end} of d.leaves){
       for(let i=start+9;i<end;i+=12){
@@ -90,6 +100,14 @@ function checkDoors(scene,world){
   assert.ok(world.buildings.filter(b=>['cafe','books','tea','gifts','toys','flowers','bakery'].includes(b.kind)).length>clear.size*.8);
 }
 
+const streetLine=runInContext('streetLine',context);
+function along(name,from,to){
+  const count=Math.ceil(Math.abs(to-from)/3);
+  return Array.from({length:count+1},(_,i)=>{
+    const t=from+(to-from)*i/count,u=streetLine(name,t);
+    return ['west','south','east'].includes(name)?[u,t]:[t,u];
+  });
+}
 function checkAvenuePaths(scene,world) {
   const {market,church,cafe,fire,bells,cocoa,park,arcade,cottages}=scene.views;
   const walks=[
@@ -100,9 +118,9 @@ function checkAvenuePaths(scene,world) {
     [[0,cocoa[1]],cocoa],
     [[-119,park[1]],park],
     [[119,arcade[1]],arcade],
-    [[0,108],cottages],
-    [[0,0],[-119,0],scene.views.clock],
-    [[0,0],[119,0],scene.views.crossing],
+    [...along('south',0,131),cottages],
+    [...along('crossing',0,-115),...along('west',-4,scene.views.clock[1]),scene.views.clock],
+    [...along('crossing',0,119),scene.views.crossing],
   ];
   for (const route of walks) {
     for(let i=1;i<route.length;i++){
@@ -131,8 +149,25 @@ function checkStreetNetwork(scene,world) {
     const obstacle=world.obstacles.find(([a,b,c,d])=>a<r&&b<f&&c>l&&d>k);
     assert.equal(obstacle,undefined,`Street [${l},${k},${r},${f}] obstructed by ${obstacle}`);
   }
-  for(const x of [-119,0,119])clearLane(x-3,x===0?-143:-186,x+3,182);
-  for(const z of [-104,0,108])clearLane(-196,z-3,196,z+3);
+  // Each curve is monotone between integer knots. Sweep its full six-metre
+  // corridor, conservatively enclosing every metre in a rectangle.
+  for(const name of ['west','south','east','chapel','crossing','quay']){
+    const horizontal=['chapel','crossing','quay'].includes(name);
+    const start=horizontal?-196:name==='south'?-143:-186;
+    let min=Infinity,max=-Infinity;
+    for(let i=start;i<(horizontal?196:182);i++){
+      const u=streetLine(name,i),v=streetLine(name,i+1);
+      min=Math.min(min,u);max=Math.max(max,u);
+      const l=Math.min(u,v)-3,r=Math.max(u,v)+3;
+      if(horizontal)clearLane(i,l,i+1,r);else clearLane(l,i,r,i+1);
+    }
+    assert.ok(max-min>8,name+' still straight');
+  }
+  for(const b of world.buildings)for(const c of world.buildings){
+    if(c.id<=b.id||[b,c].some(d=>d.kind==='clock'||d.kind==='church'))continue;
+    assert.ok(Math.abs(b.x-c.x)>=(b.w+c.w)/2||Math.abs(b.z-c.z)>=(b.depth+c.depth)/2,
+      'overlapping buildings '+b.id+' and '+c.id);
+  }
 }
 
 for (const id of [0, 1, 2]) {
@@ -159,6 +194,16 @@ for (const id of [0, 1, 2]) {
     }
   });
 }
+
+test('lying down checks both the head and the feet without moving the player',()=>{
+  const {canRecline,walkingSurface}=runInContext('({canRecline,walkingSurface})',context);
+  const area={id:1,maxX:10,front:10,far:-10};
+  const camera=Object.freeze({x:0,z:0,yaw:0});
+  for(const [z,ok] of [[-1.1,false],[.35,false],[3,true]]){
+    const wall=[-4,z-.28,4,z+.28,2];
+    assert.equal(canRecline(camera,walkingSurface(area,[wall]),null),ok);
+  }
+});
 
 test('changing the atmosphere leaves the district mesh intact', () => {
   const [first, relit] = runInContext('[makeTown(scenes[0]), makeTown({...districts[0],...looks[1]})]', context);

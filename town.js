@@ -450,7 +450,7 @@ function glassAvenue(g){
       if(Math.abs(z+104)<9)continue;
       winterTree(g,side*18.7,z,10.4+g.r()*2.4,j%3===1?'frost':'blue');
     }
-    for(let j=0;j<3;j++)winterTree(g,side*18.7,17+j*19,10.9,'blue');
+    for(let j=0;j<3;j++)winterTree(g,side*18.7+streetLine('south',17+j*19),17+j*19,10.9,'blue');
     for(let j=0;j<3;j++)winterTree(g,side*(27+j*15),-17,9.9,j%2?'blue':'frost');
   }
   crossingSignal(g,-15.9,-16,1);
@@ -496,15 +496,16 @@ function makeTown(s) {
     const x=(s.edge+2.7)*side;
     const rows=[s.cross+7,s.cross+31,s.cross+54,-s.cross-7,-s.cross-30,-s.cross-56,-s.cross-80,-s.cross-102];
     for(const z of rows){
-      lamp(g,x,z,-side,s.id===2&&Math.abs(z)<65);
+      lamp(g,x+(s.id===1?streetLine('south',z):0),z,-side,s.id===2&&Math.abs(z)<65);
     }
     rail(g,x-side*.4,s.cross+7.8,9.5);
     rail(g,x-side*.4,-s.cross-9.9,10);
     for(let i=0;i<4;i++){
       const xx=side*(s.edge+s.sidewalk+7+i*15);
       if(Math.abs(xx)>s.maxX+4)continue;
-      lamp(g,xx,-s.cross-1.4,side,s.id===2);
-      lamp(g,xx,s.cross+1.7,-side);
+      const dz=s.id===1?streetLine('crossing',xx):0;
+      lamp(g,xx,dz-s.cross-1.4,side,s.id===2);
+      lamp(g,xx,dz+s.cross+1.7,-side);
       if(s.id===0||s.id===2)fir(g,xx+side*4.1,s.cross+4.3,4.86+g.r()*2.37,s.id===2?2:0);
     }
     if(s.id===2){
