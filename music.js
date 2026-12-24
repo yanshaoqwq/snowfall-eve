@@ -29,7 +29,8 @@ function soundtrack(flash){
   const gift=document.querySelector('#gift'),giftFile='music/gift.mp3';
   let special=false;
   const title=()=>special?'星座の見分け方は':tracks[index][1];
-  if(!document.documentElement.hasAttribute('data-static'))fetch(giftFile,{method:'HEAD',cache:'no-store'}).then(response=>{
+  if(document.documentElement.hasAttribute('data-gift'))gift.hidden=false;
+  else if(!document.documentElement.hasAttribute('data-static'))fetch(giftFile,{method:'HEAD',cache:'no-store'}).then(response=>{
     if(response.ok&&response.headers.get('content-type')?.startsWith('audio/'))gift.hidden=false;
   }).catch(()=>{});
   const toggle=document.querySelector('#musicToggle'),slider=document.querySelector('#volume');

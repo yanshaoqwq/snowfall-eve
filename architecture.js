@@ -338,6 +338,29 @@ function church(g,x,z,h,chapels=false){
     g.block(x+side*5.14,z+.19,4.67,.38,1.09);
     g.block(x+a,z+.30,.63,1.26,8.66);
   }
+  if(chapels){
+    const trees=Object.assign(Object.create(g),{r:randomSource(269)});
+    cupola(g,x,13.74,z-9.2,2.32);
+    for(const side of [-1,1]){
+      // Snow over the arched stone surrounds, above a fan of lit tracery.
+      for(const u of [3.55,4.95,6.35]){
+        const arc=t=>[side*u+.61*Math.cos(t),7.18+.61*Math.sin(t),.17];
+        for(let j=0;j<10;j++){
+          rod(arc(j*Math.PI/10),arc((j+1)*Math.PI/10),.082,j>1&&j<8?ice:slate);
+          if(j%2)rod([side*u,7.18,.17],arc(j*Math.PI/10),.025,iron);
+        }
+        box(side*u,5.04,.16,.052,4.3,.075,slate);
+        box(side*u,6.39,.16,1.12,.058,.08,slate);
+      }
+      winterTree(trees,x+side*10.6,z+12,12.7,false);
+      for(let j=0;j<5;j++){
+        const px=x+side*(3.65+j*.19),pz=z+5+j*3.2;
+        g.drift(px,-.08,pz,.7,.51,.65);
+        g.point(px,.42,pz,0xffb351,.16,.92);
+        g.pool(px,pz,1.78,1.9,'#ffd180',.68);
+      }
+    }
+  }
   const b=h*.684;
   box(0,b*.50,-.68,5.10,b,5.45,chapels?0xafbccb:0x576277);
   for(let v of [4.84,9.25,b-3.85,b-.62,b]){

@@ -18,7 +18,8 @@ const districts=[
   {
     id:1,name:'玻璃街区',seed:19125,
     edge:15,sidewalk:12,cross:14,setback:22,maxX:206,front:192,far:-202,start:[-8,3,.227,.19],widths:[21,27],
-    views:{market:[20.32,-22,.53,-.083],church:[0,-99,0,.204],cafe:[-5,-17,-.37,.02],fire:[-5,-58,-.49,-.07],
+    views:{harbour:[0,186,2.99,.124],chapel:[-9,-122,.19,.41],stalls:[19.84,-33.2,1.18,.015],
+      market:[20.32,-22,.53,-.083],church:[0,-99,0,.204],cafe:[-5,-17,-.37,.02],fire:[-5,-58,-.49,-.07],
       bench:[-6.25,-62.5,Math.PI/2,-.48],
       bells:[18.46,-25.6,Math.PI/2,.115],cocoa:[-5.82,-32.7,-1.62,-.08],
       park:[-78,-55,0,.08],arcade:[123,98.4,Math.PI/2,.135],cottages:[0,131,Math.PI-.3,.073]},
@@ -297,6 +298,21 @@ function marketChalet(g,x,z,variant){
     }
     box(0,2.47,v,5.56,.17,.13,cloth);
     box(0,2.58,v,5.59,.097,.16,ice);
+  }
+  // Snow-packed path worn below the counter and a ribbon of brass stars.
+  g.pool(x-4.38,z,1.69,4.1,'#938e91',.44);
+  for(let j=0;j<18;j++){
+    const u=j*.31-2.66;
+    g.pool(x-4.4+.39*Math.sin(j*21),z+u,.14,.27,'#675e61',.19,Math.sin(j)*.36);
+  }
+  for(let j=-2;j<=2;j++){
+    const u=j*1.02,y=2.02+.10*Math.cos(j*3+variant);
+    box(u,(y+2.4)/2,-2.21,.009,2.4-y,.009,white);
+    const edge=k=>at(u+Math.sin(tau*k/10)*(k%2?.067:.149),y+Math.cos(tau*k/10)*(k%2?.067:.149),-2.21);
+    for(let k=0;k<10;k++)g.face(at(u,y,-2.27),edge(k),edge(k+1),null,k%2?0xffeabb:0xe39444,1);
+    g.point(...at(u,y,-2.29),0xffbf63,.055,.85);
+    box(u,.78,-1.71,.61,.16,.04,0x492928);
+    for(let k=-2;k<=2;k++)box(u+k*.09,.78,-1.736,.046,.046+.022*Math.cos(k*2),.016,white,1);
   }
   box(0,.5,-1.29,5,.96,.68,wood);
   for(let i=0;i<25;i++)box(-2.4+i*.2,.52,-1.641,.19,.86,.04,i%2?0xad7142:0x8d5237);

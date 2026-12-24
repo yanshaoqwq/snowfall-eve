@@ -157,7 +157,8 @@ function renderer(canvas) {
     void main(){
       if(dot(mirror.xyz,vec3(world.xz,1.))<.14)discard;
       vec3 c=col;
-      if(tile.z>4.5)c=costume(col,tile,N,eye-world);
+      if(tile.z< -3.5)c=col;
+      else if(tile.z>4.5)c=costume(col,tile,N,eye-world);
       else if(tile.z<-2.5)c=snowMark(tile.xy,N);
       else if(tile.z<-.5)c=texture2D(bounce,groundUv(world.xz)).rgb;
       else if(tile.z>3.5){
@@ -218,7 +219,7 @@ function renderer(canvas) {
         road.y=min(road.y,min(abs(p.y+104.),abs(p.y-108.)));
       }
       float edge=min(road.x,road.y);
-      if(edge>7.1)return whiteSnow;
+      if(edge>7.1||expanded>.5&&abs(p.x)<54.&&p.y>183.)return whiteSnow;
       float along=road.x<road.y?p.y:p.x;
       float cross=max(road.x,road.y);
       vec2 q=vec2(edge,along);
@@ -308,7 +309,19 @@ function renderer(canvas) {
       float kind=tile.z;
       float absorb=1.;
       vec3 c;
-      if(kind<-2.5) {
+      if(kind< -3.5){
+        // Intersect the reflected sightline with the lights on the far quay.
+        vec2 uv=world.xz*vec2(.036,.19);
+        vec3 waves=texture2D(grain,uv+seconds*vec2(.013,-.046)).rgb-.5;
+        float ripple=waves.y+.43*waves.z+.14*waves.x;
+        float x=world.x+d.x*(235.-world.z)/max(.01,d.z)+ripple*3.;
+        float tree=exp(-abs(x-12.)*.41);
+        float lamp=exp(-abs(mod(x+5.,10.)-5.)*.92);
+        float glitter=smoothstep(-.38,.42,ripple);
+        vec3 lights=vec3(1.,.49,.23)*lamp+vec3(1.,.84,.68)*tree*1.7;
+        c=vec3(.075,.121,.231)+vec3(.12,.1,.145)*glitter+
+          lights*(.08+glitter*glitter)*smoothstep(.0,.35,d.z/dist);
+      }else if(kind<-2.5) {
         c=snowMark(tile.xy,N);
       } else if(kind<-.5) {
         c=snow(dist);
