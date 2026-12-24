@@ -5,7 +5,7 @@ class Stream {
   reserve(count) {
     if(this.n + count > this.data.length) {
       const previous=this.data;
-      this.data=new Float32Array(previous.length*2);
+      this.data=new Float32Array(Math.max(previous.length*2,this.n+count));
       this.data.set(previous);
     }
     const offset=this.n;
@@ -1213,7 +1213,8 @@ function renderer(canvas) {
       virtual[axis]=-2*mirror[2]*(mirror[0]||mirror[1])-camera[axis];
       for(let i=column;i<column+3;i++)view[i]*=-1;
       self.data.n=self.lights.n=0;
-      actors?.paintSelf?.(self);
+      const separation=Math.abs(mirror[0]*camera.x+mirror[1]*camera.z+mirror[2]);
+      actors?.paintSelf?.(self,false,Math.max(2,separation*1.5));
       upload(selfMesh,self.data);
       reflecting=true;
       gl.bindFramebuffer(gl.FRAMEBUFFER,frame);

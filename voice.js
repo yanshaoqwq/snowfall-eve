@@ -100,6 +100,7 @@ function nearbyVoice(camera,flash,module='./voice-input.js'){
   }
   function silence(){
     for(const id of active.keys())remove(id);
+    $('speaking').textContent='';
     $('speaking').hidden=true;
   }
   function level(){
