@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#14233b">
   <title>雪落之夜 · Snowfall Eve</title>
-  <link rel="stylesheet" href="style.css?v=6797738f2cef">
+  <link rel="stylesheet" href="style.css?v=fa14032b3e64">
   <link rel="stylesheet" href="mobile.css?v=3eee97045159">
   <link rel="icon" href="snow.svg">
 </head>
@@ -70,6 +70,8 @@
             <div id="meetOptions" hidden>
               <label>昵称<input id="nickname" maxlength="12" placeholder="街上旅人" autocomplete="off"></label>
               <label>约见地点<select id="meeting"><option value="">不约地点</option></select></label>
+              <label>公共房间<select id="townRoom"><option value="0">自动分配</option></select></label>
+              <span id="roomCount" role="status">开始漫步后联机</span>
               <small>同场景可见 · 按 H 招手 · 地图上看约见点</small>
             </div>
             <h3>发型与瞳色</h3>
@@ -131,7 +133,10 @@
                 <input id="reverb" aria-label="音乐混响" type="range" min="0" max="100" step="1" value="42">
               </div>
             </div>
-            <label class="option" for="bellVolume">市集铜铃 <output id="bellValue" for="bellVolume">45%</output></label>
+            <div class="option">
+              <label for="bellVolume">市集铜铃　<output id="bellValue" for="bellVolume">45%</output></label>
+              <button type="button" id="tryBell">试听铃声</button>
+            </div>
             <input id="bellVolume" type="range" min="0" max="100" step="5" value="45">
             <button hidden type="button" id="gift" aria-pressed="false">
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 8h20v4H2zM4 12v9h16v-9M12 8v13M12 8C3 8 4 3 7 3c2 0 4 3 5 5 1-2 3-5 5-5 3 0 4 5-5 5Z"/></svg>
@@ -190,15 +195,15 @@
   <script src="districts.js?v=55fd95d74644"></script>
   <script src="collision.js?v=0e17caf4ae54"></script>
   <script src="snowplay.js?v=30da3e4910f5"></script>
-  <script src="bells.js?v=a60caf8a3d7e"></script>
+  <script src="bells.js?v=4277b97d151e"></script>
   <script src="cocoa.js?v=b30efdb45e5b"></script>
   <script src="activities.js?v=bbef8b2862cd"></script>
   <script src="portraits.js?v=f710b96b24e3"></script>
   <script src="character.js?v=38bac97825c8"></script>
   <script src="solo.js?v=ff24f3ea176e"></script>
-  <script src="company.js?v=a62bc720d899"></script>
+  <script src="company.js?v=501ee69d2465"></script>
   <script src="map.js?v=17ef9c1cacb6"></script>
-  <script src="music.js?v=248a3ab42448"></script>
+  <script src="music.js?v=1ffc2e9002dc"></script>
   <script src="settings.js?v=24f3f8868e38"></script>
   <script src="wardrobe.js?v=05c0f509d43d"></script>
   <script src="frost.js?v=0af5184d9f2e"></script>
