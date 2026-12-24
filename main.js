@@ -183,7 +183,7 @@ function mouseLook(turn){
   let background=typeof Worker==='function'&&typeof OffscreenCanvas==='function';
   function buildRoom(door,signal){
     const fallback=async()=>{
-      const {loadDecor,furnishRoom}=await import('./interiors.js?v=9e3bb78d251d');
+      const {loadDecor,furnishRoom}=await import('./interiors.js?v=f721b3595d2c');
       const assets=await loadDecor(door.kind,signal);
       if(!signal.aborted)return furnishRoom(door.id,door.kind,assets,door);
     };
@@ -201,7 +201,7 @@ function mouseLook(turn){
       };
       signal.addEventListener('abort',()=>{builder?.postMessage({});resolve()},{once:true});
       const scripts=Array.from(document.scripts,s=>s.src).filter(s=>/\/(renderer|geometry|town)\.js(\?|$)/.test(s));
-      builder.postMessage({job:id,door,scripts,source:new URL('./interiors.js?v=9e3bb78d251d',location.href).href});
+      builder.postMessage({job:id,door,scripts,source:new URL('./interiors.js?v=f721b3595d2c',location.href).href});
     }).catch(error=>{
       if(signal.aborted)return;
       console.warn('Room worker unavailable',error);
@@ -568,6 +568,7 @@ function mouseLook(turn){
       if(walking){
         const x=camera.x,z=camera.z;
         updateLook(dt);
+        if(camera.inside&&prepared?.tower)prepared.tower.doors.update(dt,camera,company.people());
         if(rest)sitting(dt);
         else move(dt);
         breathe(dt,Math.hypot(camera.x-x,camera.z-z));

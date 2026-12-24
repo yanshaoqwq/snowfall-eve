@@ -1,6 +1,6 @@
 const furniture={
   home:['sofa','arm','table','book'],cafe:['chair','dining','settee'],church:['arm'],clock:['arm'],
-  books:['book','arm','table','rock'],flowers:['dining','chair','day'],bakery:['dining','chair','book'],
+  books:['book','arm'],flowers:['dining','chair','day'],bakery:['dining','chair','book'],
   gifts:['book','table','settee'],tea:['table','day','arm'],inn:['bed','arm','table','rock'],toys:['book','table','rock']
 };
 
@@ -273,9 +273,10 @@ export function furnishRoom(id,kind=id===5?'church':id===4?'cafe':'home',assets,
       round(x,0,z,.12,.44,dark);
     }
     g.post(x,z,.69,.53);
-    candle(x-.31,.53,z,.72);
-    mug(x+.31,.53,z+.14);
-    pastry(x+.06,.53,z-.26,0);
+    const surface=assets?.items.table ? .491*1.07 : .522;
+    candle(x-.31,surface,z,.72);
+    mug(x+.31,surface,z+.14);
+    pastry(x+.06,surface,z-.26,0);
   }
   function diningTable(x,z){
     if(!place('dining',x,0,z,0,.83)){
@@ -380,6 +381,64 @@ export function furnishRoom(id,kind=id===5?'church':id===4?'cafe':'home',assets,
       }
     }
   }
+  function newBooks(x,z,index){
+    // Low enough to see the reading desks from the till. Two sides of
+    // face-out covers, a price strip, and stacked stock on the lower shelf.
+    box(x,.095,z,1.07,.19,2.16,walnut);
+    box(x,.217,z,1.29,.08,2.36,oak);
+    for(const s of [-1,1])box(x,.535,z+s*1.047,1.11,.592,.085,walnut);
+    box(x,.839,z,1.34,.09,2.42,oak);
+    box(x,1.118,z,.086,.47,2.29,green);
+    g.block(x,z,1.34,2.42,1.36);
+    const palette=[red,green,0x315078,0xac6542,0x6d415c];
+    for(const s of [-1,1]){
+      box(x+s*.62,.911,z,.041,.06,2.33,brass);
+      for(let j=-2;j<=2;j++){
+        const v=z+j*.438,color=palette[(index+j+4+s)%5];
+        box(x+s*.087,1.11,v,.081,.45,.362,color);
+        box(x+s*.132,1.18,v,.011,.14,.253,wax);
+        for(const y of [1.152,1.2])box(x+s*.14,y,v,.007,.014,.172,slate);
+        box(x+s*.132,.95,v,.01,.025,.174,brass);
+        for(let k=0;k<2+(j+2)%2;k++){
+          const y=.884+k*.068;
+          box(x+s*.37,y+.034,v,.4,.066,.317,color);
+          box(x+s*.383,y+.034,v,.38,.045,.31,wax);
+        }
+        if(j%2===0)for(let k=0;k<5;k++)box(x+s*.329,.295+k*.077,v,.375,.074,.282,palette[(k+index)%5]);
+      }
+    }
+  }
+  function bookshop(side){
+    for(const sign of [-1,1]){
+      const wall=sign<0?left:right,span=Math.abs(wall);
+      // Leave the sign and its frame unobstructed on the cashier's side.
+      const last=sign===side?2.63:-3.06;
+      const count=Math.min(7,1+Math.floor((last-rear-4.65)/1.92));
+      for(let j=0;j<count;j++){
+        const z=count>1?last-j*(last-rear-4.65)/(count-1):last;
+        shelves(wall-sign*.59,z,-sign,j);
+      }
+      const desks=Math.max(1,Math.floor((span-1.48)/2.92));
+      for(let j=0;j<desks;j++){
+        const x=sign*(2.65+j*(span-4.54)/Math.max(1,desks-1));
+        writingDesk(x,rear+1.28);
+      }
+      // Leave a cross aisle behind the chairs and a clear line to the exit.
+      const rows=Math.max(0,1+Math.floor((depth-18)/4.08));
+      const cols=1+Math.floor((span-5)/4.27);
+      for(let j=0;j<cols;j++){
+        const x=sign*(2.46+j*4.27);
+        for(let k=0;k<rows;k++){
+          const z=-6.36-k*4.08;
+          newBooks(x,z,j+k);if(j)pendant(x,z,h);
+        }
+        if(j||sign===side){
+          newBooks(x,.12,j);
+          if(j)pendant(x,.12,h);
+        }
+      }
+    }
+  }
   function shop(){
     const side=id%2?1:-1,display=-side,offset=(id%3-1)*.38;
     const theme={books:0x244942,flowers:0x365748,gifts:0x8b2845,toys:0x324668,bakery:0x9b5331,tea:0x324938,inn:0x593648}[kind];
@@ -480,14 +539,11 @@ export function furnishRoom(id,kind=id===5?'church':id===4?'cafe':'home',assets,
         const x=side*(1.31+j),z=-3.97+.34*Math.sin(j);
         round(x,0,z,.3,.53,oak);bouquet(x,.53,z,j);g.post(x,z,.3,1.13);
       }
+    }else if(kind==='books'){
+      bookshop(side);
     }else{
       for(let i=0;i<4;i++)shelves(display*4.28,-3.32+i*1.83,side,i);
-      if(kind==='books'){
-        for(let j=0;j<2;j++)shelves(side*4.32,-3.42+j*1.87,display,j+4);
-        readingSeat('arm',side*2.28,2.49,-.42*side);
-        readingSeat('rock',side*3.36,.73,-1.85*side);
-        coffeeTable(side*1.88,.91);
-      }else if(kind==='bakery'){
+      if(kind==='bakery'){
         for(const z of [-2.41,1.23]){
           diningTable(side*2.45,z);
           for(const s of [-1,1])readingSeat('chair',side*2.45,z+s*.98,s===1?0:Math.PI);
@@ -704,6 +760,22 @@ export function furnishRoom(id,kind=id===5?'church':id===4?'cafe':'home',assets,
     mug(x+.73,.82,z+.06);
     readingSeat('arm',x,z+1.24,0,.94);
   }
+  function readingCorner(x,z,angle){
+    readingSeat('arm',x,z,angle);
+    // The lamp sits behind the book, within reach of the left armrest.
+    const u=x-.89;
+    box(u,.29,z,.72,.58,.74,walnut);
+    box(u,.598,z,.76,.036,.78,oak);
+    g.block(u,z,.76,.78,.616);
+    round(u-.116,.616,z+.176,.12,.033,brass);
+    round(u-.116,.649,z+.176,.021,.57,brass);
+    rod([u-.116,1.07,z+.176],[u-.116,1.36,z+.176],.213,cream,14,.131,1);
+    g.glow(u-.116,1.06,z+.176,0xffbe66,1.45,.24);
+    box(u+.082,.645,z-.128,.37,.058,.29,green);
+    box(u+.093,.644,z-.128,.36,.04,.281,wax);
+    box(u+.1,.678,z-.128,.34,.009,.26,red);
+    box(u+.151,.686,z-.152,.023,.009,.316,brass);
+  }
   function lobby(){
     // Back the freestanding hearth with a double-sided masonry spine.
     box(-4.98,1.77,-1.9,.35,3.54,4.05,0x724939);
@@ -720,6 +792,7 @@ export function furnishRoom(id,kind=id===5?'church':id===4?'cafe':'home',assets,
     box(5.11,.56,-1.34,.66,1.12,1.35,walnut);
     g.block(5.11,-1.34,.66,1.35,1.12);
     bouquet(4.78,1.123,-.31,2);
+    pendant(3.58,-.48,h);
     box(3.22,1.142,-.29,.57,.038,.39,cream);
     round(2.21,1.123,-.22,.14,.055,dark);
     rod([2.21,1.18,-.22],[2.21,1.29,-.22],.125,brass,12,.041);
@@ -964,7 +1037,7 @@ export function furnishRoom(id,kind=id===5?'church':id===4?'cafe':'home',assets,
     else shop();
     // Keep the central aisle clear between the counter and the back window.
     const retail=['flowers','toys','gifts'].includes(kind);
-    const bays=levels?0:Math.min(5,Math.floor((depth-12)/4));
+    const bays=levels||kind==='books'?0:Math.min(5,Math.floor((depth-12)/4));
     for(let i=0;i<bays;i++){
       const z=-6-(i+.5)*(depth-12)/bays;
       for(const s of [-1,1]){
@@ -986,7 +1059,7 @@ export function furnishRoom(id,kind=id===5?'church':id===4?'cafe':'home',assets,
     // Furnish wider wings in metre-sized groups, keeping cross aisles open.
     for(const sign of [-1,1]){
       const wall=sign<0?left:right,extra=Math.abs(wall)-5;
-      if(!levels&&extra>2.8){
+      if(!levels&&kind!=='books'&&extra>2.8){
         const count=Math.max(1,Math.floor(inside/5));
         for(let k=0;k<count;k++){
           const x=wall-sign*extra*.48,z=front-(k+.5)*inside/count;
@@ -1048,7 +1121,7 @@ export function furnishRoom(id,kind=id===5?'church':id===4?'cafe':'home',assets,
   function buildTower(){
     const {left:a,right:b,split:m,start:s,turn:t,end:e}=stairs;
     const top=levels.at(-1)+3.04;
-    const tower=g.tower={stairs,levels,ground:g.data.n/12};
+    const tower=g.tower={stairs,levels,ground:g.data.n/12,doors:[]};
     const height=top/2;
     const wallColor=0xc19a78;
     for(const x of [a,b]){
@@ -1149,10 +1222,34 @@ export function furnishRoom(id,kind=id===5?'church':id===4?'cafe':'home',assets,
     }
     const along=(x,lo,hi)=>wall(x,(lo+hi)/2,.16,hi-lo);
     const across=(z,lo,hi)=>wall((lo+hi)/2,z,hi-lo,.16);
-    function doorway(x,z,side){
+    function doorway(x,z,side,finish){
       for(const n of [-1,1])box(x+(side?0:n*.885),1.14,z+(side?n*.885:0),side?.25:.094,2.28,side?.094:.25,walnut);
       box(x,2.58,z,side?.16:1.8,.68,side?1.8:.16,0xd4b491);
       box(x,2.23,z,side?.25:1.94,.11,side?1.94:.25,oak);
+      if(!finish)return;
+      // Two leaves retract inside the wall. The signed second texture
+      // coordinate selects the door and direction on untextured timber.
+      const slot=tower.doors.push({x,z,side});
+      const strip=(u,y,v,w,h,d,color)=>box(x+(side?v:u),y,z+(side?u:v),side?d:w,h,side?w:d,color);
+      strip(0,.012,0,1.72,.024,.19,brass);
+      strip(0,2.16,0,1.72,.038,.096,iron);
+      for(const dir of [-1,1]){
+        const start=g.data.n,u=dir*.43;
+        strip(u,1.09,0,.858,2.14,.052,walnut);
+        for(const face of [-1,1]){
+          for(const [y,h] of [[.47,.68],[1.49,1.14]]){
+            strip(u,y,.03*face,.704,h,.012,oak);
+            strip(u,y,.038*face,.652,h-.058,.009,finish);
+          }
+          strip(u,.86,.032*face,.708,.018,.012,brass);
+          strip(.123*dir,1.12,.045*face,.076,.277,.014,brass);
+          strip(.123*dir,1.12,.054*face,.044,.228,.007,dark);
+        }
+        for(let j=start+10;j<g.data.n;j+=12){
+          g.data.data[j-1]=side?1:0;
+          g.data.data[j]=dir*(slot+1);
+        }
+      }
     }
     function cabinet(x,z,w,height,d,color=green){
       box(x,height/2,z,w,height,d,walnut);
@@ -1176,10 +1273,15 @@ export function furnishRoom(id,kind=id===5?'church':id===4?'cafe':'home',assets,
       box(x+.35,.721,z,1.59,.084,2.065,accent);
       box(x+.967,.768,z,.28,.038,2.075,cream);
       for(const side of [-1,1]){
-        box(x-.724,.779,z+side*.476,.48,.15,.78,cream);
+        const pillow=z+side*.476;
+        box(x-.724,.732,pillow,.48,.066,.78,cream);
+        g.drift(x-.724,.759,pillow,.275,.106,.42,cream,16);
         const v=z+side*1.51;
         box(x-.84,.32,v,.68,.64,.69,oak);
-        box(x-.48,.39,v,.039,.035,.21,brass);
+        for(const y of [.2,.471]){
+          box(x-.49,y,v,.024,.245,.614,walnut);
+          box(x-.459,y+.04,v,.043,.035,.192,brass);
+        }
         g.block(x-.84,v,.68,.69,.64);
         round(x-.84,.64,v,.111,.043,brass);
         round(x-.84,.68,v,.018,.34,brass);
@@ -1194,11 +1296,7 @@ export function furnishRoom(id,kind=id===5?'church':id===4?'cafe':'home',assets,
         cabinet(-11.28,back,2.27,2.38,.76,accent);
       }else{
         cabinet(-8.34,back,3.42,2.38,.76,accent);
-        const v=guest?-15.54:-7.28;
-        readingSeat('arm',-10.19,v,guest?0:Math.PI);
-        box(-11.23,.274,v,.63,.548,.61,walnut);
-        g.block(-11.23,v,.63,.61,.55);
-        bouquet(-11.23,.548,v,0);
+        readingCorner(-10.19,guest?-15.54:-7.28,-.37);
       }
       pendant(-10.22,z);
     }
@@ -1229,12 +1327,22 @@ export function furnishRoom(id,kind=id===5?'church':id===4?'cafe':'home',assets,
       box(x+.31,2.44,-11.59,.42,.92,.598,iron);
       box(x,.984,-9.87,.584,.042,.84,oak);
       mug(x,.962,-7.26);
+      // The fridge opens onto the work aisle, clear of the stair return.
+      box(x,1.06,-5.68,.97,2.12,1.23,slate);
+      g.block(x-.04,-5.68,1.05,1.23,2.12);
+      for(const [y,h] of [[.408,.648],[1.407,1.307]]){
+        box(x-.519,y,-5.68,.082,h,1.203,cream);
+        box(x-.588,y,-5.247,.055,h*.57,.046,brass);
+      }
+      box(x-.57,1.61,-5.877,.02,.266,.198,wax);
+      for(let j=0;j<4;j++)box(x-.582,1.66-j*.044,-5.877,.006,.009,.116,slate);
+      rod([x-.572,1.73,-5.88],[x-.604,1.73,-5.88],.033,red,10,0);
       familyTable(6.95,-10.28,2.91);
       rug(6.95,-10.28,4.59,4.46,green);
     }
     function washroom(){
       // A turning entry screens the bath from the hall.
-      across(-15.8,-3.4,.42);across(-15.8,2.22,3.5);doorway(1.32,-15.8,false);
+      across(-15.8,-3.4,.42);across(-15.8,2.22,3.5);doorway(1.32,-15.8,false,0x527c79);
       along(3.5,rear,-15.8);along(-3.4,rear,-15.8);
       across(-17.82,-.66,3.5);
       box(.05,.008,-18.72,6.69,.016,5.61,0xb6c9c4);
@@ -1276,7 +1384,7 @@ export function furnishRoom(id,kind=id===5?'church':id===4?'cafe':'home',assets,
       // A 2.6 m passage serves both bedrooms directly. The cross passage
       // between study and bathroom also leads to the kitchen and laundry.
       along(-6,-8.5,-5.9);along(-6,-16.8,-10.3);along(-6,rear,-18.6);
-      doorway(-6,-9.4,true);doorway(-6,-17.7,true);
+      doorway(-6,-9.4,true,green);doorway(-6,-17.7,true,0x894b44);
       across(-5.9,left,-6);across(-14,left,-6);
       along(-3.4,-14,-5.9);along(3.5,-14,-5.9);
       across(-5.9,-3.4,-.90);across(-5.9,.90,3.5);doorway(0,-5.9,false);
@@ -1284,9 +1392,23 @@ export function furnishRoom(id,kind=id===5?'church':id===4?'cafe':'home',assets,
       for(const z of [-9.4,-14.88,-18.77])pendant(-4.7,z);
       pendant(0,-9.78);
       kitchen();washroom();
-      // Shoe cupboard beside the stair, short of the route to the kitchen.
+      // Sideboard by the study. Coats and wet boots stay by the landing.
       cabinet(2.51,-5.46,1.71,.82,.65);
       bouquet(2.84,.87,-5.44,2);
+      box(5.69,.45,-.49,.61,.087,2.35,oak);
+      box(5.69,.13,-.49,.58,.056,2.31,walnut);
+      for(const z of [-1.59,.61])box(5.69,.215,z,.58,.43,.088,walnut);
+      g.block(5.69,-.49,.61,2.35,.5);
+      box(5.973,1.71,-.49,.09,.21,2.36,walnut);
+      for(let j=-2;j<=2;j++){
+        const z=-.49+j*.421;
+        rod([5.95,1.69,z],[5.806,1.74,z],.027,brass);
+        round(5.806,1.73,z,.036,.058,brass);
+      }
+      for(const z of [-1.2,-1.01,-.22,-.03]){
+        box(5.704,.191,z,.32,.066,.135,dark);
+        g.drift(5.668,.22,z,.122,.071,.07,oak,8);
+      }
       for(const x of [-11.6,-5.5]){
         readingSeat('arm',x,3.76,Math.PI);
         box(x+.91,.343,3.91,.66,.686,.62,walnut);
@@ -1299,7 +1421,7 @@ export function furnishRoom(id,kind=id===5?'church':id===4?'cafe':'home',assets,
     });
     tower.layouts=[false,true].map(alternate=>section(()=>{
       const color=alternate?0x374d70:green;
-      bedroom(alternate?-10.02:-9.45,color,false,!alternate);
+      bedroom(alternate?-9.92:-9.45,color,false,!alternate);
       bedroom(alternate?-17.53:-18.22,alternate?green:red,true,alternate);
       // A conversation group or a window-facing lounge. In both
       // plans the route behind the sofa connects the two passages.
@@ -1315,10 +1437,10 @@ export function furnishRoom(id,kind=id===5?'church':id===4?'cafe':'home',assets,
         rug(-10,-1.39,6.26,4.71,color);
         readingSeat('sofa',-12.06,-1.51,Math.PI/2,1.3);
         coffeeTable(-10.19,-1.51);
-        for(const z of [-2.48,-.54])readingSeat('arm',-8.36,z,-Math.PI/2);
+        for(const z of [-2.48,-.54])readingSeat('arm',-8.36,z,-Math.PI/2+Math.sign(z+1.51)*.29);
         writingDesk(.36,-12.91);
         shelves(2.97,-11.62,-1,3);
-        readingSeat('arm',1.96,-8.95,Math.PI);
+        readingCorner(1.96,-8.95,-.35);
       }
       // A low media cabinet and a screen on the study wall, opposite the sofa.
       cabinet(-2.19,-5.42,2.02,.55,.68,color);
@@ -1341,15 +1463,23 @@ export function furnishRoom(id,kind=id===5?'church':id===4?'cafe':'home',assets,
   shade.fillStyle='#fff';
   shade.fillRect(0,size/2,size,size/2);
   shade.beginPath();shade.rect(0,size/2,size,size/2);shade.clip();
-  if(cathedral)shade.setTransform(size/18,0,0,size/64,size/2,size*(.75+10/64));
-  else shade.setTransform(size/width,0,0,size/(depth*2),-left*size/width,size*(.75-center/(depth*2)));
-  for(const [l,k,r,f] of g.obstacles){
+  // Share the existing picture atlas across the lobby and both apartment
+  // layouts. Clip each column so long partitions cannot stain the next one.
+  const plans=levels?[g,...g.tower.layouts]:[g],column=size/plans.length;
+  for(const [i,plan] of plans.entries()){
     shade.save();
-    shade.translate((l+r)/2,(k+f)/2);
-    shade.scale((r-l)*.72,(f-k)*.7);
-    const shadow=shade.createRadialGradient(0,0,0,0,0,1);
-    shadow.addColorStop(0,'#160c18b0');shadow.addColorStop(.48,'#1c0d1c77');shadow.addColorStop(1,'#22142500');
-    shade.fillStyle=shadow;shade.fillRect(-1,-1,2,2);
+    shade.beginPath();shade.rect(i*column,size/2,column,size/2);shade.clip();
+    if(cathedral)shade.setTransform(size/18,0,0,size/64,size/2,size*(.75+10/64));
+    else shade.setTransform(column/width,0,0,size/(depth*2),column*(i-left/width),size*(.75-center/(depth*2)));
+    for(const [l,k,r,f] of plan.obstacles){
+      shade.save();
+      shade.translate((l+r)/2,(k+f)/2);
+      shade.scale((r-l)*.72,(f-k)*.7);
+      const shadow=shade.createRadialGradient(0,0,0,0,0,1);
+      shadow.addColorStop(0,'#160c18b0');shadow.addColorStop(.48,'#1c0d1c77');shadow.addColorStop(1,'#22142500');
+      shade.fillStyle=shadow;shade.fillRect(-1,-1,2,2);
+      shade.restore();
+    }
     shade.restore();
   }
   shade.restore();

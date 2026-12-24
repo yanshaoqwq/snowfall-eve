@@ -191,6 +191,51 @@ function roomPoint(d,p){
   const x=p.x-d.x,z=p.z-d.z;
   return {x:(x*d.nz-z*d.nx)/d.width,z:6+(x*d.nx+z*d.nz)/d.length};
 }
+// Keep the sensor narrower than the hall. Walking past a bedroom along
+// the centre of the corridor shouldn't expose it. Visitors on both sides
+// hold the leaves open, including someone paused on the threshold.
+function apartmentDoors(d,tower){
+  const {levels,doors}=tower;
+  const floors=levels.map(()=>({slide:new Float32Array(doors.length),hold:new Float32Array(doors.length)}));
+  function sense(visitor){
+    const i=Math.round((visitor.base-levels[1])/(levels[2]-levels[1]))+1;
+    if(!i||!floors[i]||Math.abs(visitor.base-levels[i])>.1)return;
+    const p=roomPoint(d,visitor);
+    for(const [j,{x,z,side}] of doors.entries()){
+      const dx=Math.abs(p.x-x),dz=Math.abs(p.z-z);
+      if((side?dx:dz)<(side?1.16:.82)&&(side?dz:dx)<1.04)floors[i].hold[j]=.52;
+    }
+  }
+  function update(dt,camera,others){
+    sense(camera);
+    for(const p of others)sense(p);
+    for(const {slide,hold} of floors){
+      for(let j=0;j<doors.length;j++){
+        slide[j]=Math.max(0,Math.min(.86,slide[j]+dt*(hold[j]>0?3.9:-1.85)));
+        hold[j]=Math.max(0,hold[j]-dt);
+      }
+    }
+  }
+  // Test the same partial opening for walking, lying down and reaching
+  // furniture. Clip the segment at both faces of the door, in local axes.
+  function blocked(level,from,to,radius=0,keepClear=false){
+    const {slide}=floors[level];
+    for(const [j,{x,z,side}] of doors.entries()){
+      const gap=keepClear?0:slide[j];
+      if(gap>=.8599)continue;
+      const a=side?from.x-x:from.z-z,b=side?to.x-x:to.z-z;
+      const half=.052+radius;
+      if(Math.min(a,b)>half||Math.max(a,b)<-half)continue;
+      const u=side?from.z-z:from.x-x,v=side?to.z-z:to.x-x;
+      const at=t=>u+(v-u)*Math.min(1,Math.max(0,t));
+      const lo=a===b?u:at((-half-a)/(b-a)),hi=a===b?v:at((half-a)/(b-a));
+      if(Math.min(lo,hi)>.86+radius||Math.max(lo,hi)<-.86-radius)continue;
+      if(Math.max(Math.abs(lo),Math.abs(hi))+radius>=gap)return true;
+    }
+    return false;
+  }
+  return {floors,update,blocked};
+}
 function roomSurface(d,model){
   const walls=model.obstacles.slice();
   const bounds=model.bounds||{maxX:4.64,far:-5.59};
@@ -207,17 +252,15 @@ function roomSurface(d,model){
   const beds=(model.beds||[]).map((bed,i)=>({...streetPoint(d,bed.x,bed.z),
     yaw:bed.yaw-d.angle,id:1024+d.id*32+30+i,roomSide:bed.roomSide}));
   const result={door:d,seats,beds,solve};
-  if(model.tower){
-    const {stairs,levels,layouts,byLevel}=model.tower;
-    const upper=layouts.map(plan=>walkingSurface({id:1,...bounds,front:5.02},plan.obstacles));
-    result.tower={stairs,levels,upper,byLevel};
+  if(model.tower||d.kind==='books'){
     // Interaction distance alone can select a chair through a partition or
     // carry the player across a desk. Trace the approach in room coordinates.
     result.canReach=(camera,target)=>{
       const level=camera.level||0;
       if(level!==(target.level||0)||camera.flight!=null)return false;
       const from=roomPoint(d,camera),to=roomPoint(d,target);
-      const obstacles=level?layouts[byLevel[level]].obstacles:model.obstacles;
+      if(level&&result.tower.doors.blocked(level,from,to))return false;
+      const obstacles=level?model.tower.layouts[model.tower.byLevel[level]].obstacles:model.obstacles;
       const dx=to.x-from.x,dz=to.z-from.z;
       for(const [l,k,r,f] of obstacles){
         const x0=l+walkPadding,x1=r-walkPadding,z0=k+walkPadding,z1=f-walkPadding;
@@ -230,6 +273,12 @@ function roomSurface(d,model){
       }
       return true;
     };
+  }
+  if(model.tower){
+    const {stairs,levels,layouts,byLevel}=model.tower;
+    const upper=layouts.map(plan=>walkingSurface({id:1,...bounds,front:5.02},plan.obstacles));
+    const doors=apartmentDoors(d,model.tower);
+    result.tower={stairs,levels,upper,byLevel,doors};
     for(let i=1;i<levels.length;i++){
       const offset=8192+i*32;
       const plan=layouts[byLevel[i]];
@@ -249,9 +298,15 @@ function roomSurface(d,model){
 // A flight index disambiguates the stacked staircases at identical X/Z.
 // Change storeys only at the open end, so reversing halfway is continuous.
 function climb(camera,room,p,dx,dz){
-  const {stairs:q,levels,upper}=room.tower;
+  const {stairs:q,levels,upper,doors}=room.tower;
   const level=camera.level||0;
+  const before={x:p.x,z:p.z};
   (level?upper[room.tower.byLevel[level]]:room.solve)(p,dx,dz);
+  if(level&&doors.blocked(level,before,p,.235)){
+    if(!doors.blocked(level,before,{x:before.x,z:p.z},.235))p.x=before.x;
+    else if(!doors.blocked(level,before,{x:p.x,z:before.z},.235))p.z=before.z;
+    else Object.assign(p,before);
+  }
   if(p.x<=q.left||p.x>=q.right||p.z<=q.end)return;
   if(p.z<q.start&&camera.flight==null){
     const flight=level-(p.x<q.split?0:1);
@@ -277,6 +332,8 @@ function canRecline(camera,street,room){
     const p={...camera},dx=length*Math.sin(p.yaw),dz=-length*Math.cos(p.yaw);
     walkThrough(p,dx,dz,street,room,false);
     if(p.flight!=null||Math.hypot(p.x-camera.x-dx,p.z-camera.z-dz)>.01)return false;
+    // A door that is open now may close across a reclining player's legs.
+    if(camera.level&&room?.tower?.doors.blocked(camera.level,roomPoint(room.door,camera),roomPoint(room.door,p),.235,true))return false;
   }
   return true;
 }
