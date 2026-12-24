@@ -54,7 +54,10 @@
     canvas.addEventListener('pointerdown',()=>music.begin());
     $('#touchPad').addEventListener('pointerdown',()=>music.begin());
   }
+  let mouseButtons=0,leaveTimer;
   function releaseControls(){
+    if(mouseButtons&2)finishRightDrag();
+    mouseButtons=0;
     keys.clear();dragging=false;
     pendingYaw=pendingPitch=0;
     vx=vz=0;
@@ -519,41 +522,70 @@
   document.addEventListener('pointerlockerror',()=>{
     if(walking&&!settings.isOpen())flash('点击画面或按住鼠标拖动环视　 Esc 设置');
   });
-  // Cancel page gestures only on the play surface. Keep text selection,
-  // clipboard shortcuts and normal menu controls available elsewhere.
+  // Own the stroke at window capture, before document-level gesture handlers.
   const playing=()=>walking&&composer.hidden&&!settings.isOpen();
-  for(const type of ['contextmenu','auxclick','dragstart','wheel']){
-    canvas.addEventListener(type,e=>{
-      if(playing()){e.preventDefault();e.stopPropagation()}
-    },{capture:true,passive:false});
+  const capture={capture:true,passive:false};
+  function consume(e){
+    if(e.cancelable)e.preventDefault();
+    e.stopImmediatePropagation();
   }
-  canvas.addEventListener('pointerdown',e=>{
-    if(!playing()||e.pointerType!=='mouse'||e.button===0)return;
-    // Keep mouse events for overlapping buttons (gather + throw).
-    if(!document.pointerLockElement)canvas.setPointerCapture(e.pointerId);
-    e.stopPropagation();
-  });
-  canvas.addEventListener('pointercancel',e=>{
-    if(e.pointerType==='mouse')releaseControls();
-  });
-  canvas.onmousedown=e=>{
-    if(!playing())return;
-    e.preventDefault();e.stopPropagation();
-    if(e.button===2&&!camera.inside&&!rest&&!lift&&!velocity)snow.input('gather',true);
-    if(e.button===0){
-      if(document.pointerLockElement===canvas){if(!camera.inside)snow.input('throw',true)}
-      else dragging=true;
+  // Native browser gestures may navigate without a cancelable DOM event.
+  // Only request confirmation during a right-button stroke and its release.
+  function confirmGestureExit(e){
+    e.preventDefault();
+    e.returnValue=true;
+  }
+  function finishRightDrag(){
+    clearTimeout(leaveTimer);
+    leaveTimer=setTimeout(()=>window.removeEventListener('beforeunload',confirmGestureExit),450);
+  }
+  function updateButtons(buttons){
+    const changed=buttons^mouseButtons;
+    mouseButtons=buttons;
+    if(changed&2){
+      if(buttons&2){
+        clearTimeout(leaveTimer);
+        window.addEventListener('beforeunload',confirmGestureExit);
+        if(!camera.inside&&!rest&&!lift&&!velocity)snow.input('gather',true);
+      }else{
+        finishRightDrag();
+        snow.input('gather',false);
+      }
     }
-  };
-  window.onmouseup=e=>{
-    if(!playing())return;
-    if(e.target===canvas)e.preventDefault();
-    if(e.button===2)snow.input('gather',false);
-    if(e.button===0){
-      if(!dragging)snow.input('throw',false);
-      dragging=false;
+    if(changed&1){
+      if(buttons&1){
+        if(document.pointerLockElement===canvas){if(!camera.inside)snow.input('throw',true)}
+        else dragging=true;
+      }else{
+        if(!dragging)snow.input('throw',false);
+        dragging=false;
+      }
     }
-  };
+  }
+  function playPointer(e){
+    if(e.pointerType!=='mouse'||!playing()||(e.target!==canvas&&!mouseButtons))return;
+    if(e.type==='pointercancel'){releaseControls();return}
+    if(e.type==='pointerdown'&&!document.pointerLockElement&&canvas.hasPointerCapture(e.pointerId)===false){
+      if(e.isTrusted)canvas.setPointerCapture(e.pointerId);
+    }
+    // Additional mouse buttons transition via pointermove while one is held.
+    // Canceling pointerdown suppresses the corresponding legacy mouse events.
+    const held=mouseButtons;
+    if(e.type!=='pointermove'||held||e.button!==-1)updateButtons(e.buttons&3);
+    if(e.type==='pointermove'){
+      if((dragging||document.pointerLockElement===canvas)&&e.timeStamp>=lockSettlesAt)
+        turn(e.movementX,e.movementY,.0016);
+      if(!held&&!mouseButtons)return;
+    }
+    consume(e);
+  }
+  for(const type of ['pointerdown','pointermove','pointerup','pointercancel'])
+    window.addEventListener(type,playPointer,capture);
+  for(const type of ['mousedown','mouseup','mousemove','contextmenu','auxclick','dragstart','wheel']){
+    window.addEventListener(type,e=>{
+      if(playing()&&(e.target===canvas||mouseButtons)&&(type!=='mousemove'||mouseButtons||e.buttons))consume(e);
+    },capture);
+  }
   canvas.onclick=()=>{if(!composer.hidden)toggleChat(false);else{music.begin();lock()}};
   function turn(dx,dy,rate){
     if(!walking||settings.isOpen()||!composer.hidden||(rest&&(rest.turn!==null||rest.leaving)))return;
@@ -575,10 +607,5 @@
     }
     pendingYaw=pendingPitch=0;
   }
-  document.addEventListener('mousemove',e=>{
-    if(!dragging&&document.pointerLockElement!==canvas)return;
-    if(e.timeStamp<lockSettlesAt)return;
-    turn(e.movementX,e.movementY,.0016);
-  });
   canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();leave();error('图形设备连接中断，请刷新页面。')});
 })();
