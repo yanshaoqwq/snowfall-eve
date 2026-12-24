@@ -93,6 +93,7 @@ function visitors(camera,receive,sync=()=>{},seatTaken=()=>{},notice=()=>{},onCh
         present.set(pose.id,{...pose,goal:pose,walk:0,phase:0,throwTime:0});
       }else{
         p.goal=pose;
+        if(p.held!==pose.held)p.appleMotion=pose.appleMotion;
         p.nickname=pose.nickname;p.meeting=pose.meeting;p.wave=pose.wave;
         p.marks=pose.marks;
         p.seat=pose.seat;p.seatYaw=pose.seatYaw;p.lieYaw=pose.lieYaw;
@@ -127,6 +128,7 @@ function visitors(camera,receive,sync=()=>{},seatTaken=()=>{},notice=()=>{},onCh
       const msg=JSON.parse(data);
       if(msg.type==='mail')onMail(msg);
       if(msg.type==='apple'){
+        if(self.held!==msg.held)self.appleMotion=msg.event;
         self.held=msg.held;
         onApple(msg);
       }
@@ -194,6 +196,7 @@ function visitors(camera,receive,sync=()=>{},seatTaken=()=>{},notice=()=>{},onCh
     if(move())post({type:'snow',...shot});
   }
   function resetCarry(){
+    self.appleMotion=undefined;
     self.held=self.fruit=false;
     self.carry=0;
   }
@@ -202,6 +205,14 @@ function visitors(camera,receive,sync=()=>{},seatTaken=()=>{},notice=()=>{},onCh
     if(p.held)p.fruit=p.held;
     p.carry=Math.max(0,Math.min(1,(p.carry||0)+dt*(p.held?1/.58:-1/.46)));
     if(!p.carry)p.fruit=false;
+    if(p.appleMotion==='left'||p.appleMotion==='taken'){
+      const body=p===self?camera:p;
+      const dx=peaceBasket.x-body.x,dz=peaceBasket.z-body.z;
+      const forward=dx*Math.sin(body.yaw)-dz*Math.cos(body.yaw);
+      const across=dx*Math.cos(body.yaw)+dz*Math.sin(body.yaw);
+      p.atBasket=forward>0&&forward<1.55&&Math.abs(across)<.55;
+    }
+    if(!p.carry||p.carry===1)p.appleMotion=undefined;
     p.time=(p.time||0)+dt;
     if(p===self)p.wave=Math.max(0,(p.wave||0)-dt);
     p.walk+=f*(Math.min(1,travel/Math.max(.001,dt*2))-p.walk);

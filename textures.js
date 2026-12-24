@@ -164,9 +164,22 @@ function winterAtlas(){
       rect(36,405,440,60,'#314457');rect(49,412,408,42,'#132134');
     }
     if(i===13){
-      rect(0,0,512,512,'#214b73');g.strokeStyle='#cddbe5';g.lineWidth=7;g.strokeRect(8,9,495,494);
-      g.scale(1,2.65);letters('教 会 通 り',256,89,82,'#edf5f8');
-      letters('Kyokai-dori',256,153,46,'#fff');
+      // Six horizontal strips share the road sign tile. Leave a bleed around
+      // each sign so the next row doesn't leak into the bevel at a distance.
+      const boards=[['教 会 通 り','KYOKAI-DORI','#214b73'],['星 の 鐘','SEVEN BELLS','#20395b'],
+        ['贈 り 物','RIBBONS & GIFTS','#265542'],['冬 の パ ン','WINTER BAKERY','#803631'],
+        ['雪 灯 り 珈 琲','COCOA & COFFEE','#532d33'],['も み の 木','FOREST ORNAMENTS','#204849']];
+      boards.forEach(([name,sub,color],j)=>{
+        const y=j*85,ink=j?'#ffe6ad':'#e7f6ff';
+        rect(0,y,512,86,color);
+        rect(18,y+6,476,1.6,ink);rect(18,y+77,476,1.6,ink);
+        g.save();g.scale(1.55,1);
+        letters(name,165,y+46,39,ink);letters(sub,165,y+69,17,ink);
+        g.restore();
+        for(const x of [35,477]){
+          rect(x-1,y+31,2,22,ink);rect(x-9,y+41,18,2,ink);circle(x,y+42,4,ink);
+        }
+      });
     }
     if(i===15){
       rect(0,0,512,512,'#802d39');
