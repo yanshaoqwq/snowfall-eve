@@ -21,7 +21,6 @@ function createBells({camera,flash,send}){
   function level(){
     volume=Number(slider.value)/100;
     document.querySelector('#bellValue').value=slider.value+'%';
-    document.querySelector('#tryBell').disabled=!volume;
     if(!volume)hush();
     if(output)output.gain.value=volume;
     for(const sound of chimes)if(sound)sound.volume=volume;
@@ -29,9 +28,6 @@ function createBells({camera,flash,send}){
   if(slider?.addEventListener){
     try{slider.value=localStorage.getItem('eve.bellVolume')??45}catch{}
     level();
-    const preview=document.querySelector('#tryBell');
-    preview.onpointerenter=preview.onfocus=prepare;
-    preview.onclick=()=>ring(4);
     slider.addEventListener('input',()=>{
       level();
       try{localStorage.setItem('eve.bellVolume',slider.value)}catch{}
