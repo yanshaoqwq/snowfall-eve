@@ -113,6 +113,17 @@ export function createTown(clients,{roomSize=24,publicSquare=false}={}){
       if(p.type==='activity')return activity(socket,p.name,p.payload);
       const now=Date.now();
       const pose=socket.pose;
+      if(p.type==='chat'&&pose){
+        if(typeof p.text!=='string'||now<(socket.chatAt||0))return;
+        const text=Array.from(p.text.normalize('NFC').replace(/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/gu,' ').trim()).slice(0,100).join('');
+        if(!text)return;
+        socket.chatAt=now+1100;
+        const data=JSON.stringify({type:'chat',id:socket.id,name:pose.nickname||'旅人'+socket.id,text});
+        for(const other of socket.room.members){
+          if(other.readyState===1&&!(other.bufferedAmount>32768))other.send(data);
+        }
+        return;
+      }
       if(p.type==='mark'&&pose)return mark(socket,p,now);
       if(p.type==='wave'&&pose){
         if(now>=(socket.waveUntil||0))socket.waveUntil=now+1700;

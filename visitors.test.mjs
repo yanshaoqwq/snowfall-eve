@@ -268,3 +268,17 @@ test('public square keeps all visitors on the same map and ignores room switches
   clients.delete(b);b.depart();hub.tick();
   assert.equal(a.messages.findLast(m=>m.type==='guests').guests.length,0);
 });
+
+test('chat uses the server identity, limits spam and stays in the current room',async t=>{
+  const {player,advance}=await town(t);
+  const a=await player(0,0,1,1),b=await player(1,0,1,1),c=await player(0,0,1,2);
+  a.post({type:'move',scene:1,x:0,y:1.62,z:0,yaw:0,nickname:'小雪'});
+  a.post({type:'chat',name:'伪造',id:9,text:'  你好\u202e  '});
+  a.post({type:'chat',text:'重复发送'});
+  await until(()=>a.chat&&b.chat);
+  assert.deepEqual(b.chat,{type:'chat',name:'小雪',id:a.id,text:'你好'});
+  advance(1300);
+  a.post({type:'chat',text:'❄'.repeat(130)});
+  await until(()=>b.chat.text.length===100);
+  assert.equal(c.chat,undefined);
+});

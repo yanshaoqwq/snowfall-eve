@@ -2,7 +2,7 @@
 
 // Render winter coats and hats in the world mesh so nearby walls occlude
 // other visitors. Positions are interpolated between server snapshots.
-function visitors(camera,receive,sync=()=>{},seatTaken=()=>{},notice=()=>{}){
+function visitors(camera,receive,sync=()=>{},seatTaken=()=>{},notice=()=>{},onChat=()=>{},onRoomChange=()=>{}){
   const solo=typeof soloActivities==='function'?soloActivities(sync):null;
   const square=solo&&location.origin==='https://yanshaoqwq.github.io';
   let ws,scene,timer,sendIn=0,retries=0,localGame=false;
@@ -29,6 +29,7 @@ function visitors(camera,receive,sync=()=>{},seatTaken=()=>{},notice=()=>{}){
       return;
     }
     if(room!==current){
+      onRoomChange();
       offline();
       room=current;
       move();
@@ -111,6 +112,7 @@ function visitors(camera,receive,sync=()=>{},seatTaken=()=>{},notice=()=>{}){
     socket.onmessage=({data})=>{
       if(socket!==ws)return;
       const msg=JSON.parse(data);
+      if(msg.type==='chat')onChat(msg,msg.id===self.id);
       if(msg.type==='rooms')rooms(msg);
       if(msg.type==='full')notice(msg.id+' 号房已满');
       if(msg.scene!==undefined&&msg.scene!==scene)return;
@@ -204,5 +206,5 @@ function visitors(camera,receive,sync=()=>{},seatTaken=()=>{},notice=()=>{}){
     for(const p of present.values())guestTargets(p,'guest:'+p.id,all);
     return all;
   }
-  return {enter,clear,wave,update,throwBall,mark,send,paintSelf,targets,people:()=>present.values()};
+  return {enter,clear,wave,chat:text=>post({type:'chat',text}),update,throwBall,mark,send,paintSelf,targets,people:()=>present.values()};
 }

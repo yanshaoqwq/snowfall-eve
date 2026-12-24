@@ -33,7 +33,7 @@
   }});
   const actors=World.movingObjects();
   const activities=createActivities({camera,flash,send:(name,payload)=>company.send(name,payload)});
-  const company=visitors(camera,(shot,id)=>snow.receive(shot,id),activities.sync,seatTaken,flash);
+  const company=visitors(camera,(shot,id)=>snow.receive(shot,id),activities.sync,seatTaken,flash,displayMessage,clearChat);
   actors.paintSelf=g=>company.paintSelf(g);
   const map=streetMap(camera,company);
   const snow=createSnowplay({
@@ -58,6 +58,61 @@
     vx=vz=0;
     snow.releaseControls();map.show(false);
   }
+  const chat=$('#chat'),chatButton=$('#chatButton'),composer=$('#composer'),chatInput=$('#chatInput');
+  const messages=$('#messages'),feedback=$('#chatStatus'),mute=$('#chatMute');
+  let muted=false,chatAt=0,hideMessages;
+  function clearChat(){
+    clearTimeout(hideMessages);
+    chat.classList.remove('recent');
+    messages.replaceChildren();chatInput.value='';
+  }
+  function displayMessage({id,name,text},mine){
+    if(muted&&!mine)return;
+    const line=document.createElement('p'),author=document.createElement('b');
+    author.textContent=mine?'我':name==='旅人'+id?name:name+' · '+id;
+    line.append(author,document.createTextNode(text));
+    messages.append(line);
+    while(messages.childElementCount>30)messages.firstChild.remove();
+    clearTimeout(hideMessages);
+    chat.classList.add('recent');
+    messages.scrollTop=messages.scrollHeight;
+    hideMessages=setTimeout(()=>chat.classList.remove('recent'),6500);
+  }
+  function toggleChat(show,resume=true){
+    if(show){
+      if(!walking||settings.isOpen())return;
+      releaseControls();
+      composer.hidden=false;
+      if(document.pointerLockElement)document.exitPointerLock();
+      chatInput.focus({preventScroll:true});
+      messages.scrollTop=messages.scrollHeight;
+    }else{
+      composer.hidden=true;
+      feedback.textContent='';
+      if(resume){canvas.focus();lock()}
+    }
+    chatButton.setAttribute('aria-expanded',String(show));
+  }
+  chatButton.onclick=()=>toggleChat(true);
+  $('#chatClose').onclick=()=>toggleChat(false);
+  mute.onclick=()=>{
+    muted=!muted;
+    mute.textContent=muted?'显示消息':'屏蔽消息';
+    mute.setAttribute('aria-pressed',String(muted));
+    if(muted)messages.replaceChildren();
+    chatInput.focus();
+  };
+  composer.onsubmit=e=>{
+    e.preventDefault();
+    const text=chatInput.value.trim();
+    if(!text){toggleChat(false);return}
+    if(performance.now()<chatAt){feedback.textContent='稍等一下再发';return}
+    if(!company.chat(text)){feedback.textContent='尚未连接，消息未发送';return}
+    chatAt=performance.now()+1200;
+    chatInput.value='';
+    toggleChat(false);
+  };
+
   function openSettings(){
     releaseControls();
     settings.open(walking);
@@ -268,6 +323,7 @@
     if(!walking)return;
     delete camera.inside;releaseRoom();
     walking=dragging=false;
+    toggleChat(false,false);clearChat();
     ambient.stop();
     company.clear();
     if(document.pointerLockElement)document.exitPointerLock();
@@ -361,7 +417,7 @@
       }
       camera.quality=settings.quality();
       camera.visibility=settings.visibility();
-      pad.update({walking,scene:avenueMap.id,indoors:!!camera.inside,menu:settings.isOpen(),seated:!!rest&&!rest.leaving,game:activities.active()});
+      pad.update({walking,scene:avenueMap.id,indoors:!!camera.inside,menu:settings.isOpen()||!composer.hidden,seated:!!rest&&!rest.leaving,game:activities.active()});
       studio.update(elapsed,settings.isOpen());
       device.render(camera,elapsed,actors);
     }
@@ -382,6 +438,14 @@
   $('#enterButton').onclick=()=>enter();
   function keyDown(e){
     if(settings.isOpen())return;
+    if(!composer.hidden){
+      if(e.repeat&&e.code==='Enter'&&!e.isComposing)e.preventDefault();
+      if(e.code==='Escape'&&!e.isComposing){e.preventDefault();toggleChat(false)}
+      return;
+    }
+    if(walking&&!e.isComposing&&(e.code==='Enter'||e.code==='NumpadEnter')){
+      e.preventDefault();if(!e.repeat)toggleChat(true);return;
+    }
     if(e.code==='Escape'){e.preventDefault();if(!e.repeat)openSettings();return}
     if(music.key(e))return;
     if(!walking){
@@ -427,7 +491,7 @@
   }
   function keyUp(e){
     keys.delete(e.code);
-    if(!walking)return;
+    if(!walking||!composer.hidden)return;
     if(e.code==='Tab')map.show(false);
     if(activities.key(e.code,false))return;
     if(e.code==='KeyE'||e.code==='KeyQ')snow.input(e.code==='KeyE'?'gather':'throw',false);
@@ -438,14 +502,14 @@
   window.addEventListener('pagehide',()=>{ambient.stop();company.clear()});
   window.addEventListener('pageshow',e=>{if(e.persisted&&walking)company.enter(avenueMap.id)});
   document.addEventListener('pointerlockchange',()=>{
-    if(!document.pointerLockElement&&walking&&!settings.isOpen())openSettings();
+    if(!document.pointerLockElement&&walking&&composer.hidden&&!settings.isOpen())openSettings();
   });
   document.addEventListener('pointerlockerror',()=>{
     if(walking&&!settings.isOpen())flash('点击画面或按住鼠标拖动环视　 Esc 设置');
   });
   canvas.oncontextmenu=e=>e.preventDefault();
   canvas.onmousedown=e=>{
-    if(!walking||settings.isOpen())return;
+    if(!walking||settings.isOpen()||!composer.hidden)return;
     if(!camera.inside&&e.button===2&&!rest&&!lift&&!velocity)snow.input('gather',true);
     if(e.button===0){
       if(document.pointerLockElement===canvas){if(!camera.inside)snow.input('throw',true)}
@@ -453,13 +517,14 @@
     }
   };
   window.onmouseup=e=>{
+    if(!composer.hidden)return;
     if(walking&&e.button===2)snow.input('gather',false);
     if(walking&&e.button===0&&!dragging)snow.input('throw',false);
     dragging=false;
   };
-  canvas.onclick=()=>{music.begin();lock()};
+  canvas.onclick=()=>{if(!composer.hidden)toggleChat(false);else{music.begin();lock()}};
   function turn(dx,dy,rate){
-    if(!walking||settings.isOpen()||(rest&&(rest.turn!==null||rest.leaving)))return;
+    if(!walking||settings.isOpen()||!composer.hidden||(rest&&(rest.turn!==null||rest.leaving)))return;
     const gain=settings.sensitivity()*rate;
     // Limit the queued angle so a fast swipe cannot keep turning after release.
     pendingYaw=Math.max(-.39,Math.min(.39,pendingYaw+dx*gain));
