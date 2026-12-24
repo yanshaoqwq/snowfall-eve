@@ -69,7 +69,8 @@ function mouseLook(turn){
   const actors=World.movingObjects();
   const activities=createActivities({camera,flash,send:(name,payload)=>company.send(name,payload)});
   const relay=starWalk(camera,id=>company.relay(id),flash);
-  const company=visitors(camera,(shot,id)=>snow.receive(shot,id),activities.sync,seatTaken,flash,displayMessage,clearChat,relay.sync);
+  const voice=nearbyVoice(camera,flash,'./voice-input.js?v=01086d4e90da');
+  const company=visitors(camera,(shot,id)=>snow.receive(shot,id),activities.sync,seatTaken,flash,displayMessage,clearChat,relay.sync,voice);
   actors.paintSelf=company.paintSelf;
   const map=streetMap(camera,company,relay);
   const snow=createSnowplay({
@@ -90,6 +91,7 @@ function mouseLook(turn){
   }
   let mouseButtons=0,leaveTimer;
   function releaseControls(){
+    voice.stop();
     if(mouseButtons&2)finishRightDrag();
     mouseButtons=0;
     keys.clear();dragging=false;
@@ -597,6 +599,7 @@ function mouseLook(turn){
     }else{
       if(e.code==='Tab'){map.show(true);return}
       if(e.repeat)return;
+      if(e.code==='KeyV'){voice.press();return}
       if(e.code==='KeyZ'){
         if(rest?.leaving)return;
         if(rest?.lying)rise();
@@ -645,6 +648,7 @@ function mouseLook(turn){
     }
   }
   function keyUp(e){
+    if(e.code==='KeyV')voice.release();
     keys.delete(e.code);
     if(!walking||!composer.hidden||settings.isOpen())return;
     e.preventDefault?.();

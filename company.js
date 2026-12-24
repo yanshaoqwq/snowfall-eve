@@ -2,7 +2,7 @@
 
 // Render winter coats and hats in the world mesh so nearby walls occlude
 // other visitors. Positions are interpolated between server snapshots.
-function visitors(camera,receive,sync=()=>{},seatTaken=()=>{},notice=()=>{},onChat=()=>{},onRoomChange=()=>{},onRelay=()=>{}){
+function visitors(camera,receive,sync=()=>{},seatTaken=()=>{},notice=()=>{},onChat=()=>{},onRoomChange=()=>{},onRelay=()=>{},voice){
   const solo=typeof soloActivities==='function'?soloActivities(sync):null;
   const square=solo&&location.origin==='https://yanshaoqwq.github.io';
   let ws,scene,timer,sendIn=0,retries=0,localGame=false;
@@ -20,7 +20,10 @@ function visitors(camera,receive,sync=()=>{},seatTaken=()=>{},notice=()=>{},onCh
       if(!post({type:'room',id:Number(picker.value)}))room=Number(picker.value);
     };
   }
-  function rooms({current,capacity,list}){
+  function rooms({current,capacity,list,voice:version}){
+    voice?.connect(version===1,current,frame=>{
+      if(ws?.readyState===1&&ws.bufferedAmount<2048)ws.send(frame);
+    });
     if(square){
       const n=list[0]?.[1]||1;
       count.textContent='公共街区 · '+n+' / '+capacity+' 人';
@@ -61,7 +64,7 @@ function visitors(camera,receive,sync=()=>{},seatTaken=()=>{},notice=()=>{},onCh
     return true;
   }
   function move(){
-    return post({type:'move',scene,x:camera.x,y:camera.y,z:camera.z,yaw:camera.yaw,pitch:camera.pitch,
+    return post({type:'move',scene,x:camera.x,y:camera.y,z:camera.z,yaw:camera.yaw,pitch:camera.pitch,listen:voice?.listening(),
       look:camera.look,hair:camera.hair,nickname:camera.nickname,meeting:camera.meeting,seat:camera.seat,seatYaw:camera.seatYaw,
       lieYaw:camera.lieYaw,other:camera.other,support:camera.support,lean:camera.lean});
   }
@@ -110,9 +113,11 @@ function visitors(camera,receive,sync=()=>{},seatTaken=()=>{},notice=()=>{},onCh
     if(room&&!square)url.searchParams.set('room',room);
     if(count)count.textContent='连接中…';
     const socket=ws=new WebSocket(url);
+    socket.binaryType='arraybuffer';
     socket.onopen=()=>{if(socket===ws)move()};
     socket.onmessage=({data})=>{
       if(socket!==ws)return;
+      if(typeof data!=='string')return voice?.receive(data,present);
       const msg=JSON.parse(data);
       if(msg.type==='relay')onRelay(msg.state,msg.now);
       if(msg.type==='chat')onChat(msg,msg.id===self.id);
@@ -133,6 +138,7 @@ function visitors(camera,receive,sync=()=>{},seatTaken=()=>{},notice=()=>{},onCh
     };
     socket.onclose=()=>{
       if(socket===ws){
+        voice?.disconnect();
         onRelay(null);
         if(!localGame)offline();
         else present.clear();
@@ -143,6 +149,7 @@ function visitors(camera,receive,sync=()=>{},seatTaken=()=>{},notice=()=>{},onCh
     };
   }
   function clear(){
+    voice?.disconnect();
     solo?.clear();localGame=false;retries=0;
     clearTimeout(timer);
     ws?.close();ws=null;
@@ -187,6 +194,7 @@ function visitors(camera,receive,sync=()=>{},seatTaken=()=>{},notice=()=>{},onCh
     paintGuest(g,body,2,firstPerson);
   }
   function update(dt,g){
+    voice?.update(present);
     solo?.update(dt);
     sendIn-=dt;
     if(sendIn<=0){move();sendIn=.073}
