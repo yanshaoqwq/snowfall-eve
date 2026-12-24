@@ -207,3 +207,107 @@ function soundtrack(flash){
     return true;
   }};
 }
+
+// The soundscape is generated locally after a user gesture. No microphone,
+// extra downloads or audio work on the title screen.
+function winterAmbience(camera){
+  const slider=document.querySelector('#ambience'),label=document.querySelector('#ambienceValue');
+  const courtyard=[[-7.68,-63],[8.73,-83],[-8.19,38],[-51,-9.3]];
+  const fireplace=[[-4.05,-1.9]];
+  let volume,stage,nextPop=0,nextMix=0;
+  try{slider.value=localStorage.getItem('eve.ambience')??35}catch{}
+  function adjust(){
+    label.value=slider.value+'%';
+    volume=Number(slider.value)/100;
+    if(!volume)stop();
+    else if(stage)stage.master.gain.setTargetAtTime(volume,stage.ctx.currentTime,.04);
+  }
+  slider.oninput=()=>{
+    adjust();
+    try{localStorage.setItem('eve.ambience',slider.value)}catch{}
+  };
+  adjust();
+  function stop(){
+    if(!stage)return;
+    const {ctx,master,wind,fire}=stage;
+    master.gain.setTargetAtTime(0,ctx.currentTime,.012);
+    wind.src.stop(ctx.currentTime+.08);
+    fire.src.stop(ctx.currentTime+.08);
+    stage=null;
+  }
+  document.addEventListener('visibilitychange',()=>{if(document.hidden)stop()});
+  function start(ctx){
+    const master=ctx.createGain();
+    master.gain.value=volume;
+    master.connect(ctx.destination);
+    const noise=ctx.createBuffer(1,ctx.sampleRate*2,ctx.sampleRate);
+    const samples=noise.getChannelData(0);
+    for(let i=0;i<samples.length;i++)samples[i]=Math.random()*2-1;
+    function layer(freq,speed){
+      const src=ctx.createBufferSource(),filter=ctx.createBiquadFilter(),level=ctx.createGain();
+      const pan=ctx.createStereoPanner?.();
+      src.buffer=noise;src.loop=true;src.playbackRate.value=speed;
+      filter.type='lowpass';filter.frequency.value=freq;
+      level.gain.value=0;
+      src.connect(filter).connect(level).connect(pan||master);
+      if(pan)pan.connect(master);
+      src.start();
+      return {src,level,filter,pan};
+    }
+    stage={ctx,master,noise,wind:layer(290,.78),fire:layer(660,1.14)};
+    nextMix=nextPop=0;
+  }
+  function burst(freq,duration,amount,pan,rate=1,delay=0){
+    const {ctx,master,noise}=stage;
+    const src=ctx.createBufferSource(),filter=ctx.createBiquadFilter(),env=ctx.createGain();
+    src.buffer=noise;src.playbackRate.value=rate;
+    filter.type='bandpass';filter.Q.value=.74;filter.frequency.value=freq;
+    const t=ctx.currentTime+delay;
+    env.gain.setValueAtTime(.00001,t);
+    env.gain.linearRampToValueAtTime(amount,t+Math.min(.014,duration*.14));
+    env.gain.exponentialRampToValueAtTime(.00001,t+duration);
+    src.connect(filter).connect(env).connect(pan||master);
+    src.start(t,Math.random());src.stop(t+duration);
+  }
+  function update(){
+    const ctx=townAudio;
+    if(!volume||!ctx||ctx.state!=='running')return;
+    if(!stage||stage.ctx!==ctx)start(ctx);
+    const now=ctx.currentTime;
+    if(now<nextMix)return;
+    nextMix=now+.07;
+    const {wind,fire}=stage;
+    const inside=camera.inside?.id;
+    const gust=.5+.32*Math.sin(now*.61)+.18*Math.sin(now*1.44+.5);
+    wind.level.gain.setTargetAtTime((.026+.038*gust)*(inside ? .105 : 1),now,.38);
+    wind.filter.frequency.setTargetAtTime(inside?150:240+270*gust,now,.5);
+    let distance=12,pan=0;
+    const fires=inside===3?fireplace:inside?[]:courtyard;
+    for(const [x,z] of fires){
+      const dx=x-camera.x,dz=z-camera.z,d=Math.hypot(dx,dz);
+      if(d>=distance)continue;
+      distance=d;
+      pan=(dx*Math.cos(camera.yaw)+dz*Math.sin(camera.yaw))/Math.max(1,d);
+    }
+    const strength=Math.max(0,1-distance/10)**2;
+    fire.pan?.pan.setTargetAtTime(.89*pan,now,.07);
+    fire.level.gain.setTargetAtTime(strength*(.124+.012*Math.sin(now*6.17)),now,.14);
+    if(strength>.02&&now>=nextPop){
+      nextPop=now+.084+Math.random()**2*.46;
+      burst(1050+Math.random()*2800,.035+Math.random()*.095,strength*(.064+.12*Math.random()),fire.pan);
+    }
+  }
+  function step(speed){
+    if(!stage||!volume||document.hidden||stage.ctx.state!=='running')return;
+    const gain=Math.min(1,.23+speed*.17);
+    const {x,z,inside}=camera;
+    const road=Math.min(Math.abs(x)+(z< -135?12:0),Math.abs(Math.abs(x)-119),Math.abs(z),Math.abs(z+104),Math.abs(z-108))<4.9&&!(z>183&&Math.abs(x)<54);
+    const rate=.92+Math.random()*.16;
+    burst((inside?178:road?260:350)*rate,.166,gain*.43,null,rate);
+    if(!inside){
+      burst((road?2740:1540)*rate,road ? .099 : .24,gain*(road ? .089 : .149),null,rate,.022);
+      if(!road)burst(3170*rate,.14,.071*gain,null,rate,.079);
+    }
+  }
+  return {update,step,stop};
+}

@@ -26,6 +26,7 @@
   let walking=false, slide, device, elapsed=0, dragging=false;
   let previous=0, tipTimer;
   const music=soundtrack(flash);
+  const ambient=winterAmbience(camera);
   const studio=wardrobe(camera);
   const settings=createSettings({music,flash,leave,resume(){
     if(walking){canvas.focus();lock()}
@@ -124,7 +125,7 @@
     outside={slide,seats,pose:[camera.x,camera.z,camera.yaw+Math.PI,0]};
     camera.inside=door;
     slide=prepared.slide;seats=prepared.seats;
-    home([0,3.42,0,door.id===5?.052:-.08]);
+    home([0,3.42,0,door.id===5 ? .052 : -.08]);
     company.enter(door.id);
     flash(door.name+' · 回到门边'+(touch?'点出门':'按 F 出门'));
   }
@@ -243,6 +244,7 @@
     if(!walking)return;
     exitRoom(false);releaseRoom();
     walking=dragging=false;
+    ambient.stop();
     company.clear();
     if(document.pointerLockElement)document.exitPointerLock();
     app.classList.remove('walking');
@@ -295,8 +297,9 @@
     const height=-gait.rise*Math.cos(2*phase);
     camera.bob+=(height*weight-camera.bob)*blend;
     pace=next%1;
-    if(next>=1&&!camera.inside){
-      device.stamp(camera.x,camera.z,Math.atan2(camera.x-x,z-camera.z),foot);
+    if(next>=1){
+      ambient.step(moved/dt);
+      if(!camera.inside)device.stamp(camera.x,camera.z,Math.atan2(camera.x-x,z-camera.z),foot);
       foot=-foot;
     }
   }
@@ -311,6 +314,7 @@
         if(rest)sitting(dt);
         else move(dt);
         breathe(dt,Math.hypot(camera.x-x,camera.z-z));
+        ambient.update();
         const door=doorway();
         const action=rest||lift||velocity||snow.scooping()||activities.active()||settings.isOpen()?''
           :door?(camera.inside?'出门':'进入'+door.name):closestSeat()?'坐下':'';
@@ -400,7 +404,7 @@
   window.addEventListener('keydown',keyDown);
   window.addEventListener('keyup',keyUp);
   window.addEventListener('blur',releaseControls);
-  window.addEventListener('pagehide',()=>company.clear());
+  window.addEventListener('pagehide',()=>{ambient.stop();company.clear()});
   window.addEventListener('pageshow',e=>{if(e.persisted&&walking)company.enter(camera.inside?.id??avenueMap.id)});
   document.addEventListener('pointerlockchange',()=>{
     if(!document.pointerLockElement&&walking&&!settings.isOpen())openSettings();
