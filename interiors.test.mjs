@@ -25,7 +25,7 @@ function models(kind){
   return {items};
 }
 
-for(const [id,name,seats,depth] of [[4,'cafe',18,27.66],[15,'books',10,20.66],[3,'home',4],[4,'cafe',6],[5,'church',32],[100,'clock',16],[10,'books',2],[8,'toys',1],[9,'inn',2],[11,'tea',8],[18,'gifts',2],[17,'bakery',4],[31,'flowers',3]]){
+for(const [id,name,seats,depth] of [[4,'cafe',18,27.66],[15,'books',2,20.66],[3,'home',4],[4,'cafe',6],[5,'church',32],[100,'clock',16],[10,'books',2],[8,'toys',1],[9,'inn',2],[11,'tea',8],[18,'gifts',2],[17,'bakery',4],[31,'flowers',3]]){
   test(name+(depth?' at depth '+depth:'')+' has usable seats, a walkable entrance, and finite geometry',()=>{
     const door=depth?{length:1,back:depth}:null;
     const room=furnish(id,name,models(name),door);
@@ -73,6 +73,34 @@ for(const [id,name,seats,depth] of [[4,'cafe',18,27.66],[15,'books',10,20.66],[3
   });
 }
 
+test('bookshops have wall shelves, low displays and a return route from every window desk',()=>{
+  const {roomSurface,streetPoint}=runInNewContext(source+'\n'+readFileSync('collision.js','utf8')+'\n({roomSurface,streetPoint})',{document});
+  for(const [id,left,right,back,width] of [[33,-4.18,4.18,31.44,.836],[65,-16.555,12.805,31.44,1],[101,-8.43,4.93,13.44,.986],[15,-9.013,6.347,20.66,1]]){
+    const d={id,kind:'books',left,right,back,width,length:1,depth:back-.66,x:0,z:0,nx:0,nz:1,angle:0};
+    const m=furnish(id,'books',models('books'),d);
+    const {solve,seats,canReach}=roomSurface(d,m);
+    const p={x:0,z:3.46};
+    const go=(x,z)=>{
+      solve(p,x-p.x,z-p.z);
+      assert.ok(Math.hypot(p.x-x,p.z-z)<.01,JSON.stringify({id,x,z,p}));
+    };
+    assert.ok(m.obstacles.some(o=>o[4]===1.36));
+    for(const [l,,r,,height] of m.obstacles){
+      if(height===2.36)assert.ok(l<left/width+.1||r>right/width-.1);
+    }
+    for(const chair of m.seats){
+      assert.equal(chair.yaw,0);
+      assert.ok(chair.z<6-back+2.7);
+      assert.ok(m.obstacles.some(([l,k,r,f,h])=>h===.82&&chair.x>l&&chair.x<r&&chair.z>f&&chair.z-f<.6));
+      const aisle=chair.z+1.06;
+      go(0,aisle);go(chair.x,aisle);
+      assert.ok(canReach(streetPoint(d,p.x,p.z),seats[chair.id]));
+      assert.ok(!canReach(streetPoint(d,p.x,6-back+.49),seats[chair.id]));
+      go(0,aisle);go(0,1.5);go(0,3.46);
+    }
+  }
+});
+
 test('a wide off-centre shop meets both walls without exposing wood beyond the storefront',()=>{
   const door={back:21.66,depth:21,length:1,width:1,left:-10.81,right:8.18};
   const room=furnish(8,'toys',models('toys'),door);
@@ -111,11 +139,30 @@ test('apartment stairs reach all ten floors and return via both halves of every 
   const {roomSurface,walkThrough,roomPoint,streetPoint,canRecline}=runInNewContext(source+'\n'+
     readFileSync('collision.js','utf8')+'\n({roomSurface,walkThrough,roomPoint,streetPoint,canRecline})',{document});
   const room=roomSurface(d,model),camera={inside:d,level:0,base:0,yaw:0,...streetPoint(d,0,3.5)};
+  const {doors}=room.tower;
+  const peer=(level,x,z)=>({level,base:d.levels[level],...streetPoint(d,x,z)});
+  const hall=peer(1,-4.7,-9.4),inside=peer(1,-7,-9.4);
+  assert.equal(doors.floors[1].slide.length,3);
+  doors.update(.5,hall,[]);
+  assert.equal(doors.floors[1].slide[0],0);
+  assert.equal(room.canReach(hall,inside),false);
+  const closed={...hall,inside:d};
+  walkThrough(closed,inside.x-hall.x,inside.z-hall.z,noop,room,true);
+  assert.ok(roomPoint(d,closed).x> -5.72,'closed door stops a sprint');
+  doors.update(.3,hall,[peer(1,-6,-9.4)]);
+  assert.ok(room.canReach(hall,inside));
+  assert.equal(canRecline({...hall,inside:d,yaw:-Math.PI},noop,room),false,'no sleeping across a doorway');
+  assert.equal(doors.floors[2].slide[0],0);
+  assert.equal(doors.floors[1].slide[1],0);
+  for(let i=0;i<12;i++)doors.update(.1,hall,[]);
+  assert.equal(room.canReach(hall,inside),false);
+  assert.equal(room.canReach(peer(1,1.32,-14.9),peer(1,1.32,-16.7)),false);
   const walk=(x,z)=>{
     const target=streetPoint(d,x,z);
     const n=Math.ceil(Math.hypot(target.x-camera.x,target.z-camera.z)/.054)||1;
     for(let i=n;i>0;i--){
       const height=camera.base;
+      doors.update(.054/2.6,camera,[]);
       walkThrough(camera,(target.x-camera.x)/i,(target.z-camera.z)/i,noop,room,true);
       assert.ok(Math.abs(camera.base-height)<.04,'abrupt stair height');
     }

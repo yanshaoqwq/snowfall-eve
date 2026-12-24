@@ -179,6 +179,7 @@ function renderer(canvas) {
     attribute vec3 tex;
     uniform float attributeScale;
     uniform float slideDoor;
+    uniform vec3 roomSlides;
     uniform vec2 hinge;
     varying float doorLeaf;
     varying vec3 world, col, N, tile;
@@ -188,6 +189,10 @@ function renderer(canvas) {
       tile=tex*attributeScale;
       doorLeaf=0.;
       N=normal;
+      if(storey>0. && tile.z==0. && abs(tile.y)>1.5){
+        float gap=abs(tile.y)<2.5?roomSlides.x:(abs(tile.y)<3.5?roomSlides.y:roomSlides.z);
+        world.xz+=vec2(1.-tile.x,tile.x)*sign(tile.y)*gap;
+      }
       if(abs(tile.x)>1.01 && tile.z>=0. && tile.z<3.5){
         float dir=sign(tile.x);
         tile.x-=dir*2.;
@@ -204,7 +209,7 @@ function renderer(canvas) {
           }else world.xz+=vec2(n.y,-n.x)*dir*slideDoor+n*min(.38,slideDoor*.85);
         }
       }
-      vec3 point=roomScale.x>0.?placed(pos):world;
+      vec3 point=roomScale.x>0.?placed(world):world;
       gl_Position=project(view*(point-eye));
     }
   `;
@@ -532,18 +537,28 @@ function renderer(canvas) {
           vec2 p=world.xz;
           vec2 lamp=vec2(abs(p.x)-(interior>4.5?3.35:2.84),mod(p.y,3.)-1.5);
           float warmth=.40/(1.+dot(lamp,lamp)*.59);
-          float windowLight=1.-smoothstep(0.,4.8,storey>0.?5.32-p.y:p.y+floorDepth-6.);
+          // Slabs and runners are in the shell, while furniture and rugs
+          // use a per-storey transform. Both sample the same shadow map.
+          bool tower=interior<3.5 && highRise>0.;
+          float height=world.y+storey;
+          float level=tower&&height>3.99?1.+floor((height-3.99)/3.12):0.;
+          float localY=height-(level>0.?4.05+3.12*(level-1.):0.);
+          float windowLight=1.-smoothstep(0.,4.8,level>0.?5.32-p.y:p.y+floorDepth-6.);
           vec2 roomHalf=vec2((roomSides.y-roomSides.x)*.5,floorDepth*.5);
           vec2 centered=p+vec2(-.5*(roomSides.x+roomSides.y),roomHalf.y-6.);
           vec2 wall=roomHalf-abs(centered);
           float rim=1.-smoothstep(.0,.75,min(wall.x,wall.y));
           float shade=.77+.17*N.y+.065*N.z+.055*N.x;
-          float ao=(1.-.16*rim)*(.82+.18*smoothstep(.0,.43,world.y));
+          float ao=(1.-.16*rim)*(.82+.18*smoothstep(.0,.43,localY));
           vec3 light=vec3(1.06,.94,.86)+vec3(1.,.68,.34)*warmth;
           light+=vec3(.08,.21,.37)*windowLight;
-          if(interior<3.5&&storey==0.){
+          if(interior<3.5&&level==0.){
             vec3 fire=world-vec3(-4.,.55,-1.9);
             light+=vec3(1.,.45,.12)*(1.02+.096*sin(seconds*6.)+.07*sin(seconds*13.))/(.81+dot(fire,fire));
+            if(tower){
+              vec3 desk=world-vec3(3.58,2.14,-.48);
+              light+=vec3(.49,.35,.17)/(1.+dot(desk,desk));
+            }
           }
           if(interior>4.5){
             vec3 altar=world-vec3(0.,1.95,-4.1-20.*cathedral);
@@ -551,7 +566,14 @@ function renderer(canvas) {
           }
           vec2 uv=abs(N.y)>.6?world.xz:vec2(world.x*N.z-world.z*N.x,world.y);
           vec3 grainTex=texture2D(grain,uv*vec2(.64,.063)).rgb-.5;
-          if(storey==0.&&world.y<.07&&N.y>.6)ao*=texture2D(bounce,vec2(.5,.75)+centered/(roomHalf*vec2(2.,4.))).r;
+          if(localY<.07&&N.y>.6){
+            vec2 shadowUV=vec2(.5,.75)+centered/(roomHalf*vec2(2.,4.));
+            if(tower){
+              float layoutId=level>0.?1.+mod(level-1.,2.):0.;
+              shadowUV.x=(layoutId+clamp(shadowUV.x,.006,.994))/3.;
+            }
+            ao*=texture2D(bounce,shadowUV).r;
+          }
           if(kind< -6.5){
             vec3 normal=normalize(N);
             float key=max(0.,dot(normal,normalize(vec3(-.4,.87,.27))));
@@ -1158,7 +1180,8 @@ function renderer(canvas) {
       gl.uniform1f(s.cathedral,d?.kind==='church'?1:0);
       gl.uniform1f(s.porch,d?.kind==='church'?32.5:d?.kind==='clock'?19:0);
       gl.uniform1f(s.shellDepth,d&&buf===world?d.back+.68:0);
-      gl.uniform1f(s.highRise,d?.levels&&camera.inside?1:0);
+      gl.uniform1f(s.highRise,d?.levels&&(camera.inside||buf===room?.mesh)?1:0);
+      if(storey)gl.uniform3fv(s.roomSlides,room.surface.tower.doors.floors[d.levels.indexOf(storey)].slide);
       const length=d?.hall?(d.kind==='church'?32:12):d?.back||12;
       gl.uniform1f(s.floorDepth,buf===room?.mesh?length/d.length:length);
       if(d&&buf===world){

@@ -68,6 +68,24 @@ test('apartment elevation and reclining pose survive the room snapshot only in t
   assert.equal(b.guests.guests[0].x,-32);
 });
 
+test('neighbors can sit at the same window on adjacent floors and swap floors',async t=>{
+  const {player}=await town(t);
+  const a=await player(-29,-31),b=await player(-29,-31);
+  const sit=(p,level)=>{
+    const base=level===1?4.05:7.17;
+    p.post({type:'move',scene:1,x:-28.5,z:-31.35,base,y:base+1.33,yaw:1.57,
+      seat:8192+level*32+5,seatYaw:1.57});
+  };
+  const other=p=>p.guests.guests[0]?.seat;
+  sit(a,1);sit(b,2);
+  await until(()=>other(a)===8261&&other(b)===8229);
+  a.move(-29,-31);b.move(-29,-31);
+  await until(()=>other(a)===undefined&&other(b)===undefined);
+  sit(a,2);sit(b,1);
+  await until(()=>other(a)===8229&&other(b)===8261);
+  assert.ok(!a.seatTaken&&!b.seatTaken);
+});
+
 test('one visitor per seat, with seats freed on standing or disconnecting',async t=>{
   const {player}=await town(t);
   const a=await player(-6.25,-62.5),b=await player(-6.2,-63.5);

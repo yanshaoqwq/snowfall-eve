@@ -5,6 +5,7 @@
   --top:env(safe-area-inset-top,0px);
   --bottom:env(safe-area-inset-bottom,0px);
   --edge:clamp(12px,4vmin,30px);
+  --thumb-inset:clamp(10px,4vw,34px);
   --key:clamp(51px,14.6vmin,68px);
   --stick:clamp(108px,30vmin,154px);
   --gap:clamp(7px,2.4vmin,14px);
@@ -47,8 +48,10 @@
   position:absolute;bottom:calc(var(--bottom) + var(--edge));
   display:grid;gap:var(--gap);align-items:center;
 }
-.touch-move,.touch-orders {left:calc(var(--left) + var(--edge))}
-.touch-actions,.touch-brew {right:calc(var(--right) + var(--edge))}
+.touch-move {left:calc(var(--left) + var(--edge) + var(--thumb-inset))}
+.touch-actions {right:calc(var(--right) + var(--edge) + var(--thumb-inset))}
+.touch-orders {left:calc(var(--left) + var(--edge))}
+.touch-brew {right:calc(var(--right) + var(--edge))}
 .touch-move {justify-items:center}
 #touchPad [data-input=ShiftLeft] {padding:0 13px;height:44px;gap:5px;border-radius:25px}
 #touchPad [data-input=move] {

@@ -568,6 +568,7 @@ function mouseLook(turn){
       if(walking){
         const x=camera.x,z=camera.z;
         updateLook(dt);
+        if(camera.inside&&prepared?.tower)prepared.tower.doors.update(dt,camera,company.people());
         if(rest)sitting(dt);
         else move(dt);
         breathe(dt,Math.hypot(camera.x-x,camera.z-z));
