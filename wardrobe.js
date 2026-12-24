@@ -31,6 +31,19 @@ function wardrobe(camera){
   }
   choices('#haircuts','hair',['栗色长发','黛蓝短发','银紫长发','蜜橘短发']);
   choices('#outfits','look',winterStyles.map(s=>s.name));
+  if(!document.documentElement.hasAttribute('data-static')){
+    document.querySelector('#meetOptions').hidden=false;
+    const meeting=document.querySelector('#meeting');
+    for(const [key,[name]] of Object.entries(meetingPlaces))meeting.add(new Option(name,key));
+    const nickname=document.querySelector('#nickname');
+    try{nickname.value=(localStorage.getItem('eve.nickname')||'').slice(0,12)}catch{}
+    nickname.oninput=()=>{
+      camera.nickname=nickname.value.trim();
+      try{localStorage.setItem('eve.nickname',camera.nickname)}catch{}
+    };
+    nickname.oninput();
+    meeting.onchange=()=>{camera.meeting=meeting.value};
+  }
   function show(visible){
     panel.hidden=!visible;
     options.hidden=visible;

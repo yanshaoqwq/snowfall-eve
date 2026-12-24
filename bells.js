@@ -9,28 +9,91 @@ function createBells({camera,flash,send}){
     id:'bell:'+k,x:22.1,y:2.04-.068*Math.abs(k-3),z:-25.6+(k-3)*.9,
   }));
   const swing=bells.map(()=>0);
-  const chimes=[];
-  function gain(){
-    try{
-      if(localStorage.getItem('eve.music')==='off')return 0;
-      const volume=Number(localStorage.getItem('eve.volume')??30);
-      return Math.min(100,Math.max(0,volume||0))*.004;
-    }catch{
-      return document.querySelector('#musicToggle')?.getAttribute('aria-pressed')==='true'
-        ? Number(document.querySelector('#volume')?.value??30)*.004 : 0;
-    }
+  const slider=document.querySelector('#bellVolume');
+  const chimes=[],voices=new Set();
+  const file='music/bell.mp3';
+  let volume=.45,sample,loading,output,retryAt=0,warned=false;
+  function hush(){
+    for(const sound of chimes)sound?.pause();
+    for(const source of voices)source.stop();
+    voices.clear();
   }
-  function hush(){for(const sound of chimes)sound?.pause()}
+  function level(){
+    volume=Number(slider.value)/100;
+    document.querySelector('#bellValue').value=slider.value+'%';
+    if(!volume)hush();
+    if(output)output.gain.value=volume;
+    for(const sound of chimes)if(sound)sound.volume=volume;
+  }
+  if(slider?.addEventListener){
+    try{slider.value=localStorage.getItem('eve.bellVolume')??45}catch{}
+    level();
+    slider.addEventListener('input',()=>{
+      level();
+      try{localStorage.setItem('eve.bellVolume',slider.value)}catch{}
+    });
+  }
+  function prepare(){
+    if(!volume||sample||loading||time<retryAt||typeof fetch!=='function')return;
+    loading=fetch(file).then(response=>{
+      if(!response.ok)throw Error(response.status);
+      return response.arrayBuffer();
+    }).then(bytes=>{
+      const decoder=new OfflineAudioContext(1,1,44100);
+      return decoder.decodeAudioData(bytes);
+    }).then(buffer=>{sample=buffer}).catch(()=>{
+      retryAt=time+30;
+    }).finally(()=>{loading=null});
+  }
+  function play(source,destination){
+    source.connect(destination);
+    voices.add(source);
+    source.onended=()=>voices.delete(source);
+    source.start();
+  }
   function ring(index){
-    if(typeof Audio==='undefined')return;
-    const volume=gain();
     if(!volume)return;
-    const sound=chimes[index]??=new Audio('music/bell.mp3');
+    const rate=2**((steps[index]-7)/12);
+    const context=typeof unlockAudio==='function'&&unlockAudio();
+    if(context&&context.state==='running'){
+      if(output?.context!==context){
+        output=context.createGain();
+        output.gain.value=volume;
+        output.connect(context.destination);
+      }
+      if(sample){
+        const source=context.createBufferSource();
+        source.buffer=sample;
+        source.playbackRate.value=rate;
+        play(source,output);
+      }else{
+        // Give the cue on time even on a slow connection or a missing MP3.
+        prepare();
+        for(const [partial,amplitude,decay] of [[1,.32,.87],[2.71,.12,.38],[4.15,.06,.19]]){
+          const oscillator=context.createOscillator(),env=context.createGain();
+          const t=context.currentTime;
+          oscillator.frequency.value=784*rate*partial;
+          env.gain.setValueAtTime(0,t);
+          env.gain.linearRampToValueAtTime(amplitude,t+.003);
+          env.gain.exponentialRampToValueAtTime(.0001,t+decay);
+          env.connect(output);
+          play(oscillator,env);
+          oscillator.stop(t+decay);
+        }
+      }
+      return;
+    }
+    if(typeof Audio==='undefined')return;
+    const sound=chimes[index]??=new Audio(file);
     sound.preservesPitch=false;
-    sound.playbackRate=2**((steps[index]-7)/12);
+    sound.playbackRate=rate;
     sound.currentTime=0;
     sound.volume=volume;
-    sound.play().catch(()=>{}); // Visual feedback also works with audio disabled.
+    sound.play().catch(error=>{
+      if(warned||error.name==='AbortError')return;
+      warned=true;
+      flash('铃声播放受阻，点一下画面后再试');
+    });
   }
   const hud=document.createElement('canvas');
   hud.className='activity-card bells-hud';
@@ -253,11 +316,7 @@ function createBells({camera,flash,send}){
   }
   function update(dt,mesh){
     time+=dt;
-    if(chimes.some(sound=>!sound.paused)){
-      const volume=gain();
-      if(!volume)hush();
-      else for(const sound of chimes)if(sound&&!sound.paused&&sound.volume!==volume)sound.volume=volume;
-    }
+    if(Math.hypot(camera.x-22.1,camera.z+25.6)<18)prepare();
     if(game&&!nearby())clear();
     notice=Math.max(0,notice-dt);
     finished=Math.max(0,finished-dt);

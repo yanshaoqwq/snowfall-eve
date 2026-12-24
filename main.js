@@ -31,7 +31,7 @@
   }});
   const actors=World.movingObjects();
   const activities=createActivities({camera,flash,send:(name,payload)=>company.send(name,payload)});
-  const company=visitors(camera,(shot,id)=>snow.receive(shot,id),activities.sync,seatTaken);
+  const company=visitors(camera,(shot,id)=>snow.receive(shot,id),activities.sync,seatTaken,flash);
   actors.paintSelf=g=>company.paintSelf(g);
   const map=streetMap(camera,company);
   const snow=createSnowplay({
@@ -61,6 +61,65 @@
     settings.open(walking);
     if(document.pointerLockElement)document.exitPointerLock();
   }
+  const entrances=[
+    {id:3,name:'高层公寓',x:-26.6,z:-36.85,viewpoint:[-11,20,1]},
+    {id:4,name:'街角咖啡馆',x:-27.1,z:-61.9,viewpoint:[-6,0,-50]},
+    {id:5,name:'教堂',x:-.9,z:-148.6,viewpoint:[-.9,0,-174]}
+  ];
+  let outside,prepared,request,failedDoor;
+  function releaseRoom(){
+    request=null;failedDoor=null;
+    if(prepared)device.prepareRoom(null);
+    prepared=null;
+  }
+  function preload(door){
+    if(door===request)return;
+    releaseRoom();
+    if(!door)return;
+    request=door;
+    import('./interiors.js').then(({furnishRoom})=>{
+      if(request!==door)return;
+      const model=furnishRoom(door.id);
+      device.prepareRoom(model);
+      const area={id:1,maxX:4.64,far:-5.59,front:5.56};
+      prepared={door,seats:model.seats,slide:walkingSurface(area,model.obstacles)};
+    }).catch(error=>{
+      if(request!==door)return;
+      failedDoor=door;
+      console.warn(error);
+    });
+  }
+  function doorway(){
+    if(camera.inside)return Math.hypot(camera.x,camera.z-5.9)<2.25?camera.inside:null;
+    if(index!==1)return null;
+    const door=entrances.find(d=>Math.hypot(d.x-camera.x,d.z-camera.z)<(d===request?10:8));
+    preload(door||null);
+    return door&&Math.hypot(camera.x-door.x,camera.z-door.z)<2.32?door:null;
+  }
+  function exitRoom(reconnect=true){
+    if(!outside)return;
+    const {pose}=outside;
+    slide=outside.slide;seats=outside.seats;outside=null;
+    delete camera.inside;
+    home(pose);
+    // Keep the same buffers for immediate re-entry. Walking away releases them.
+    if(reconnect)company.enter(index);
+  }
+  function openDoor(door){
+    if(camera.inside){exitRoom();flash('回到玻璃街区');return}
+    if(prepared?.door!==door){
+      if(failedDoor===door){releaseRoom();preload(door);flash('正在重新加载室内')}
+      else flash('正在准备室内，稍后再试');
+      return;
+    }
+    outside={slide,seats,pose:[camera.x,camera.z,camera.yaw+Math.PI,0]};
+    camera.inside=door;
+    slide=prepared.slide;seats=prepared.seats;
+    home([0,3.42,0,-.08]);
+    company.enter(door.id);
+    flash(door.name+' · 回到门边'+(touch?'点出门':'按 F 出门'));
+  }
+
   const seatHint=$('#seatHint');
   let foot=1,lift=0,velocity=0,pace=0,seats=[],rest=null,vx=0,vz=0;
   function closestSeat(){
@@ -133,6 +192,7 @@
     device.stamp(camera.x,camera.z,0,0);
   }
   function select(i,view){
+    exitRoom(false);releaseRoom();
     const style=scenes[i];
     const town=makeTown(style);
     device.load(town,style,touch);
@@ -177,6 +237,7 @@
   }
   function leave(){
     if(!walking)return;
+    exitRoom(false);releaseRoom();
     walking=dragging=false;
     company.clear();
     if(document.pointerLockElement)document.exitPointerLock();
@@ -230,7 +291,7 @@
     const height=-gait.rise*Math.cos(2*phase);
     camera.bob+=(height*weight-camera.bob)*blend;
     pace=next%1;
-    if(next>=1){
+    if(next>=1&&!camera.inside){
       device.stamp(camera.x,camera.z,Math.atan2(camera.x-x,z-camera.z),foot);
       foot=-foot;
     }
@@ -246,15 +307,22 @@
         if(rest)sitting(dt);
         else move(dt);
         breathe(dt,Math.hypot(camera.x-x,camera.z-z));
-        seatHint.hidden=!!rest||!closestSeat();
-        if(index===1)activities.update(dt,actors);
+        const door=doorway();
+        const action=rest||lift||velocity||snow.scooping()||activities.active()||settings.isOpen()?''
+          :door?(camera.inside?'出门':'进入'+door.name):closestSeat()?'坐下':'';
+        seatHint.hidden=!action;
+        if(seatHint.dataset.action!==action){
+          seatHint.dataset.action=action;
+          seatHint.lastChild.textContent=' '+action;
+        }
+        if(index===1&&!camera.inside)activities.update(dt,actors);
         company.update(dt,actors);
-        snow.update(dt,actors);
+        if(!camera.inside)snow.update(dt,actors);
         map.draw();
       }
       camera.quality=settings.quality();
       camera.visibility=settings.visibility();
-      pad.update({walking,scene:index,menu:settings.isOpen(),seated:!!rest&&!rest.leaving,game:activities.active()});
+      pad.update({walking,scene:camera.inside?.id??index,menu:settings.isOpen(),seated:!!rest&&!rest.leaving,game:activities.active()});
       studio.update(elapsed,settings.isOpen());
       device.render(camera,elapsed,actors);
     }
@@ -283,7 +351,7 @@
       if(e.code==='ArrowRight'||e.code==='ArrowLeft')select((index+(e.code==='ArrowRight'?1:2))%3);
       if(e.code==='Enter'&&document.activeElement.tagName!=='BUTTON')enter();
     }else{
-      if(index===1&&e.code==='Tab'){e.preventDefault();map.show(true);return}
+      if(index===1&&!camera.inside&&e.code==='Tab'){e.preventDefault();map.show(true);return}
       if(['KeyW','KeyA','KeyS','KeyD','ControlLeft','ControlRight','Space','KeyE','KeyQ','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.code))e.preventDefault();
       if(e.repeat)return;
       if(rest&&['KeyF','Space','KeyW','KeyA','KeyS','KeyD','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.code)){
@@ -292,14 +360,17 @@
         return;
       }
       if(!rest&&e.code==='KeyF'){
+        const door=doorway();
+        if(door&&!activities.active()&&!lift&&!velocity&&!snow.scooping()){openDoor(door);return}
         const seat=closestSeat();
         if(seat){sit(seat);return}
       }
-      if(index===1&&activities.key(e.code,true)){
+      if(index===1&&!camera.inside&&activities.key(e.code,true)){
         e.preventDefault();
         if(e.code==='KeyF')snow.releaseControls();
         return;
       }
+      if(camera.inside&&['KeyE','KeyQ','Space'].includes(e.code))return;
       if(e.code==='Space'){
         if(!lift&&!velocity&&!snow.scooping()){
           snow.input('gather',false);
@@ -312,7 +383,8 @@
         return;
       }
       if(!e.repeat&&['KeyW','KeyA','KeyS','KeyD'].includes(e.code))music.begin();
-      if(e.code==='KeyR')home();
+      if(e.code==='KeyH'){company.wave();return}
+      if(e.code==='KeyR'){if(camera.inside)exitRoom();else home()}
       keys.add(e.code);
     }
     if(!e.repeat&&/^Digit[123]$/.test(e.code)){
@@ -331,7 +403,7 @@
   window.addEventListener('keyup',keyUp);
   window.addEventListener('blur',releaseControls);
   window.addEventListener('pagehide',()=>company.clear());
-  window.addEventListener('pageshow',e=>{if(e.persisted&&walking)company.enter(index)});
+  window.addEventListener('pageshow',e=>{if(e.persisted&&walking)company.enter(camera.inside?.id??index)});
   document.addEventListener('pointerlockchange',()=>{
     if(!document.pointerLockElement&&walking&&!settings.isOpen())openSettings();
   });
@@ -341,9 +413,9 @@
   canvas.oncontextmenu=e=>e.preventDefault();
   canvas.onmousedown=e=>{
     if(!walking||settings.isOpen())return;
-    if(e.button===2&&!rest&&!lift&&!velocity)snow.input('gather',true);
+    if(!camera.inside&&e.button===2&&!rest&&!lift&&!velocity)snow.input('gather',true);
     if(e.button===0){
-      if(document.pointerLockElement===canvas)snow.input('throw',true);
+      if(document.pointerLockElement===canvas){if(!camera.inside)snow.input('throw',true)}
       else dragging=true;
     }
   };

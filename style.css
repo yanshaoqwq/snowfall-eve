@@ -249,3 +249,7 @@ kbd { font:12px system-ui; display:inline-block;padding:2px 6px; min-width:23px;
   h1 {font-size:22px}
   .logo img {width:35px}
 }
+#meetOptions:not([hidden]){display:grid;grid-template-columns:1fr 1fr;gap:8px;font-size:13px}
+#meetOptions label{min-width:0}
+#meetOptions input,#meetOptions select{display:block;width:100%;min-width:0;margin-top:6px;background:#152c43;color:#fff4da;border:1px solid #d6eaff55;border-radius:9px;padding:8px;font:14px system-ui}
+#meetOptions small{grid-column:1/-1;color:#b7d7ed}

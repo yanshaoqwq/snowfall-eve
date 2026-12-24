@@ -40,6 +40,13 @@ function guestPose(p){
     const elbow=[arm*1.18,1.103+lift+.233*reach+.03*scoop,-s*.14+reach*.147+.21*scoop];
     const hand=[arm*(1.12-.4*sit-.65*scoop),.902+lift+.66*reach+.16*sit-.185*scoop,
       .085-s*.24+.38*reach+.27*sit+.35*scoop];
+    if(side<0&&p.wave>0&&!scoop){
+      const amount=Math.min(1,p.wave*4,(1.7-p.wave)*4);
+      const swing=Math.sin(p.wave*11)*.108;
+      const raise=(point,target)=>target.forEach((v,k)=>point[k]+=(v-point[k])*amount);
+      raise(elbow,[-.41,1.286+lift,.125]);
+      raise(hand,[-.443+swing,1.587+lift,.171]);
+    }
     limbs.push({side,u,toe,forward,reach,hip,knee,ankle,shoulder,elbow,hand});
   }
   return {t,lift,sit,walk,breath,wind,at,local,dir,head,headNormal,limbs};

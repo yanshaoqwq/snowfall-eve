@@ -1,4 +1,9 @@
 'use strict';
+const meetingPlaces={
+  tree:['圣诞树',11.9,-25],fire:['围炉',-7.68,-63],church:['教堂',-.9,-151],
+  bells:['市集敲铃',22,-25.6],cocoa:['电车热可可',-9,-32],harbour:['港湾圣诞树',0,190],
+  park:['雪灯广场',-78,-75]
+};
 function streetMap(camera,company){
   const card=document.querySelector('#mapCard'),map=document.querySelector('#atlas');
   const pen=map.getContext('2d');
@@ -32,6 +37,8 @@ function streetMap(camera,company){
     g.fillText('↑ N',185,-193);
     g.fillRect(-197,190,50,1);g.fillText('50 m',-172,185);
     label(-.9,-151,'教堂');
+    label(-27,-36.85,'公寓',-8);
+    label(-27,-61.9,'咖啡馆',-12);
     label(-78,-75,'雪灯广场');
     label(-9,-32,'电车热可可',-27);
     label(22,-25.6,'市集敲铃',24);
@@ -47,7 +54,25 @@ function streetMap(camera,company){
     if(card.hidden)return;
     pen.setTransform(1,0,0,1,0,0);
     pen.drawImage(city,0,0);setup(pen);
-    for(const p of company.people())dot(pen,p.x,p.z,3.7,'#75e6ff');
+    pen.font='bold 10px system-ui';pen.lineWidth=2.6;pen.lineJoin='round';
+    pen.strokeStyle='#15263b';pen.fillStyle='#f8fcff';
+    function meeting(p){
+      const place=meetingPlaces[p.meeting];
+      if(!place)return;
+      const [,x,z]=place;
+      pen.save();pen.strokeStyle='#ffbd78';pen.lineWidth=1.4;
+      pen.beginPath();pen.arc(x,z,7.6,0,tau);pen.stroke();
+      pen.setLineDash([3,3]);pen.beginPath();pen.moveTo(p.x,p.z);pen.lineTo(x,z);pen.stroke();
+      pen.restore();
+    }
+    meeting(camera);
+    for(const p of company.people()){
+      meeting(p);
+      const name=(p.nickname||'旅人'+p.id)+(p.wave>0?' · 招手':'');
+      dot(pen,p.x,p.z,p.wave>0?6:3.7,'#75e6ff');
+      const x=Math.min(208-pen.measureText(name).width,p.x+5);
+      pen.strokeText(name,x,p.z-4);pen.fillStyle='#fff';pen.fillText(name,x,p.z-4);
+    }
     pen.translate(camera.x,camera.z);pen.rotate(camera.yaw);
     pen.beginPath();pen.moveTo(0,-11);pen.lineTo(6.9,7.2);pen.lineTo(0,4);
     pen.lineTo(-6.9,7.2);pen.closePath();

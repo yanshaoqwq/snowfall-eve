@@ -5,8 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#14233b">
   <title>雪落之夜 · Snowfall Eve</title>
-  <link rel="stylesheet" href="style.css">
-  <link rel="stylesheet" href="mobile.css">
+  <link rel="stylesheet" href="style.css?v=6797738f2cef">
+  <link rel="stylesheet" href="mobile.css?v=3eee97045159">
   <link rel="icon" href="snow.svg">
 </head>
 <body>
@@ -67,6 +67,11 @@
             <small>拖动转身</small>
           </div>
           <div class="clothes">
+            <div id="meetOptions" hidden>
+              <label>昵称<input id="nickname" maxlength="12" placeholder="街上旅人" autocomplete="off"></label>
+              <label>约见地点<select id="meeting"><option value="">不约地点</option></select></label>
+              <small>同场景可见 · 按 H 招手 · 地图上看约见点</small>
+            </div>
             <h3>发型与瞳色</h3>
             <div class="looks" id="haircuts" role="group" aria-label="发型与瞳色"></div>
             <h3>冬装</h3>
@@ -105,7 +110,7 @@
             <label class="option" for="visibility">能见度 <output id="visibilityValue" for="visibility">105 米</output></label>
             <input id="visibility" type="range" min="50" max="200" step="5" value="105">
             <div class="fog-scale" aria-hidden="true"><span>密雪</span><span>清晰</span></div>
-            <h3>音乐</h3>
+            <h3>音乐与音效</h3>
             <div class="option">
               <button id="musicToggle" type="button" aria-label="播放音乐" aria-pressed="false">
                 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 17V5l12-2v12M9 9l12-2"/><ellipse cx="6" cy="17.5" rx="3" ry="2.5"/><ellipse cx="18" cy="15.5" rx="3" ry="2.5"/></svg>
@@ -118,7 +123,7 @@
             </div>
             <div class="mixer">
               <div>
-                <label class="option" for="volume">音量 <output id="volumeValue" for="volume">30%</output></label>
+                <label class="option" for="volume">音乐音量 <output id="volumeValue" for="volume">30%</output></label>
                 <input id="volume" aria-label="音乐音量" type="range" min="0" max="100" step="5">
               </div>
               <div>
@@ -126,6 +131,8 @@
                 <input id="reverb" aria-label="音乐混响" type="range" min="0" max="100" step="1" value="42">
               </div>
             </div>
+            <label class="option" for="bellVolume">市集铜铃 <output id="bellValue" for="bellVolume">45%</output></label>
+            <input id="bellVolume" type="range" min="0" max="100" step="5" value="45">
             <button hidden type="button" id="gift" aria-pressed="false">
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 8h20v4H2zM4 12v9h16v-9M12 8v13M12 8C3 8 4 3 7 3c2 0 4 3 5 5 1-2 3-5 5-5 3 0 4 5-5 5Z"/></svg>
               作者的礼物 <span>拆开听听</span>
@@ -143,7 +150,7 @@
             <dl>
               <div><dt>移动与环视</dt><dd><kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> · 鼠标</dd></div>
               <div><dt>奔跑 / 慢步 / 跳跃</dt><dd><kbd>Shift</kbd> <kbd>Ctrl</kbd> <kbd>空格</kbd></dd></div>
-              <div><dt>长椅坐下 / 起身</dt><dd><kbd>F</kbd> · 移动也能起身</dd></div>
+              <div><dt>进出建筑 / 坐下起身</dt><dd><kbd>F</kbd> · 移动也能起身</dd></div>
               <div><dt>按住捧雪</dt><dd><kbd>E</kbd> 或鼠标右键</dd></div>
               <div><dt>蓄力抛雪</dt><dd>按住左键或 <kbd>Q</kbd> 后松开</dd></div>
               <div><dt>地图 / 回到起点</dt><dd>按住 <kbd>Tab</kbd> / <kbd>R</kbd></dd></div>
@@ -174,28 +181,28 @@
     <div id="toast" role="status"></div>
     <div id="failure" role="alert" hidden></div>
   </main>
-  <script src="textures.js"></script>
-  <script src="renderer.js"></script>
-  <script src="geometry.js"></script>
-  <script src="architecture.js"></script>
-  <script src="town.js"></script>
-  <script src="festival.js"></script>
-  <script src="districts.js"></script>
-  <script src="collision.js"></script>
-  <script src="snowplay.js"></script>
-  <script src="bells.js"></script>
-  <script src="cocoa.js"></script>
-  <script src="activities.js"></script>
-  <script src="portraits.js"></script>
-  <script src="character.js"></script>
-  <script src="solo.js"></script>
-  <script src="company.js"></script>
-  <script src="map.js"></script>
-  <script src="music.js"></script>
-  <script src="settings.js"></script>
-  <script src="wardrobe.js"></script>
-  <script src="frost.js"></script>
-  <script src="mobile.js"></script>
-  <script src="main.js"></script>
+  <script src="textures.js?v=637bc4769527"></script>
+  <script src="renderer.js?v=3103fb365102"></script>
+  <script src="geometry.js?v=0f2234c1f179"></script>
+  <script src="architecture.js?v=b571a689b764"></script>
+  <script src="town.js?v=b9896ffbd1d3"></script>
+  <script src="festival.js?v=1fa11462e875"></script>
+  <script src="districts.js?v=55fd95d74644"></script>
+  <script src="collision.js?v=0e17caf4ae54"></script>
+  <script src="snowplay.js?v=30da3e4910f5"></script>
+  <script src="bells.js?v=a60caf8a3d7e"></script>
+  <script src="cocoa.js?v=b30efdb45e5b"></script>
+  <script src="activities.js?v=bbef8b2862cd"></script>
+  <script src="portraits.js?v=f710b96b24e3"></script>
+  <script src="character.js?v=38bac97825c8"></script>
+  <script src="solo.js?v=ff24f3ea176e"></script>
+  <script src="company.js?v=a62bc720d899"></script>
+  <script src="map.js?v=17ef9c1cacb6"></script>
+  <script src="music.js?v=248a3ab42448"></script>
+  <script src="settings.js?v=24f3f8868e38"></script>
+  <script src="wardrobe.js?v=05c0f509d43d"></script>
+  <script src="frost.js?v=0af5184d9f2e"></script>
+  <script src="mobile.js?v=73bec771f2a0"></script>
+  <script src="main.js?v=a9f19f5eb412"></script>
 </body>
 </html>

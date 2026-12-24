@@ -747,7 +747,19 @@ function renderer(canvas) {
     gl.texSubImage2D(gl.TEXTURE_2D,0,0,0,gl.RGBA,gl.UNSIGNED_BYTE,patch.canvas);
     gl.generateMipmap(gl.TEXTURE_2D);
   }
-  let world,lights,flakes,ground,settings;
+  let world,lights,flakes,ground,settings,room;
+  function prepareRoom(model){
+    if(room){
+      gl.deleteBuffer(room.mesh.b);
+      gl.deleteBuffer(room.lights.b);
+      room=null;
+    }
+    if(model)room={
+      mesh:buffer(model.data.array(),moving.layout),
+      lights:buffer(model.lights.array(),movingLights.layout)
+    };
+    oldEye=null;
+  }
   const moving=buffer(new Float32Array(0),{pos:3,normal:3,tint:3,tex:3});
   const selfMesh=buffer(new Float32Array(0),moving.layout);
   const self=World.movingObjects();
@@ -785,8 +797,8 @@ function renderer(canvas) {
     if(s===mesh)gl.uniform1i(s.mirrorImage,5);
     if(s.portraits)gl.uniform1i(s.portraits,7);
     if(s.pixel)gl.uniform2f(s.pixel,1/canvas.width,1/canvas.height);
-    if(s===snow||s===resolveEdges)gl.uniform1i(s.sceneDepth,filter?8:0);
-    if(s===snow)gl.uniform1i(s.checkDepth,filter?1:0);
+    if(s===snow||s===resolveEdges)gl.uniform1i(s.sceneDepth,filter&&!(s===snow&&camera.inside)?8:0);
+    if(s===snow)gl.uniform1i(s.checkDepth,filter&&!camera.inside?1:0);
     if(s===resolveEdges){
       gl.uniform1i(s.currentFrame,6);
       gl.uniform1i(s.previousFrame,7);
@@ -856,7 +868,7 @@ function renderer(canvas) {
     // The history pass and the character material share texture unit 7.
     gl.activeTexture(gl.TEXTURE7);
     gl.bindTexture(gl.TEXTURE_2D,faces);
-    if(pickWindow(camera)){
+    if(!camera.inside&&pickWindow(camera)){
       const virtual={...camera},axis=mirror[0]?'x':'z',column=mirror[0]?0:6;
       virtual[axis]=-2*mirror[2]*(mirror[0]||mirror[1])-camera[axis];
       for(let i=column;i<column+3;i++)view[i]*=-1;
@@ -873,7 +885,26 @@ function renderer(canvas) {
       for(let i=column;i<column+3;i++)view[i]*=-1;
     }
     if(filter)gl.bindFramebuffer(gl.FRAMEBUFFER,sceneBuffer);
-    drawScene(camera,time);
+    if(camera.inside){
+      // Render the street through the opening, then start a fresh depth
+      // layer for the room. No exterior wall or snow can cross the glass.
+      const {viewpoint:[x,y,z]}=camera.inside;
+      mirror.fill(0);
+      const street={...camera,x:x+camera.x,y:y+camera.y,z:z+camera.z};
+      drawScene(street,time,true);
+      gl.enable(gl.BLEND);
+      gl.depthMask(false);
+      gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);
+      draw(snow,flakes,gl.POINTS,street,time);
+      gl.depthMask(true);
+      gl.disable(gl.BLEND);
+      gl.clear(gl.DEPTH_BUFFER_BIT);
+      draw(mesh,room.mesh,gl.TRIANGLES,camera,time);
+      if(moving.count)draw(mesh,moving,gl.TRIANGLES,camera,time);
+      gl.enable(gl.BLEND);gl.depthMask(false);gl.blendFunc(gl.ONE,gl.ONE);
+      draw(sparks,room.lights,gl.POINTS,camera,time);
+      gl.depthMask(true);gl.disable(gl.BLEND);
+    }else drawScene(camera,time);
     if(filter){
       gl.bindFramebuffer(gl.FRAMEBUFFER,null);
       gl.activeTexture(gl.TEXTURE7);
@@ -885,6 +916,7 @@ function renderer(canvas) {
       oldView.set(view);
       oldEye={x:camera.x,y:camera.y,z:camera.z};
     }
+    if(camera.inside)return;
     gl.enable(gl.BLEND);
     gl.depthMask(false);
     gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);
@@ -892,22 +924,22 @@ function renderer(canvas) {
     gl.depthMask(true);
     gl.disable(gl.BLEND);
   }
-  function drawScene(camera,time){
+  function drawScene(camera,time,exterior=false){
     gl.clear(gl.DEPTH_BUFFER_BIT);
     gl.disable(gl.DEPTH_TEST);
     draw(sky,backdrop,gl.TRIANGLES,camera,time);
     gl.enable(gl.DEPTH_TEST);
     const material=reflecting?reflected:mesh;
     draw(material,world,gl.TRIANGLES,camera,time);
-    if(moving.count)draw(material,moving,gl.TRIANGLES,camera,time);
+    if(!exterior&&moving.count)draw(material,moving,gl.TRIANGLES,camera,time);
     if(reflecting&&selfMesh.count)draw(material,selfMesh,gl.TRIANGLES,camera,time);
     gl.enable(gl.BLEND);
     gl.depthMask(false);
     gl.blendFunc(gl.ONE,gl.ONE);
     draw(sparks,lights,gl.POINTS,camera,time);
-    if(movingLights.count)draw(sparks,movingLights,gl.POINTS,camera,time);
+    if(!exterior&&movingLights.count)draw(sparks,movingLights,gl.POINTS,camera,time);
     gl.depthMask(true);
     gl.disable(gl.BLEND);
   }
-  return {load,render,stamp};
+  return {load,render,stamp,prepareRoom};
 }

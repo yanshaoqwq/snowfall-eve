@@ -23,7 +23,22 @@ function winterRoom(context){
   return buffer;
 }
 
+// Unlock one output for music and effects, including keyboard-only play.
+let townAudio;
+function unlockAudio(){
+  const Engine=window.AudioContext||window.webkitAudioContext;
+  if(!Engine)return;
+  try{
+    if(!townAudio||townAudio.state==='closed')townAudio=new Engine();
+    if(townAudio.state!=='running')townAudio.resume().catch(()=>{});
+    return townAudio;
+  }catch{return}
+}
+
 function soundtrack(flash){
+  for(const event of ['keydown','pointerdown','touchend']){
+    document.addEventListener(event,unlockAudio,{capture:true,passive:true});
+  }
   const tracks=[['silent','平安夜'],['midnight','午夜报佳音'],['bells','铃儿响叮当 · 慢板']];
   const player=new Audio();
   const gift=document.querySelector('#gift'),giftFile='music/gift.mp3';
@@ -63,7 +78,7 @@ function soundtrack(flash){
     if(!room){
       let context;
       try{
-        context=new AudioEngine();
+        context=unlockAudio();
         const dry=context.createGain(),wet=context.createGain();
         wet.gain.value=0;
         const low=context.createBiquadFilter(),high=context.createBiquadFilter();
@@ -87,7 +102,6 @@ function soundtrack(flash){
         room={context,dry,wet};
         mix();
       }catch{
-        context?.close().catch(()=>{});
         reverb.disabled=true;mix();
         return;
       }
