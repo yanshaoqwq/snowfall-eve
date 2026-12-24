@@ -173,5 +173,5 @@ function starWalk(camera,send,flash){
     state=rules.initial();goals=rules.next(state);tracked=burst=null;
     offset=lastTime=nextSend=0;online=false;card.hidden=true;
   }
-  return {sync,update,hit,targets,drawMap,clear};
+  return {sync,update,hit,targets,drawMap,clear,now};
 }

@@ -20,6 +20,7 @@ class World {
     this.obstacles=[];
     this.windows=[];this.buildings=[];this.entrances=[];
     this.seats=[];
+    this.lamps=[];
     this.ground=surface(2048);
     const g=this.ground;
     const size=g.canvas.width;

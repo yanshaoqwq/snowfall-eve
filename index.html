@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#14233b">
   <title>雪落之夜 · Snowfall Eve</title>
-  <link rel="stylesheet" href="style.css?v=cfa3a84c4e83">
+  <link rel="stylesheet" href="style.css?v=714880faed23">
   <link rel="stylesheet" href="mobile.css?v=d6e2c8f28c8d">
   <link rel="icon" href="snow.svg">
 </head>
@@ -77,6 +77,7 @@
               </button>
             </div>
             <label class="option">星灯接力 · 显示路线和星靶<input type="checkbox" id="showRelay" checked></label>
+            <label class="option">节日灯会 · 报时、烟花和提示<input type="checkbox" id="showEve" checked></label>
             <div class="option"><span id="quality-label">画质</span>
               <div class="choices" role="radiogroup" aria-labelledby="quality-label">
                 <label><input type="radio" name="quality" value="0.72"><span>流畅</span></label>
@@ -192,6 +193,7 @@
       <p>金色箭头是你　·　蓝点是朋友　·　松开 Tab 收起</p>
     </aside>
     <aside id="starWalk" hidden><strong></strong><span></span></aside>
+    <aside id="eve" hidden><span></span><strong></strong><small></small></aside>
     <aside id="chat" aria-label="街区聊天">
       <button type="button" id="chatButton" aria-expanded="false" aria-controls="composer">聊天 <kbd>Enter</kbd></button>
       <button type="button" id="talk" aria-pressed="false" hidden></button>
@@ -212,29 +214,30 @@
   </main>
   <script src="textures.js?v=637bc4769527"></script>
   <script src="renderer.js?v=53146aa1e072"></script>
-  <script src="geometry.js?v=0aeff0fa5d75"></script>
+  <script src="geometry.js?v=4475b9816378"></script>
   <script src="architecture.js?v=a8323f94e0d9"></script>
-  <script src="town.js?v=b542fc20063b"></script>
+  <script src="town.js?v=a51949401b70"></script>
   <script src="festival.js?v=665ee00bca72"></script>
-  <script src="districts.js?v=77bb8a67aec1"></script>
+  <script src="districts.js?v=efbfc7768761"></script>
   <script src="collision.js?v=bb72d6376a12"></script>
   <script src="snowplay.js?v=30da3e4910f5"></script>
   <script src="bells.js?v=fc2f0e0d62cb"></script>
   <script src="cocoa.js?v=7dac869d9d7f"></script>
   <script src="activities.js?v=bbef8b2862cd"></script>
   <script src="relay.js?v=204d70d230e2"></script>
-  <script src="starwalk.js?v=84b647a134b7"></script>
+  <script src="starwalk.js?v=4e08d86c5a44"></script>
+  <script src="eve.js?v=61429b5099eb"></script>
   <script src="portraits.js?v=839147e84798"></script>
   <script src="character.js?v=a3c6c9259af7"></script>
   <script src="solo.js?v=5cb50d072f93"></script>
-  <script src="company.js?v=3c63b04b24e9"></script>
+  <script src="company.js?v=78c62af0eb80"></script>
   <script src="voice.js?v=3a3cdb7d9889"></script>
   <script src="map.js?v=b212f7ebfe7c"></script>
-  <script src="music.js?v=46a3a8d42e69"></script>
+  <script src="music.js?v=171faf5e4d8b"></script>
   <script src="settings.js?v=98bd760c9ec0"></script>
   <script src="wardrobe.js?v=a186e67819fd"></script>
   <script src="frost.js?v=61aa377ab217"></script>
   <script src="mobile.js?v=4484fbcde9fc"></script>
-  <script src="main.js?v=c5f18b70de08"></script>
+  <script src="main.js?v=e7b24462b261"></script>
 </body>
 </html>
