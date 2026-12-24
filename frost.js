@@ -8,8 +8,7 @@ function paintFrost(g,p,dist,at,lift,walk,{limbs,head,chest,hem,back}){
     g.drift(...head(.075,2.022,-.05),.042,.016,.044,ice,7);
     g.drift(...head(-.054,1.905,-.041),.065,.028,.058,ice,7);
     for(const side of [-1,1]){
-      g.drift(...chest(side*.205,1.408,-.013),.071,.029,.064,ice,7);
-      g.drift(...chest(side*.257,1.385,.014),.027,.016,.04,ice,6);
+      g.drift(...chest(side*.205,1.401,-.013),.044,.014,.039,ice,7);
       g.drift(...head(side*.127,1.815,.153),.035,.016,.03,ice,7);
     }
   }
