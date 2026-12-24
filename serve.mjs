@@ -24,7 +24,7 @@ const publicFiles = new Set([
   'music/silent.mp3', 'music/midnight.mp3', 'music/bells.mp3','music/bell.mp3',
   'districts.js','collision.js','snowplay.js','activities.js','company.js','map.js',
   'bells.js','cocoa.js','settings.js','frost.js',
-  'portraits.js','face.bin','face.png','character.js','wardrobe.js','mobile.js','mobile.css',
+  'interiors.js','portraits.js','face.bin','face.png','character.js','wardrobe.js','mobile.js','mobile.css',
 ]);
 
 function music(request,response,path){

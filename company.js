@@ -2,7 +2,7 @@
 
 // Render winter coats and hats in the world mesh so nearby walls occlude
 // other visitors. Positions are interpolated between server snapshots.
-function visitors(camera,receive,sync=()=>{},seatTaken=()=>{}){
+function visitors(camera,receive,sync=()=>{},seatTaken=()=>{},notice=()=>{}){
   const solo=typeof soloActivities==='function'?soloActivities(sync):null;
   let ws,scene,timer,sendIn=0;
   const present=new Map();
@@ -14,7 +14,7 @@ function visitors(camera,receive,sync=()=>{},seatTaken=()=>{}){
   }
   function move(){
     return post({type:'move',scene,x:camera.x,y:camera.y,z:camera.z,yaw:camera.yaw,pitch:camera.pitch,
-      look:camera.look,hair:camera.hair,seat:camera.seat,seatYaw:camera.seatYaw});
+      look:camera.look,hair:camera.hair,nickname:camera.nickname,meeting:camera.meeting,seat:camera.seat,seatYaw:camera.seatYaw});
   }
   function send(name,payload){
     if(solo)return solo.send(name,payload);
@@ -29,10 +29,14 @@ function visitors(camera,receive,sync=()=>{},seatTaken=()=>{}){
     for(const id of present.keys())if(!ids.has(id))present.delete(id);
     for(const pose of rows){
       const p=present.get(pose.id);
+      const who=pose.nickname||'旅人'+pose.id;
+      if(pose.wave>0&&!(p?.wave>0))notice(who+' 向你招手');
+      if(pose.meeting&&pose.meeting!==p?.meeting&&meetingPlaces[pose.meeting])notice(who+' 约你在「'+meetingPlaces[pose.meeting][0]+'」见');
       if(!p||Math.hypot(pose.x-p.x,pose.z-p.z)>6){
         present.set(pose.id,{...pose,goal:pose,walk:0,phase:0,throwTime:0});
       }else{
         p.goal=pose;
+        p.nickname=pose.nickname;p.meeting=pose.meeting;p.wave=pose.wave;
         p.marks=pose.marks;
         p.seat=pose.seat;p.seatYaw=pose.seatYaw;
         p.look=pose.look;p.hair=pose.hair;
@@ -41,7 +45,7 @@ function visitors(camera,receive,sync=()=>{},seatTaken=()=>{}){
   }
   function offline(){
     present.clear();
-    self.marks=[];
+    self.marks=[];self.wave=0;
     sync('bells',null);
     sync('cocoa',null);
   }
@@ -86,12 +90,19 @@ function visitors(camera,receive,sync=()=>{},seatTaken=()=>{}){
     Object.assign(self,{x:camera.x,z:camera.z,walk:0,phase:0,throwTime:0});
     connect();
   }
+  function wave(){
+    if(self.wave>0)return;
+    self.wave=1.7;
+    if(post({type:'wave'}))notice('你挥了挥手');
+    else notice('你向雪夜挥了挥手');
+  }
   function throwBall(shot){
     self.throwTime=.42;
     if(move())post({type:'snow',...shot});
   }
   function animate(p,dt,f,travel){
     p.time=(p.time||0)+dt;
+    if(p===self)p.wave=Math.max(0,(p.wave||0)-dt);
     p.walk+=f*(Math.min(1,travel/Math.max(.001,dt*2))-p.walk);
     p.phase+=travel*3.65;
     p.throwTime=Math.max(0,p.throwTime-dt);
@@ -127,5 +138,5 @@ function visitors(camera,receive,sync=()=>{},seatTaken=()=>{}){
     for(const p of present.values())guestTargets(p,'guest:'+p.id,all);
     return all;
   }
-  return {enter,clear,update,throwBall,mark,send,paintSelf,targets,people:()=>present.values()};
+  return {enter,clear,wave,update,throwBall,mark,send,paintSelf,targets,people:()=>present.values()};
 }

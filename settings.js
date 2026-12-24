@@ -89,10 +89,11 @@ function createSettings({music,flash,resume,leave}){
   }
   dialog.addEventListener('keydown',event=>{
     event.stopPropagation();
+    if(event.isComposing)return;
     if(event.code==='Escape'){
       event.preventDefault();
       if(!event.repeat)close();
-    }else if(music.key(event)){
+    }else if(!event.target.matches('input[type=text],input:not([type]),select')&&music.key(event)){
       event.preventDefault();
       labels();
     }

@@ -194,3 +194,23 @@ test('the browser mirror shares the server outfit, jump and five most recent sno
   assert.equal(activities.cocoa,null);
   assert.equal(mirror(),undefined);
 });
+
+test('24 visitors see the same invitation and wave, and rooms isolate guests',async t=>{
+  const {player,advance}=await town(t);
+  const [host,...others]=await Promise.all(Array.from({length:24},(_,i)=>player(i,0)));
+  const invite={type:'move',x:0,y:1.62,z:0,yaw:0,scene:1,nickname:' <初雪>\u202e ',meeting:'harbour'};
+  host.post(invite);
+  host.post({type:'wave'});
+  const peer=p=>p.guests.guests.find(g=>g.id===host.id);
+  await until(()=>others.every(p=>p.guests.guests.length===23&&peer(p)?.wave>0));
+  assert.equal(peer(others[0]).nickname,'初雪');
+  assert.equal(peer(others[0]).meeting,'harbour');
+  advance(1800);
+  host.post({...invite,meeting:'unknown'});
+  await until(()=>peer(others[0]).wave===0&&!peer(others[0]).meeting);
+  host.move(0,0,3);
+  await until(()=>others.every(p=>!peer(p))&&!host.guests.guests.length);
+  others[0].move(1,0,3);
+  await until(()=>host.guests.guests.length===1);
+  assert.equal(host.guests.guests[0].id,others[0].id);
+});

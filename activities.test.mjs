@@ -17,7 +17,7 @@ function setup(x,z,media={}){
   const panels=[];
   const document={createElement:()=>({style:{},getContext:()=>pen,
     getAttribute(k){return this[k]},setAttribute(k,v){this[k]=v}}),
-    querySelector:()=>({append:h=>panels.push(h)})};
+    querySelector:q=>q==='#bellVolume'?media.slider:{append:h=>panels.push(h)}};
   const {createActivities,createSnowplay}=runInNewContext(src+'\n;({createActivities,createSnowplay})',{document,...media});
   const camera={x,y:1.62,z,yaw:1.571,pitch:.115};
   const messages=[],sent=[];
@@ -84,7 +84,7 @@ test('Walkers can opt out and leave at any point',()=>{
   assert.equal(press('Space'),false);
 });
 
-test('The brass bell sample follows music volume and mute, even mid-ring',()=>{
+test('The seven bells remain audible with music paused and have independent live volume and mute',()=>{
   const sounds=[];
   class Audio{
     constructor(src){this.src=src;sounds.push(this)}
@@ -92,18 +92,16 @@ test('The brass bell sample follows music volume and mute, even mid-ring',()=>{
     pause(){this.paused=true}
   }
   const prefs=new Map([['eve.music','off']]);
-  const {game,tick}=setup(18.46,-25.6,{Audio,localStorage:{getItem:k=>prefs.get(k)}});
-  game.hit('bell:1');
-  assert.equal(sounds.length,0);
-  prefs.set('eve.music','on');
+  const slider={addEventListener(event,fn){this.input=fn}};
+  const {game}=setup(18.46,-25.6,{Audio,slider,localStorage:{getItem:k=>prefs.get(k),setItem:(k,v)=>prefs.set(k,v)}});
   for(let i=0;i<7;i++)game.hit('bell:'+i);
   assert.deepEqual(sounds.map(s=>s.playbackRate),[-7,-5,-3,-2,0,2,4].map(n=>2**(n/12)));
-  assert.ok(sounds.every(s=>s.src==='music/bell.mp3'&&s.volume===.12&&!s.preservesPitch));
-  prefs.set('eve.volume','10');
-  tick(.05);
-  assert.ok(sounds.every(s=>s.volume===.04));
-  prefs.set('eve.music','off');
-  tick(.05);
+  assert.ok(sounds.every(s=>s.src==='music/bell.mp3'&&s.volume===.45&&!s.preservesPitch));
+  slider.value='10';slider.input();
+  assert.equal(prefs.get('eve.bellVolume'),'10');
+  assert.ok(sounds.every(s=>s.volume===.1));
+  slider.value='0';slider.input();
+  game.hit('bell:1');
   assert.ok(sounds.every(s=>s.paused));
 });
 

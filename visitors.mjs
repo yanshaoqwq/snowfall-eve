@@ -72,14 +72,22 @@ export function shareTown(server){
       const now=Date.now();
       const pose=socket.pose;
       if(p.type==='mark'&&pose)return mark(socket,p,now);
+      if(p.type==='wave'&&pose){
+        if(now>=(socket.waveUntil||0))socket.waveUntil=now+1700;
+        return;
+      }
       if(!position(p))return;
       if(p.type==='move'){
-        if(![0,1,2].includes(p.scene)||!Number.isFinite(p.yaw))return;
+        if(![0,1,2,3,4,5].includes(p.scene)||!Number.isFinite(p.yaw))return;
         if(socket.game&&venue(p)!==socket.game)leave(socket);
-        if(pose&&pose.scene!==p.scene)socket.marks.length=0;
+        if(pose&&pose.scene!==p.scene){socket.marks.length=0;socket.waveUntil=0}
         // A join or hit can immediately follow a move. Keep the last pose
         // accurate while broadcasting only one pose per 80 ms tick.
         socket.pose={id:socket.id,scene:p.scene,x:p.x,y:p.y,z:p.z,yaw:p.yaw%(Math.PI*2)};
+        if(typeof p.nickname==='string'){
+          socket.pose.nickname=Array.from(p.nickname.normalize('NFC').replace(/[\p{Cc}\p{Cf}<>]/gu,'').trim()).slice(0,12).join('');
+        }
+        if(p.scene===1&&['tree','fire','church','cocoa','bells','harbour','park'].includes(p.meeting))socket.pose.meeting=p.meeting;
         if(Number.isFinite(p.pitch))socket.pose.pitch=Math.min(1.54,Math.max(-1.54,p.pitch));
         for(const key of ['look','hair']){
           if(Number.isInteger(p[key])&&p[key]>=0&&p[key]<4)socket.pose[key]=p[key];
@@ -93,7 +101,7 @@ export function shareTown(server){
             socket.pose.seatYaw=p.seatYaw%(Math.PI*2);
           }
         }
-      }else if(p.type==='snow'&&pose&&now-socket.lastShot>=400){
+      }else if(p.type==='snow'&&pose&&pose.scene<3&&now-socket.lastShot>=400){
         if(![p.vx,p.vy,p.vz].every(Number.isFinite)||Math.hypot(p.vx,p.vy,p.vz)>28.01||
           Math.hypot(p.x-pose.x,p.z-pose.z)>3.5)return;
         socket.lastShot=now;
@@ -115,7 +123,7 @@ export function shareTown(server){
     const rows=people.map(s=>{
       s.marks=s.marks.filter(m=>now-m.at<12000);
       const marks=s.marks.map(m=>({angle:m.angle,y:m.y,age:(now-m.at)/1000}));
-      return {...s.pose,marks};
+      return {...s.pose,marks,wave:Math.max(0,((s.waveUntil||0)-now)/1000)};
     });
     for(const [i,s] of people.entries()){
       if(s.bufferedAmount>32768)continue;

@@ -8,6 +8,12 @@
 
 [港湾圣诞树](https://yanshaoqwq.github.io/snowfall-eve/?scene=1&walk=1&view=harbour) · [雪中教堂](https://yanshaoqwq.github.io/snowfall-eve/?scene=1&walk=1&view=chapel) · [市集摊位](https://yanshaoqwq.github.io/snowfall-eve/?scene=1&walk=1&view=stalls)
 
+## 进屋取暖
+
+[高层公寓](https://yanshaoqwq.github.io/snowfall-eve/?scene=1&walk=1&view=apartment) · [街角咖啡馆](https://yanshaoqwq.github.io/snowfall-eve/?scene=1&walk=1&view=lounge) · [教堂](https://yanshaoqwq.github.io/snowfall-eve/?scene=1&walk=1&view=nave)
+
+链接会把你带到入口。按 F 进门，走近沙发或长椅按 F 坐下。回到门口按 F 出门，也可以按 R 直接回到楼下。手机使用同一颗互动键。走近 8 米内才请求室内模块和创建家具，远离后释放绘制缓冲。窗外是玻璃街区的实时视角。
+
 ## 运行
 
 建议用 Node.js 22 和支持 WebGL 的浏览器。在项目根目录执行
@@ -20,6 +26,8 @@ npm start
 打开[本地小镇](http://127.0.0.1:4173)，点击「开始漫步」。另开终端执行 `npm test`，可检查地图、出生点、通行路线、雪球与小游戏。
 
 ## 和朋友一起玩
+
+在「设置 → 我的角色」填写昵称，选择玻璃街区的约见地点。按 H 或点「招手」挥手。按住 Tab 或地图按钮，可看到朋友的昵称和指向约见点的虚线。
 
 进入**同一服务器的同一场景**就能互相看见。默认仅本机可访问。局域网联机时，房主可在 PowerShell 中这样启动
 
@@ -64,7 +72,7 @@ npm start
 
 靠近以下地点按 **F** 加入，再按 **F** 离开。两种小游戏都可以独自玩，也可以中途加入朋友。
 
-- [市集 · 铜铃合奏](http://127.0.0.1:4173/?scene=1&walk=1&view=bells)　听完示范，轮流抛雪球敲响对应的铃。七只铃从左到右为 Do、Re、Mi、Fa、Sol、La、Si，不加入也能自由敲。三轮依次为 3、5、7 个音。轮到自己时按 G 重听，合奏完成后按 G 再来一曲。
+- [市集 · 铜铃合奏](http://127.0.0.1:4173/?scene=1&walk=1&view=bells)　听完示范，轮流抛雪球敲响对应的铃。七只铃从左到右为 Do、Re、Mi、Fa、Sol、La、Si，不加入也能自由敲。按 M 暂停背景音乐后仍可敲铃。在设置的「音乐与音效」里单独调节市集铜铃，拉到 0 即可静音。三轮依次为 3、5、7 个音。轮到自己时按 G 重听，合奏完成后按 G 再来一曲。
 - [电车咖啡铺 · 热可可](http://127.0.0.1:4173/?scene=1&walk=1&view=cocoa)　90 秒内并行处理三张订单。Q / E 换单，↑ / ↓ 选配料，光点进入金区时按空格加工。完成三步后再按空格交杯。合做同一单、精准把握火候和连续交付都有加分，结算后按空格重开。
 
 想安静逛逛，可以从[火盆旁](http://127.0.0.1:4173/?scene=1&walk=1&view=fire)走向[教堂](http://127.0.0.1:4173/?scene=1&walk=1&view=church)，也可以直接去[雪灯广场](http://127.0.0.1:4173/?scene=1&walk=1&view=park)、[灯饰拱廊](http://127.0.0.1:4173/?scene=1&walk=1&view=arcade)或[木屋街](http://127.0.0.1:4173/?scene=1&walk=1&view=cottages)。

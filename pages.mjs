@@ -1,4 +1,5 @@
 import {mkdir,readFile,writeFile,copyFile,rm} from 'node:fs/promises';
+import {createHash} from 'node:crypto';
 import {join} from 'node:path';
 
 // Only the designated gift track is eligible for publication.
@@ -6,7 +7,7 @@ const out='dist/pages';
 await mkdir(join(out,'music'),{recursive:true});
 const html=await readFile('index.html','utf8');
 const files=[...html.matchAll(/<script src="([\w-]+\.js)"><\/script>/g)].map(match=>match[1]);
-files.push('face.bin','face.png','style.css','mobile.css','snow.svg','glass.jpg','clock.jpg','square.jpg',
+files.push('interiors.js','face.bin','face.png','style.css','mobile.css','snow.svg','glass.jpg','clock.jpg','square.jpg',
   'music/silent.mp3','music/midnight.mp3','music/bells.mp3','music/bell.mp3','music/CREDITS.md');
 for(const file of files)await copyFile(file,join(out,file));
 const gift=join(out,'music/gift.mp3');
@@ -24,9 +25,15 @@ for(const file of ['bells.mjs','cocoa.mjs','solo.js']){
 }
 await writeFile(join(out,'solo.js'),modules.join('\n'));
 await writeFile(join(out,'.nojekyll'),'');
+const assets=new Map();
+for(const name of [...files,'solo.js']){
+  if(!/\.(js|css)$/.test(name))continue;
+  assets.set(name,createHash('sha256').update(await readFile(join(out,name))).digest('hex').slice(0,12));
+}
 await writeFile(join(out,'index.html'),html
   .replace('<html lang="zh-CN">','<html lang="zh-CN" data-static'+(hasGift?' data-gift':'')+'>')
   .replace('<script src="company.js">','<script src="solo.js"></script>\n  <script src="company.js">')
   .replace('街区小游戏</h3>','街区小游戏 · 单人版</h3>')
-  .replace('　·　蓝点是朋友',''));
+  .replace('　·　蓝点是朋友','')
+  .replace(/(src|href)="([\w-]+\.(?:css|js))"/g,(attr,key,file)=>assets.has(file)?key+'="'+file+'?v='+assets.get(file)+'"':attr));
 console.log('Static site ready in '+out);
