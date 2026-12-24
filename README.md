@@ -32,7 +32,7 @@ npm start
 
 **手机和平板**　左手推摇杆走路，轻推慢走，点「奔跑」切换速度。右手滑动画面环视。按住「捧雪」揉好雪球，再按住「抛雪」蓄力，滑动瞄准，松手投出。靠近长椅或小游戏时，互动键会变成「坐下」或「加入」。按住左上角的地图查看街区，右上角打开设置。支持横竖屏。
 
-**我的角色**　在设置中选择发型与瞳色、冬装，拖动角色转身，切换近景和全身预览。四种发型和四套冬装可以自由搭配。浏览器会记住你的选择，橱窗倒影、第一人称手套和联机外观会一起更新。
+**我的角色**　在设置中选择发型与瞳色、冬装，拖动角色转身，切换近景和全身预览。四组发型与瞳色可搭配四套冬装。角色带有微笑，会眨眼，呼吸时肩膀和头部轻轻起伏。浏览器会记住你的选择，橱窗倒影、第一人称手套和联机外观会一起更新。
 
 **键盘和鼠标**
 
@@ -81,4 +81,4 @@ npm start
 | [It Came Upon a Midnight Clear](https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1100191) | `music/midnight.mp3` |
 | [Jingle Bells (Calm)](https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1100188) | `music/bells.mp3` |
 
-市集铜铃的录音来源和许可见 [music/CREDITS.md](music/CREDITS.md)。
+市集铜铃录音及角色模型来源与许可见 [music/CREDITS.md](music/CREDITS.md)。

@@ -1,0 +1,46 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {runInNewContext} from 'node:vm';
+
+const source=['geometry.js','portraits.js','character.js'].map(f=>readFileSync(f,'utf8')).join('\n');
+const bytes=readFileSync('face.bin');
+const {mesh,drawFace,guestPose}=runInNewContext(source+
+  '\nfaceMesh=decodeFace(buffer);({mesh:faceMesh,drawFace,guestPose})',
+  {buffer:bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.length)});
+
+test('packed face, hair, eyelids and atlas stay aligned for every hairstyle',()=>{
+  const png=readFileSync('face.png');
+  assert.equal(png.readUInt32BE(16),1024);
+  assert.equal(png.readUInt32BE(20),1024);
+  assert.equal(mesh.indices.length%3,0);
+  const parts=new Set(mesh.vertices.map(v=>v.part));
+  for(let m=0;m<9;m++)assert.ok(parts.has(m));
+  for(let hair=0;hair<4;hair++){
+    const pose=guestPose({x:0,z:0,y:1.62,yaw:hair,walk:0,phase:0,id:0});
+    const render=blink=>{
+      let n=0;
+      drawFace({vertex(p,normal,color,u,v,mode){
+        assert.ok(Number.isFinite(p[0]+p[1]+p[2]+normal[0]+normal[1]+normal[2]));
+        assert.ok(u>=0&&u<=1&&v>=0&&v<=1);
+        assert.ok(mode===6||mode===7);
+        n++;
+      }},pose.head,pose.headNormal,hair,blink,0);
+      assert.equal(n,mesh.indices.length);
+      return mesh.vertices.filter(v=>v.part===2).map(v=>v.point[1]);
+    };
+    const open=render(0),closed=render(1);
+    assert.ok(open.some((h,i)=>h-closed[i]>.01));
+  }
+});
+
+test('breathing moves the upper body while standing and sitting, with grounded boots',()=>{
+  for(const y of [1.62,1.33]){
+    const frame=time=>guestPose({id:0,x:0,z:0,y,yaw:0,time,walk:0,phase:0,
+      seat:y<1.62?0:undefined,seatYaw:0});
+    const a=frame(1),b=frame(4);
+    assert.ok(a.head(0,1.62,0)[1]-b.head(0,1.62,0)[1]>.018);
+    assert.ok(a.limbs[0].shoulder[1]>b.limbs[0].shoulder[1]);
+    assert.deepEqual(a.limbs[0].ankle,b.limbs[0].ankle);
+  }
+});

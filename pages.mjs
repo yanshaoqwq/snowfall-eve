@@ -6,7 +6,7 @@ const out='dist/pages';
 await mkdir(join(out,'music'),{recursive:true});
 const html=await readFile('index.html','utf8');
 const files=[...html.matchAll(/<script src="([\w-]+\.js)"><\/script>/g)].map(match=>match[1]);
-files.push('style.css','mobile.css','snow.svg','glass.jpg','clock.jpg','square.jpg',
+files.push('face.bin','face.png','style.css','mobile.css','snow.svg','glass.jpg','clock.jpg','square.jpg',
   'music/silent.mp3','music/midnight.mp3','music/bells.mp3','music/bell.mp3','music/CREDITS.md');
 for(const file of files)await copyFile(file,join(out,file));
 const modules=[];
