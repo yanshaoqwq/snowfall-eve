@@ -185,6 +185,7 @@ function renderer(canvas) {
     uniform vec2 trailCenter;
     uniform vec3 tintColor;
     uniform float ambient;
+    uniform float interior;
     varying vec3 world, col, N, tile;
     uniform float curb;
     // Evaluate prints in metres. A shoe would span just one texel on the light map.
@@ -309,7 +310,20 @@ function renderer(canvas) {
       float kind=tile.z;
       float absorb=1.;
       vec3 c;
-      if(kind< -3.5){
+      if(interior>0. && kind< -5.5){
+        float t=seconds;
+        float y=world.y-.28;
+        float u=world.z+1.9+.06*sin(t*4.+world.z*8.)*y;
+        vec2 phase=vec2(1.36*u,y-t*.45);
+        float flicker=texture2D(grain,phase).r+.52*texture2D(grain,phase*2.3).b;
+        float height=.26+.23*sin(16.*u+sin(3.*t+7.*u))+.42*flicker;
+        float heat=(height-y*1.2)*smoothstep(.0,.29,.94-abs(u));
+        if(heat<.02)discard;
+        c=mix(vec3(.45,.085,.028),vec3(1.,.42,.05),smoothstep(.0,.25,heat));
+        c=mix(c,vec3(1.,.92,.47),smoothstep(.26,.76,heat));
+      }else if(interior>0. && kind< -4.5){
+        c=texture2D(bounce,tile.xy).rgb;
+      }else if(kind< -3.5){
         // Intersect the reflected sightline with the lights on the far quay.
         vec2 uv=world.xz*vec2(.036,.19);
         vec3 waves=texture2D(grain,uv+seconds*vec2(.013,-.046)).rgb-.5;
@@ -358,7 +372,34 @@ function renderer(canvas) {
         c=col*light*ao*tintColor*ambient+(.035*n.g+.057*n.r+.055*n.b)*min(1.,col.r*3.);
         if(N.y>.64 && col.b>.66) c+=texture2D(bounce,groundUv(world.xz)).rgb*.12;
       }
-      c=snowAir(c,d/max(dist,.001),dist,absorb);
+      if(interior>0.){
+        if(abs(kind)<.5){
+          // Warm pools from pendants, cool light from the window and a
+          // moving hearth reflection across the apartment floor.
+          vec2 p=world.xz;
+          vec2 lamp=vec2(abs(p.x)-(interior>4.5?3.35:2.84),mod(p.y,3.)-1.5);
+          float warmth=.40/(1.+dot(lamp,lamp)*.59);
+          float windowLight=1.-smoothstep(-6.,-1.2,p.y);
+          float rim=1.-smoothstep(.0,.75,min(5.-abs(p.x),6.-abs(p.y)));
+          float shade=.77+.17*N.y+.065*N.z+.055*N.x;
+          float ao=(1.-.16*rim)*(.82+.18*smoothstep(.0,.43,world.y));
+          vec3 light=vec3(1.06,.94,.86)+vec3(1.,.68,.34)*warmth;
+          light+=vec3(.08,.21,.37)*windowLight;
+          if(interior<3.5){
+            vec3 fire=world-vec3(-4.,.55,-1.9);
+            light+=vec3(1.,.45,.12)*(1.02+.096*sin(seconds*6.)+.07*sin(seconds*13.))/(.81+dot(fire,fire));
+          }
+          if(interior>4.5){
+            vec3 altar=world-vec3(0.,1.95,-4.1);
+            light+=vec3(1.,.67,.3)*.87/(1.+dot(altar,altar)*.53);
+          }
+          vec2 uv=abs(N.y)>.6?world.xz:vec2(world.x*N.z-world.z*N.x,world.y);
+          vec3 grainTex=texture2D(grain,uv*vec2(.64,.063)).rgb-.5;
+          if(world.y<.07&&N.y>.6)ao*=texture2D(bounce,vec2(.5,.75)+p/vec2(10.,24.)).r;
+          c=col*light*shade*ao*(1.+.076*grainTex.r+.08*grainTex.g);
+          c-=.64*max(c-.84,vec3(0.));
+        }
+      }else c=snowAir(c,d/max(dist,.001),dist,absorb);
       gl_FragColor=vec4(c,1.);
     }
   `);
@@ -752,12 +793,17 @@ function renderer(canvas) {
     if(room){
       gl.deleteBuffer(room.mesh.b);
       gl.deleteBuffer(room.lights.b);
+      if(room.art)gl.deleteTexture(room.art);
       room=null;
     }
-    if(model)room={
-      mesh:buffer(model.data.array(),moving.layout),
-      lights:buffer(model.lights.array(),movingLights.layout)
-    };
+    if(model){
+      room={
+        mesh:buffer(model.data.array(),moving.layout),
+        lights:buffer(model.lights.array(),movingLights.layout),
+        art:model.art?texture(model.art,2):null
+      };
+      if(room.art)gl.bindTexture(gl.TEXTURE_2D,ground);
+    }
     oldEye=null;
   }
   const moving=buffer(new Float32Array(0),{pos:3,normal:3,tint:3,tex:3});
@@ -794,7 +840,10 @@ function renderer(canvas) {
     gl.uniform2f(s.zoom,zoomX,zoomY);
     gl.uniform1f(s.scale,(reflecting?mirrorH:canvas.height)*zoomY*.5);
     if(s===mesh||s===reflected)gl.uniform4fv(s.mirror,mirror);
-    if(s===mesh)gl.uniform1i(s.mirrorImage,5);
+    if(s===mesh){
+      gl.uniform1i(s.mirrorImage,5);
+      gl.uniform1f(s.interior,buf===room?.mesh?camera.inside.id:0);
+    }
     if(s.portraits)gl.uniform1i(s.portraits,7);
     if(s.pixel)gl.uniform2f(s.pixel,1/canvas.width,1/canvas.height);
     if(s===snow||s===resolveEdges)gl.uniform1i(s.sceneDepth,filter&&!(s===snow&&camera.inside)?8:0);
@@ -899,7 +948,9 @@ function renderer(canvas) {
       gl.depthMask(true);
       gl.disable(gl.BLEND);
       gl.clear(gl.DEPTH_BUFFER_BIT);
+      if(room.art){gl.activeTexture(gl.TEXTURE2);gl.bindTexture(gl.TEXTURE_2D,room.art)}
       draw(mesh,room.mesh,gl.TRIANGLES,camera,time);
+      if(room.art)gl.bindTexture(gl.TEXTURE_2D,ground);
       if(moving.count)draw(mesh,moving,gl.TRIANGLES,camera,time);
       gl.enable(gl.BLEND);gl.depthMask(false);gl.blendFunc(gl.ONE,gl.ONE);
       draw(sparks,room.lights,gl.POINTS,camera,time);

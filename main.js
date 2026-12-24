@@ -67,9 +67,9 @@
     {id:4,name:'街角咖啡馆',x:-27.1,z:-61.9,viewpoint:[-6,0,-50]},
     {id:5,name:'教堂',x:-.9,z:-148.6,viewpoint:[-.9,0,-174]}
   ];
-  let outside,prepared,request,failedDoor;
+  let outside,prepared,request,failedDoor,pendingEntry;
   function releaseRoom(){
-    request=null;failedDoor=null;
+    request=null;failedDoor=null;pendingEntry=null;
     if(prepared)device.prepareRoom(null);
     prepared=null;
   }
@@ -84,9 +84,15 @@
       device.prepareRoom(model);
       const area={id:1,maxX:4.64,far:-5.59,front:5.56};
       prepared={door,seats:model.seats,slide:walkingSurface(area,model.obstacles)};
+      if(pendingEntry===door){
+        pendingEntry=null;
+        if(walking&&!settings.isOpen()&&!rest&&!lift&&!velocity&&!snow.scooping()&&doorway()===door)openDoor(door);
+      }
     }).catch(error=>{
       if(request!==door)return;
       failedDoor=door;
+      if(pendingEntry)flash("室内加载失败，请重试或检查本地服务版本");
+      pendingEntry=null;
       console.warn(error);
     });
   }
@@ -94,7 +100,9 @@
     if(camera.inside)return Math.hypot(camera.x,camera.z-5.9)<2.25?camera.inside:null;
     const door=entrances.find(d=>Math.hypot(d.x-camera.x,d.z-camera.z)<(d===request?10:8));
     preload(door||null);
-    return door&&Math.hypot(camera.x-door.x,camera.z-door.z)<2.32?door:null;
+    if(door&&Math.hypot(camera.x-door.x,camera.z-door.z)<2.32)return door;
+    pendingEntry=null;
+    return null;
   }
   function exitRoom(reconnect=true){
     if(!outside)return;
@@ -109,13 +117,14 @@
     if(camera.inside){exitRoom();flash('回到玻璃街区');return}
     if(prepared?.door!==door){
       if(failedDoor===door){releaseRoom();preload(door);flash('正在重新加载室内')}
-      else flash('正在准备室内，稍后再试');
+      else flash('正在准备室内…');
+      pendingEntry=door;
       return;
     }
     outside={slide,seats,pose:[camera.x,camera.z,camera.yaw+Math.PI,0]};
     camera.inside=door;
     slide=prepared.slide;seats=prepared.seats;
-    home([0,3.42,0,-.08]);
+    home([0,3.42,0,door.id===5?.052:-.08]);
     company.enter(door.id);
     flash(door.name+' · 回到门边'+(touch?'点出门':'按 F 出门'));
   }

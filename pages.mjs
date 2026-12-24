@@ -26,8 +26,12 @@ for(const file of ['bells.mjs','cocoa.mjs','solo.js']){
 await writeFile(join(out,'solo.js'),modules.join('\n'));
 await writeFile(join(out,'.nojekyll'),'');
 const assets=new Map();
-for(const name of [...files,'solo.js']){
+for(const name of ['interiors.js',...files.filter(name=>name!=='interiors.js'),'solo.js']){
   if(!/\.(js|css)$/.test(name))continue;
+  if(name==='main.js'){
+    const source=await readFile(join(out,name),'utf8');
+    await writeFile(join(out,name),source.replace("'./interiors.js'","'./interiors.js?v="+assets.get('interiors.js')+"'"));
+  }
   assets.set(name,createHash('sha256').update(await readFile(join(out,name))).digest('hex').slice(0,12));
 }
 await writeFile(join(out,'index.html'),html
