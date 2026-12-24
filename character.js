@@ -8,8 +8,10 @@ function guestPose(p){
   const crouch=Math.max(0,1.62-p.y),jump=Math.max(0,p.y-1.62);
   const sit=seated?Math.min(1,crouch/.29):0;
   const walk=seated?0:p.walk*Math.sin(p.phase);
-  const lift=.027*Math.abs(walk)-crouch+jump;
-  const breath=.008*Math.sin(t*1.14)*(1-p.walk);
+  // Chest and head rise together, heels stay planted. Fade on takeoff.
+  const cycle=t*1.14;
+  const breath=.012*Math.sin(cycle+.22*(1-Math.cos(cycle)))*(1-p.walk)*Math.max(0,1-jump*12);
+  const lift=.027*Math.abs(walk)-crouch+jump+breath*.35;
   const wind=Math.sin(t*1.93+p.id)*.013+walk*.022;
   const at=(x,y,z)=>[p.x+x*cos+z*sin,y,p.z+x*sin-z*cos];
   const local=(x,y,z)=>at(x,y+lift,z);
@@ -22,6 +24,7 @@ function guestPose(p){
     const height=y-1.58,v=z*bc+height*bs;
     return local(x*hc+v*hs,1.58+height*bc-z*bs+breath,v*hc-x*hs+.035+crouch*(seated?0:.33));
   }
+  const headNormal=(x,y,z)=>dir(x*hc+(z*bc+y*bs)*hs,y*bc-z*bs,(z*bc+y*bs)*hc-x*hs);
   const limbs=[];
   for(const side of [-1,1]){
     const u=.104*side,s=side*walk;
@@ -39,7 +42,7 @@ function guestPose(p){
       .085-s*.24+.38*reach+.27*sit+.35*scoop];
     limbs.push({side,u,toe,forward,reach,hip,knee,ankle,shoulder,elbow,hand});
   }
-  return {t,lift,sit,walk,breath,wind,at,local,dir,head,limbs};
+  return {t,lift,sit,walk,breath,wind,at,local,dir,head,headNormal,limbs};
 }
 
 // Sample the same moving joints as the artwork, including the seated legs,
@@ -76,7 +79,7 @@ function paintGuest(g,p,dist){
   const {hair,shine}=winterStyles[haircut];
   const ink=0x302339,gold=0xf6be60,shoe=0x542f34;
   const near=dist<10,mid=dist<23,n=near?20:mid?12:7;
-  const {t,lift,sit,walk,breath,wind,at,local,dir,head,limbs}=guestPose(p);
+  const {t,lift,sit,walk,breath,wind,at,local,dir,head,headNormal,limbs}=guestPose(p);
   // A profile row contains height, horizontal radius, depth and optional
   // offsets. Shared normals keep the round silhouettes smooth in cel light.
   function shape(place,rows,color,segments=n,mode=5){
@@ -88,12 +91,7 @@ function paintGuest(g,p,dist){
       for(let i=0;i<segments;i++){
         const a=tau*i/segments,u=Math.sin(a),v=Math.cos(a);
         const pt=place(x+w*u,y,z+d*v),normal=dir(u,slope,v*w/Math.max(.0001,d));
-        const vertex=[pt,normal,color,0,0,mode];
-        if(mode===6){
-          vertex[3]=(haircut+.5+(x+w*u)/.352)/4;
-          vertex[4]=((shut?1:0)+Math.max(.011,Math.min(.989,(1.806-y)/.344)))/2;
-        }
-        row.push(vertex);
+        row.push([pt,normal,color,0,0,mode]);
       }
       if(last)for(let i=0;i<segments;i++){
         const k=(i+1)%segments;
@@ -123,7 +121,7 @@ function paintGuest(g,p,dist){
     for(let i=0;i<10;i++)g.face(place(x,y,z+.012),pt(i),pt(i+1),null,i%2?0xffda86:0xfff1bb,1);
   }
   const blink=(t+p.id*.53)%4.6;
-  const shut=blink>4.45||p.marks?.some(m=>m.age<.3);
+  const shut=p.marks?.some(m=>m.age<.3)?1:Math.min(1,Math.max(0,(.126-Math.abs(blink-4.46))/.083));
   // Oval footprint and articulated boots.
   for(let i=0;i<n;i++){
     const edge=a=>at(.34*Math.cos(a),.009,.23*Math.sin(a));
@@ -192,21 +190,18 @@ function paintGuest(g,p,dist){
     }
     pin(chest,.112,1.396,.182,.043);
   }
-  // Face and jaw. Only the exposed front is textured, the back is covered
-  // by a second, larger shell and overlapping tapered locks.
-  shape(head,[[1.465,.014,.03,0,.073],[1.49,.073,.096,0,.034],[1.53,.126,.128,0,.022],
-    [1.596,.154,.153,0,.012],[1.656,.161,.153,0,.009],[1.741,.15,.145],
-    [1.783,.08,.083]],0xffdfca,near?32:n,6);
+  if(mid&&faceMesh)drawFace(g,head,headNormal,haircut,shut,wind);
+  else oval(head,0,1.628,.025,.153,.16,.153,0xffdfca,n);
   shape(head,[[1.453,.125,.085,0,-.069],[1.501,.175,.126,0,-.067],
-    [1.628,.184,.151,0,-.054],[1.73,.182,.183,0,-.015],[1.816,.118,.13]],hair,n,7);
+    [1.628,.184,.114,0,-.074],[1.73,.182,.135,0,-.036],[1.816,.118,.13]],hair,n,7);
   if(mid){
     const long=haircut===0||haircut===2;
     for(const side of [-1,1]){
       // Tapered locks with volume and unequal lengths around the nape.
-      const width=haircut===2?.215:.153;
+      const width=haircut===2?.238:haircut===0?.19:.166;
       for(let i=0;i<3;i++){
         const x=side*(.028+.051*i),root=-.148+.028*i;
-        const bottom=long?(haircut===2?1.035+i*.09:1.245-i*.047):1.43+i*.022;
+        const bottom=long?(haircut===2?1.005+i*.065:1.145+i*.035):1.43+i*.022;
         const tip=long?side*(.034+width*i*.47)+wind*(i+1):x+side*(haircut===3?.09:.004);
         shape(head,[[bottom,.001,.001,tip,-.211],
           [bottom+.068,.044,.039,tip*.74+x*.26,-.205],
@@ -215,33 +210,16 @@ function paintGuest(g,p,dist){
       }
       // The side pieces curve out past the cheeks, then taper back in.
       const end=long?1.317:1.467;
-      const tip=side*(long?.188:.131)+wind*.65;
+      const tip=side*(long?(haircut===0?.168:.19):.145)+wind*.65;
       shape(head,[[end,.001,.002,tip,.12],[end+.042,.024,.039,side*.163,.089],
         [1.555,.036,.072,side*.162,.055],[1.675,.041,.082,side*.155,.051],
-        [1.776,.033,.061,side*.142,.044]],hair,near?10:6,7);
+        [1.776,.033,.061,side*(haircut===3?.17:.142),.044]],hair,near?10:6,7);
       ribbon(head,[[side*.15,1.73,.111,.012],[side*.152,1.646,.112,.013],
         [side*.143,1.49,.137,.006],[tip,end,.123,.001]],tone(hair,1.19),7);
       if(near){
         ribbon(head,[[side*.149,1.657,.126,.012],[side*.151,1.639,.127,.009],
           [side*.15,1.602,.13,.001]],shine,7);
-        line(head,[[side*.124,1.671,.142],[side*.122,1.556,.144],[tip,end,.13]],.0024,tone(hair,.48),.0004);
-      }
-    }
-    const part=haircut===1?-.036:haircut===3?.028:.004;
-    for(let j=-3;j<=3;j++){
-      const i=Math.abs(j),sign=Math.sign(j),x=.047*j;
-      const y=[1.65,1.69,1.676,1.607][i]+.008*Math.sin(j*12.3+haircut);
-      const offset=x*.85+part*.4,front=.187-.007*i*i;
-      const tip=x+sign*.007+part*.45;
-      const rows=[[part+x*.68,1.802,front-.038,.047,-j*.007],
-        [offset,1.744,front,.041,-j*.008],[x+part*.32,y+.027,front+.004,.023,-j*.006],
-        [tip,y,front-.005,.001]];
-      ribbon(head,rows,j%2?hair:tone(hair,1.09),7);
-      if(near){
-        ribbon(head,[[offset-.008,1.73,front+.009,.009],[offset-.011,1.72,front+.014,.011],
-          [offset-.018,1.714,front+.012,.001]],tone(shine,.79),7);
-        line(head,[[x+part*.32-.022,y+.027,front+.008+j*.006],[tip,y,front-.003]],
-          .0017,tone(hair,.56),.0004);
+
       }
     }
   }

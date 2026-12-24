@@ -64,6 +64,44 @@ function renderer(canvas) {
       return vec4(q.xy*zoom, q.z*1.0007503-.24009, q.z);
     }
   `;
+  // Sample the same wind field along each sightline. Fixed distances keep
+  // snow between us and a roof continuous across the roof's silhouette.
+  const weather=`
+    uniform vec2 breeze;
+    uniform float mist;
+    vec3 snowAir(vec3 surfaceColor,vec3 ray,float dist,float absorb){
+      float air=dist*density;
+      vec3 wind=vec3(breeze.x,-breeze.y*.82,.13);
+      float bank=0.,flecks=0.,low=0.;
+      for(int i=0;i<3;i++){
+        float layer=float(i);
+        float range=19.+layer*(18.+layer*6.);
+        float weight=smoothstep(.55*range,1.26*range,dist);
+        vec3 p=eye+ray*range;
+        vec3 q=p-wind*seconds*(.81+.19*layer);
+        vec2 uv=vec2(.81*q.x-.58*q.z,.58*q.x+.81*q.z);
+        vec2 sheet=vec2(uv.x+.26*uv.y,uv.y*.37+p.y*1.24+seconds*.24*breeze.y);
+        vec2 noise=texture2D(grain,sheet*.0048+layer*.37).gb;
+        float cloud=smoothstep(.21,.85,noise.x*.68+noise.y*.32);
+        float base=exp(-.32*max(0.,p.y));
+        bank+=weight*(cloud-.5);
+        low+=weight*base*cloud;
+        // Fine falling clumps remain visible as the last individual points fade.
+        vec2 grainUv=vec2(uv.x+q.y*.28,uv.y*.36+q.y*.77);
+        float crystal=texture2D(grain,grainUv*.018+layer*.35).r;
+        flecks+=weight*(.4+cloud)*smoothstep(.68,.99,crystal);
+      }
+      float horizon=1.-smoothstep(.02,.46,ray.y);
+      float snowLoad=mist*clamp(density*98.,.35,1.65);
+      float depth=air*(.14+.78*air)*absorb*(.86+mist*.32*horizon);
+      depth*=max(.46,1.+snowLoad*.48*bank);
+      depth+=snowLoad*(.29*low+.09*flecks)*absorb;
+      vec3 light=mix(haze*vec3(.46,.52,.64),haze,horizon);
+      light+=snowLoad*(vec3(.075,.08,.092)*bank+.075*low+.081*flecks);
+      return mix(light,surfaceColor,exp(-depth));
+    }
+  `;
+
   const sky = program(`
     attribute vec2 plane;
     varying vec2 ray;
@@ -71,7 +109,7 @@ function renderer(canvas) {
       ray=plane;
       gl_Position=vec4(plane,1.,1.);
     }
-  `,globals+`
+  `,globals+weather+`
     uniform vec3 zenith;
     uniform vec3 horizon;
     varying vec2 ray;
@@ -82,7 +120,8 @@ function renderer(canvas) {
       float n=texture2D(grain,uv+seconds*.0008).g-.5;
       vec3 c=mix(haze,zenith,v*.98) + n*.063;
       c+=horizon*exp(-abs(d.y-.038)*12.)*(.65+.35*d.x);
-      gl_FragColor=vec4(c,1.);
+      float high=smoothstep(.015,.43,d.y);
+      gl_FragColor=vec4(mix(snowAir(c,d,230.,1.),c,high),1.);
     }
   `);
   const meshVertex=globals+`
@@ -111,7 +150,7 @@ function renderer(canvas) {
     }
   `;
   // The reflected scene uses the same world geometry but skips fine surface detail.
-  const reflected=program(meshVertex,globals+winterMaterial+snowMark+`
+  const reflected=program(meshVertex,globals+weather+winterMaterial+snowMark+`
     uniform vec4 mirror;
     uniform sampler2D signs, firLeaf, bounce;
     varying vec3 world, col, N, tile;
@@ -130,11 +169,11 @@ function renderer(canvas) {
         if(signColor.a<.45)discard;
         c*=signColor.rgb;
       }else if(tile.z<.5)c*=.64+.33*N.y+.12*N.x;
-      float fog=length(world-eye)*density;
-      gl_FragColor=vec4(mix(haze,c,exp(-fog*(.27+fog))),1.);
+      vec3 d=world-eye;
+      gl_FragColor=vec4(snowAir(c,normalize(d),length(d),1.),1.);
     }
   `);
-  const mesh = program(meshVertex,globals+winterMaterial+snowMark+`
+  const mesh = program(meshVertex,globals+weather+winterMaterial+snowMark+`
     uniform sampler2D signs;
     uniform sampler2D firLeaf;
     uniform sampler2D bounce;
@@ -145,7 +184,6 @@ function renderer(canvas) {
     uniform vec2 trailCenter;
     uniform vec3 tintColor;
     uniform float ambient;
-    uniform float mist;
     varying vec3 world, col, N, tile;
     uniform float curb;
     // Evaluate prints in metres. A shoe would span just one texel on the light map.
@@ -307,16 +345,7 @@ function renderer(canvas) {
         c=col*light*ao*tintColor*ambient+(.035*n.g+.057*n.r+.055*n.b)*min(1.,col.r*3.);
         if(N.y>.64 && col.b>.66) c+=texture2D(bounce,groundUv(world.xz)).rgb*.12;
       }
-      float air=density*dist;
-      float fog=air*(.20+air*.77)*absorb;
-      float noise=texture2D(grain,vec2(d.x*.014+d.z*.011,d.y*.025)+seconds*.001).g;
-      fog*=.88+noise*.22+mist*.83*exp(-max(world.y,0.)*.11);
-      // Wind carries thin sheets of loose snow across the street.
-      vec2 drift=world.xz*.004+vec2(-.0019,.00036)*seconds;
-      float veil=smoothstep(.26,.80,texture2D(grain,drift).g);
-      fog+=mist*veil*.35*exp(-max(world.y,0.)*.49)*smoothstep(12.,78.,dist);
-      vec3 airColor=mix(haze,haze*.47,smoothstep(.04,.56,d.y/max(dist,.01)));
-      c=mix(airColor,c,exp(-fog));
+      c=snowAir(c,d/max(dist,.001),dist,absorb);
       gl_FragColor=vec4(c,1.);
     }
   `);
@@ -398,8 +427,8 @@ function renderer(canvas) {
     varying float fade,blur,stretch;
     void main(){
       float t=seconds;
-      float farLayer=step(.65,random.x);
-      float radius=mix(15.,36.,farLayer);
+      float farLayer=step(.57,random.x),distant=step(.82,random.x);
+      float radius=mix(15.,37.,farLayer)+55.*distant;
       float seed=fract(19.37*random.x);
       float phase=pos.y*3.41+t*(.51+.56*seed);
       float fall=breeze.y*(.46+.47*random.y+.33*seed);
@@ -420,6 +449,8 @@ function renderer(canvas) {
       fade*=smoothstep(.08,.55,q.z)*(1.-smoothstep(12.,16.,p.y));
       fade*=mix(1.,.67*smoothstep(5.,12.,distanceXZ),farLayer);
       fade*=min(1.,size*.95)*(.47+.47*seed)*(1.-blur*.67);
+      float curtain=smoothstep(19.,37.,distanceXZ)*clamp(density*86.,.35,1.);
+      fade=mix(fade,curtain*(.25+.41*seed)*fade/(.15+size),distant);
       vec2 velocity=(view*vec3(breeze.x*(1.+.47*gust)+.25*cos(phase),-fall,.13)).xy;
       axis=velocity/max(length(velocity),.001);
       stretch=(.22+.55*seed)*(1.-blur)*min(length(velocity),1.);
@@ -620,7 +651,7 @@ function renderer(canvas) {
   texture(noiseTexture(),0,true);
   texture(winterAtlas(),1);
   texture(needles(),3);
-  const faces=texture(portraitAtlas(),7);
+  const faces=portraitTexture(gl,7);
   // One planar reflection shared by the panes along the closest visible facade.
   // The mirror camera reverses one world axis, so both views project a pane
   // to the same screen coordinates, even at an oblique viewing angle.

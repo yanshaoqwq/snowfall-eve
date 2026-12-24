@@ -4,7 +4,7 @@ function wardrobe(camera){
   const panel=document.querySelector('#wardrobe'),canvas=document.querySelector('#portrait');
   const toggle=document.querySelector('#changeLook'),zoom=document.querySelector('#zoomLook');
   const options=document.querySelector('.settings-columns'),body=document.querySelector('.settings-body');
-  let draw,full=false,turn=0,last=0;
+  let draw,full=false,turn=0,last=0,pointer=0;
   const hex=value=>'#'+value.toString(16).padStart(6,'0');
   function choices(parent,key,labels){
     const group=document.querySelector(parent);
@@ -45,12 +45,13 @@ function wardrobe(camera){
     zoom.textContent=full?'看近景':'看全身';
   };
   canvas.onpointerdown=e=>{
+    pointer=e.pointerId;
     canvas.setPointerCapture(e.pointerId);
     canvas.dataset.start=e.clientX;
   };
   canvas.onpointermove=e=>{
-    if(!canvas.hasPointerCapture(e.pointerId))return;
-    turn-=(e.clientX-Number(canvas.dataset.start))*5/canvas.clientWidth;
+    if(!canvas.hasPointerCapture(e.pointerId)||pointer!==e.pointerId)return;
+    turn=Math.max(-Math.PI,Math.min(Math.PI,turn-(e.clientX-Number(canvas.dataset.start))*3.4/canvas.clientWidth));
     canvas.dataset.start=e.clientX;
   };
   canvas.onkeydown=e=>{
@@ -99,10 +100,7 @@ function characterStudio(canvas){
     }
   `);
   gl.useProgram(program.p);
-  gl.bindTexture(gl.TEXTURE_2D,gl.createTexture());
-  gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,portraitAtlas());
-  gl.generateMipmap(gl.TEXTURE_2D);
-  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);
+  portraitTexture(gl,0);
   gl.enable(gl.DEPTH_TEST);
   gl.bindBuffer(gl.ARRAY_BUFFER,gl.createBuffer());
   for(const [i,key] of ['pos','normal','tint','tex'].entries()){
@@ -117,7 +115,7 @@ function characterStudio(canvas){
     const w=Math.max(1,Math.round(canvas.clientWidth*density)),h=Math.max(1,Math.round(canvas.clientHeight*density));
     if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h;gl.viewport(0,0,w,h)}
     gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
-    gl.uniform3f(program.eye,0,full?.98:1.505,full?4.05:2.13);
+    gl.uniform3f(program.eye,0,full?.98:1.62,full?4.05:1.68);
     const zoom=full?3.4:3.55;
     gl.uniform2f(program.scale,zoom*h/w,zoom);
     mesh.data.n=0;
