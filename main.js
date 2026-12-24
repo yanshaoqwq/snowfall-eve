@@ -183,7 +183,7 @@ function mouseLook(turn){
   let background=typeof Worker==='function'&&typeof OffscreenCanvas==='function';
   function buildRoom(door,signal){
     const fallback=async()=>{
-      const {loadDecor,furnishRoom}=await import('./interiors.js?v=fb5d80914f80');
+      const {loadDecor,furnishRoom}=await import('./interiors.js?v=9e3bb78d251d');
       const assets=await loadDecor(door.kind,signal);
       if(!signal.aborted)return furnishRoom(door.id,door.kind,assets,door);
     };
@@ -201,7 +201,7 @@ function mouseLook(turn){
       };
       signal.addEventListener('abort',()=>{builder?.postMessage({});resolve()},{once:true});
       const scripts=Array.from(document.scripts,s=>s.src).filter(s=>/\/(renderer|geometry|town)\.js(\?|$)/.test(s));
-      builder.postMessage({job:id,door,scripts,source:new URL('./interiors.js?v=fb5d80914f80',location.href).href});
+      builder.postMessage({job:id,door,scripts,source:new URL('./interiors.js?v=9e3bb78d251d',location.href).href});
     }).catch(error=>{
       if(signal.aborted)return;
       console.warn('Room worker unavailable',error);
@@ -308,6 +308,7 @@ function mouseLook(turn){
       const facing=(dx*Math.sin(camera.yaw)-dz*Math.cos(camera.yaw))/distance;
       const cost=distance+.95*(1-facing);
       if(cost>=score||facing<.28||camera.pitch>.65)continue;
+      if(camera.inside&&prepared.canReach&&!prepared.canReach(camera,seat))continue;
       if(!occupied(seat.id)){best=seat;score=cost}
     }
     return best;
@@ -334,7 +335,8 @@ function mouseLook(turn){
       const dx=camera.x-bed.x,dz=camera.z-bed.z;
       const along=dx*Math.sin(bed.yaw)-dz*Math.cos(bed.yaw);
       const across=dx*Math.cos(bed.yaw)+dz*Math.sin(bed.yaw);
-      if(Math.hypot(across,along-Math.max(0,Math.min(1.44,along)))<1.66)return bed;
+      if(Math.hypot(across,along-Math.max(0,Math.min(1.44,along)))<1.66&&
+        (!prepared.canReach||prepared.canReach(camera,bed)))return bed;
     }
   }
   function recline(seat){
