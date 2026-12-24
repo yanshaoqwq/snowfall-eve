@@ -68,6 +68,34 @@ function facade(g,x,z,side,width,floors,type,sign,shop,venue) {
     if(!entry){
       box(u,.23,.26,bay,.23,.39,slate);
       box(u,.37,.26,bay,.10,.42,ice);
+      if(curtain){
+        // Recess the glass behind a warm reveal and a deep display sill.
+        // All parts fit in the depth of the existing structural columns.
+        for(const dir of [-1,1]){
+          box(u+dir*(bay/2-.101),1.69,.312,.059,2.65,.375,0x263f56);
+          box(u+dir*(bay/2-.14),1.69,.338,.024,2.59,.037,0xffd49a,1);
+        }
+        box(u,.465,.332,bay-.22,.094,.45,0x754431);
+        box(u,2.968,.33,bay-.21,.116,.43,0x283a48);
+        box(u,2.901,.382,bay-.3,.027,.095,0xffcf89,1);
+        if(i%3!==1){
+          const point=(a,h,d)=>[x+(side?side*d:a),h,z+(side?-side*a:d)];
+          // Snow-capped miniature village in the window, leaving eye level clear.
+          for(let j=-1;j<=1;j++){
+            const a=u+j*.543,h=.746+.084*((i+j+4)%3),v=.295+.042*j;
+            box(a,(.506+h)/2,v,.375,h-.506,.198,[0xae5941,0x396565,0x975938][j+1]);
+            for(const dir of [-1,1]){
+              const ridge=point(a,h+.155,v+.121),edge=point(a+dir*.22,h,v+.121);
+              const slope=dir*.576;
+              g.face(ridge,edge,point(a+dir*.22,h,v-.114),point(a,h+.155,v-.114),ice,0,[side?0:slope,.817,side?-side*slope:0]);
+              g.face(ridge,edge,point(a,h,v+.121),null,0x773b25,0,[side,0,side?0:1]);
+              box(a+dir*.085,h-.122,v+.106,.075,.101,.014,0xffca68,1);
+            }
+            box(a,h-.089,v+.107,.056,.178,.018,0x58342c);
+            if(j===0)box(a+.119,h+.143,v-.046,.059,.176,.066,0x874338);
+          }
+        }
+      }
     }
     if(tower){
       // Recessed curtain wall between projecting fins and a lit cornice.
@@ -144,6 +172,13 @@ function facade(g,x,z,side,width,floors,type,sign,shop,venue) {
     for(const dir of [-1,1]){
       box(dir*(width/2-.52),height*.5+2,.75,.9,height-4,.48,0x344757);
       box(dir*(width/2-.52),height*.5+2,1.01,.064,height-4,.052,0x77cdff,1);
+      const end=dir*(width/2-.09);
+      box(end,height*.5,.23,.24,height,.66,0x193343);
+      for(let j=0;j<floors;j++){
+        const y=4.05+3.12*j;
+        box(end-dir*.388,y,.583,1.218,.209,1.057,0x4e7489);
+        box(end-dir*.388,y+.139,.583,1.25,.074,1.108,ice);
+      }
     }
   }
   if(shop){
@@ -384,7 +419,11 @@ function cupola(g,x,y,z,r){
       const [h1,r1]=profile[j-1],[h2,r2,color]=profile[j];
       const a=ring(h1,r1,i),b=ring(h2,r2,i);
       g.face(a,ring(h1,r1,i+1),ring(h2,r2,i+1),b,color);
-      if(j>5&&i%2===0)g.rod(a,b,.035,0x95a5ad,4);
+      if(j>5){
+        g.rod(a,b,i%2?.027:.048,i%2?0x183f43:0x94a9a7,5);
+        // Wind-blown powder catches the leeward seams, leaving the metal visible.
+        if(j>=8&&i>=2&&i<8)g.rod(ring(h1,r1+.017,i),ring(h2,r2+.017,i),.078,ice,5,.042);
+      }
       if(j===7||j===9)g.rod(b,ring(h2,r2,i+1),.055,ice,5);
     }
     if(i%2) {
@@ -487,6 +526,9 @@ function church(g,x,z,h,chapels=false){
       const rose=(a,r,depth)=>[end+side*depth,10.01+Math.sin(a)*r,mid+Math.cos(a)*r];
       for(let n=0;n<32;n++){
         const a=tau*n/32,b=a+tau/32;
+        g.face(rose(a,1.25,.052),rose(b,1.25,.052),rose(b,1.25,.318),rose(a,1.25,.318),slate);
+        g.face(rose(a,1.25,.318),rose(b,1.25,.318),rose(b,1.49,.318),rose(a,1.49,.318),n%2?trim:stone,0,[side,0,0]);
+        g.face(rose(a,1.49,.318),rose(b,1.49,.318),rose(b,1.49,0),rose(a,1.49,0),n<16?ice:slate);
         for(const r of [.29,1.24,1.42])g.rod(rose(a,r,.13),rose(b,r,.13),r>1.3?.091:.05,r>1.3?trim:slate,5);
         if(n%4===0)for(const dir of [-1,1]){
           g.rod(rose(a,.29,.12),rose(a+dir*.31,.82,.12),.039,trim,5);
@@ -496,11 +538,26 @@ function church(g,x,z,h,chapels=false){
       for(let j=-7;j<=7;j++)g.box(end+side*.2,8.22,mid+j*.49,.42,.47,.23,slate);
       for(let i=-1;i<=1;i++){
         const k=mid+2.29*i;
-        g.panel(end+side*.04,4.88,k,1.43,4.66,9,side);
-        for(const dir of [-1,1])g.box(end+side*.1,4.11,k+dir*.89,.24,6.15,.21,trim);
+        // Match the luminous arch to the crown of its carved surround.
+        g.panel(end+side*.04,5.19,k,1.43,5.29,9,side);
+        for(const dir of [-1,1]){
+          const pillar=k+dir*.897;
+          g.box(end+side*.14,4.11,pillar,.35,6.15,.291,trim);
+          g.box(end+side*.183,4.82,k+dir*.742,.28,4.47,.07,slate);
+          for(const y of [1.17,2.38,6.87,7.09])g.box(end+side*.176,y,pillar,.482,.157,.369,stone);
+        }
+        g.box(end+side*.18,2.489,k,.52,.162,1.69,slate);
+        g.box(end+side*.23,2.601,k,.53,.085,1.71,ice);
+        g.box(end+side*.069,4.71,k,.085,4.19,.066,iron);
+        g.box(end+side*.071,5.4,k,.09,.053,1.44,iron);
+        for(const s of [-1,1]){
+          g.rod([end+side*.109,6.85,k],[end+side*.109,7.41,k+s*.52],.036,iron,5);
+        }
         for(let j=0;j<12;j++){
-          const curve=n=>[end+side*.13,7.1+.89*Math.sin(n*Math.PI/12),k+.89*Math.cos(n*Math.PI/12)];
-          g.rod(curve(j),curve(j+1),.112,trim,5);
+          const curve=(n,r,v)=>[end+side*v,7.1+r*Math.sin(n*Math.PI/12),k+r*Math.cos(n*Math.PI/12)];
+          g.face(curve(j,.744,.045),curve(j+1,.744,.045),curve(j+1,.744,.321),curve(j,.744,.321),slate);
+          g.face(curve(j,.744,.321),curve(j+1,.744,.321),curve(j+1,1.036,.321),curve(j,1.036,.321),j%2?trim:stone,0,[side,0,0]);
+          g.rod(curve(j,1.036,.27),curve(j+1,1.036,.27),.069,j>=2&&j<=9?ice:trim,5);
         }
       }
       g.block(end-side*.72,mid,1.98,7.4,11.3);
@@ -508,6 +565,11 @@ function church(g,x,z,h,chapels=false){
       g.drift(end+side*.25,-.06,mid,1.05,.65,4.15);
       for(let j=0;j<8;j++){
         const o=-1.7-3.9*j,a=side*(nave+.14);
+        // Corbels and stepped plinths tie the aisle buttresses to the roof.
+        const pillar=side*nave;
+        for(const [h,w,t,d] of [[.44,1.19,.88,1.12],[.96,1.04,.16,.95],[7.42,.91,.31,.84],[7.83,1.02,.51,.73],[8.29,1.19,.41,.71],[8.55,1.22,.11,.76]]){
+          box(pillar,h,o-1.66,w,t,d,h>8.5?ice:h>7?trim:slate);
+        }
         const arc=t=>[a,7.06+.94*Math.sin(t),o+.94*Math.cos(t)];
         for(let n=0;n<9;n++)rod(arc(n*Math.PI/9),arc((n+1)*Math.PI/9),.095,trim);
         rod([a,2.6,o],[a,7.89,o],.052,slate);

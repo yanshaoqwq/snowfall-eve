@@ -48,14 +48,30 @@ function winterJournal(views,storage){
     const a=cam.yaw-p.yaw;
     return Math.cos(a)>.87&&Math.abs(cam.pitch-p.pitch)<.38;
   }
+  // Measure drift from the start of the exposure, not just the last frame.
+  // Walking slowly at a high refresh rate should still reset the timer.
+  let anchor,steady=0;
+  function ready(cam,p,dt){
+    if(!p||p.photo||!facing(cam,p)){anchor=null;steady=0;return false}
+    if(anchor?.p!==p||Math.hypot(cam.x-anchor.x,cam.z-anchor.z,(cam.y||0)-anchor.y)>.045||
+      Math.cos(cam.yaw-anchor.yaw)<.9998||Math.abs(cam.pitch-anchor.pitch)>.02){
+      anchor={p,x:cam.x,y:cam.y||0,z:cam.z,yaw:cam.yaw,pitch:cam.pitch};
+      steady=0;
+      return false;
+    }
+    steady+=dt;
+    return steady>=.55;
+  }
+  const temporary=new Set();
   function collect(p,src){
     const photo={time:Date.now(),src};
     const saved=save(p.id,photo);
-    if(saved||!p.photo)p.photo=photo;
+    p.photo=photo;
+    if(saved)temporary.delete(p);else temporary.add(p);
     return saved;
   }
-  return {places,step,flush,collect,nearest,facing,breakPath(){last=null},get path(){return path},
-    get meters(){return Math.floor(meters)},get available(){return available},get total(){return places.filter(p=>p.photo).length}};
+  return {places,step,flush,collect,nearest,facing,ready,breakPath(){last=null;anchor=null},get path(){return path},
+    get meters(){return Math.floor(meters)},get available(){return available&&!temporary.size},get total(){return places.filter(p=>p.photo).length}};
 }
 if(typeof module!=='undefined')module.exports=winterJournal;
 
@@ -66,7 +82,7 @@ function winterAlbum(camera,canvas,views,pause,resume,flash){
   let storage;
   try{storage=localStorage}catch{}
   const book=winterJournal(views,storage),spots=book.places;
-  let selected,target,watch,steady=0,delay=0,manual=false;
+  let selected,target,delay=0,retry=0,manual=false;
   const distance=p=>Math.hypot(p.x-camera.x,p.z-camera.z);
   const date=time=>new Date(time).toLocaleDateString('zh-CN',{month:'long',day:'numeric'});
   const count=()=>book.total+' / 6';
@@ -109,7 +125,7 @@ function winterAlbum(camera,canvas,views,pause,resume,flash){
     if(dialog.open||!pause())return;
     book.flush();
     selected=book.nearest(camera)||target||spots.find(p=>!p.photo)||spots[0];
-    status.textContent=book.available?'照片与足迹仅保存在此浏览器。':'浏览器存储不可用，请在离开前保存纪念册。';
+    status.textContent=book.available?'照片与足迹仅保存在此浏览器。':'有内容未写入浏览器，请在离开前下载纪念册。';
     render();dialog.showModal();
   }
   function close(){if(dialog.open){dialog.close();resume()}}
@@ -133,11 +149,10 @@ function winterAlbum(camera,canvas,views,pause,resume,flash){
   function frame(dt,active){
     delay+=dt;if(delay>6){book.flush();delay=0}
     const p=book.nearest(camera);
-    if(watch!==p||!active)steady=0;
-    watch=p;
-    if(active&&p&&book.facing(camera,p))steady+=dt;else steady=0;
-    if(active&&p&&(manual||!p.photo&&steady>.55)){
-      try{capture(p)}catch{flash('未能读取画面，请稍后重拍');steady=-6}
+    retry=Math.max(0,retry-dt);
+    const auto=book.ready(camera,active&&p,dt);
+    if(active&&p&&(manual||auto&&!retry)){
+      try{capture(p)}catch{flash('未能读取画面，请稍后重拍');retry=6}
     }
     manual=false;
     const dest=target||(p&&!p.photo?p:null);
@@ -148,12 +163,12 @@ function winterAlbum(camera,canvas,views,pause,resume,flash){
     let text=arrow+' '+dest.name+' · '+Math.round(distance(dest))+' m';
     if(here){
       const turn=Math.sin(angle)>0?'向右转':'向左转';
-      const align=Math.cos(angle)<=.87?turn:camera.pitch<dest.pitch-.38?'抬头':camera.pitch>dest.pitch+.38?'低头':p.photo?'打开纪念册重拍':'正在留影…';
+      const align=Math.cos(angle)<=.87?turn:camera.pitch<dest.pitch-.38?'抬头':camera.pitch>dest.pitch+.38?'低头':p.photo?'打开纪念册重拍':'停稳片刻自动留影';
       text=dest.letter+'  '+dest.name+' · '+align;
     }
     if(hint.textContent!==text)hint.textContent=text;
   }
-  download.onclick=async()=>{
+  async function exportAlbum(){
     const sheet=document.createElement('canvas');sheet.width=1600;sheet.height=1670;
     const g=sheet.getContext('2d');g.fillStyle='#e9f2f6';g.fillRect(0,0,1600,1670);
     g.fillStyle='#183856';g.font='bold 56px serif';g.fillText('雪落之夜　冬日纪念册',68,96);
@@ -170,6 +185,12 @@ function winterAlbum(camera,canvas,views,pause,resume,flash){
       g.font='24px serif';g.fillText(p.photo?date(p.photo.time):'待探访',x+556,y+447);
     }
     const a=document.createElement('a');a.download='雪落之夜-冬日纪念册.jpg';a.href=sheet.toDataURL('image/jpeg',.92);a.click();
+  }
+  download.onclick=async()=>{
+    download.disabled=true;
+    try{await exportAlbum()}
+    catch{status.textContent='未能生成整册，请重试或先保存单张。'}
+    finally{download.disabled=!book.total}
   };
   window.addEventListener('pagehide',book.flush);
   document.addEventListener('visibilitychange',()=>{if(document.hidden)book.flush()});

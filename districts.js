@@ -531,7 +531,10 @@ function outerDistricts(g){
 }
 
 // South quay. Keep the line of sight from the end of the main street open.
+// Water reflections and the solid quay use the same anchors in metres.
+const harbourLayout={treeX:12,treeZ:232,pierZ:226,west:-21,east:37,wharfZ:235};
 function harbour(g){
+  const {treeX,treeZ,pierZ,west,east,wharfZ}=harbourLayout;
   g.face([-54,.035,193],[54,.035,193],[54,.035,236],[-54,.035,236],0x172943,-4,[0,1,0]);
   g.box(0,.16,192.4,108,.32,1.2,iron);
   g.box(0,.35,192.4,108,.13,1.24,ice);
@@ -550,7 +553,7 @@ function harbour(g){
   // Two masonry slips follow the water back towards the far quay. The
   // projecting gables overlap in perspective, leaving an open channel.
   for(const side of [-1,1]){
-    const bank=side<0?-21:37;
+    const bank=side<0?west:east;
     g.box(bank+side*7,.49,217,14,1,36,0x362a31);
     g.box(bank+side*7,1.06,217,14.2,.21,36,ice);
     for(let j=0;j<4;j++){
@@ -577,29 +580,46 @@ function harbour(g){
       g.box(face,h+2.21,pz,.38,.93,.28,0x57292b);
       for(let k=-1;k<=1;k++)for(const y of [3.28,5.97]){
         const z=pz+k*2.36;
+        if(!k&&y<4){
+          // Double sliding doors behind a proud stone surround and track.
+          g.box(face-side*.033,2.78,z,.08,3.19,2.12,0x251c24);
+          for(let n=0;n<10;n++)g.box(face-side*.112,2.725,z+(n-4.5)*.192,.089,3.03,.18,n%2?0x694033:0x58312a);
+          for(const s of [-1,1]){
+            g.box(face-side*.16,2.76,z+s*1.055,.47,3.23,.187,0xb37458);
+            g.rod([face-side*.182,1.28,z+s*.08],[face-side*.182,4.19,z+s*.91],.065,0x2f2430,4);
+            g.box(face-side*.21,2.48,z+s*.118,.067,.39,.056,0xe4b578);
+          }
+          g.box(face-side*.17,4.39,z,.57,.204,2.84,iron);
+          g.box(face-side*.27,4.509,z,.68,.094,2.93,ice);
+          g.box(face-side*.4,4.264,z,.059,.048,1.75,white,1);
+          continue;
+        }
         g.panel(face-side*.06,y,z,1.43,1.82,1,-side,1.23);
         g.box(face-side*.12,y-.99,z,.31,.16,1.68,ice);
         g.box(face-side*.11,y,z,.1,1.8,.073,iron);
       }
       g.glow(face-side*.5,4,pz,0xff642a,7.6,.37);
+      g.box(bank-side*.19,.67,pz,.26,.24,8.48,0x473032);
+      for(let n=-3;n<=3;n++)g.box(bank-side*.035,.29,pz+n*1.18,.19,.51,1.14,n%2?0x4b4351:0x625359);
       for(const dir of [-1,1]){
         const z=pz+dir*2.1;
         g.rod([bank-side*.37,0,z],[bank-side*.37,1.81,z],.19,0x403035,8);
         g.drift(bank-side*.37,1.8,z,.25,.127,.25,ice,6);
         g.point(bank-side*.61,1.29,z,0xff922c,.13,.91);
+        for(const y of [.43,.77,1.52])g.rod([bank-side*.37,y,z],[bank-side*.37,y+.086,z],.215,iron,8);
       }
     }
   }
-  g.box(0,.58,238,111,1.2,7,0x303346);
-  g.box(0,1.23,238,111,.18,7.2,ice);
-  g.box(12,.64,231,14,1.3,10,iron);
-  g.box(12,1.32,231,14.1,.21,10,ice);
+  g.box(0,.58,wharfZ+3,111,1.2,7,0x303346);
+  g.box(0,1.23,wharfZ+3,111,.18,7.2,ice);
+  g.box(treeX,.64,pierZ+5,14,1.3,10,iron);
+  g.box(treeX,1.32,pierZ+5,14.1,.21,10,ice);
   for(let j=-5;j<=5;j++){
-    g.box(12+j*1.32,.79,225.88,.24,1.59,.35,0x533424);
-    g.point(12+j*1.32,1.56,225.61,0xffb23e,.16,1.21);
+    g.box(treeX+j*1.32,.79,pierZ-.12,.24,1.59,.35,0x533424);
+    g.point(treeX+j*1.32,1.56,pierZ-.39,0xffb23e,.16,1.21);
   }
   // Slim ship masts and rigging in the gap between the wharves.
-  for(const [x,z,h] of [[-3,223,10.4],[-9,222,8.1]]){
+  for(const [x,z,h,tug] of [[-2.4,223,10.4,false],[-10.6,221.7,8.1,true]]){
     // A raked bow, clinker planking, gunwale and a low deck rail.
     const hull=(i,y)=>[x+i*(2.54+.41*y),y,z-1.45*(1-.8*i**4)*(.61+.2*y)];
     for(let j=-5;j<5;j++){
@@ -618,26 +638,53 @@ function harbour(g){
       const far=i=>{const a=hull(i,1.95);a[2]=2*z-a[2];return a};
       g.face(hull(u,1.95),hull(v,1.95),far(v),far(u),ice,0,[0,1,0]);
     }
-    g.box(x,2.57,z,2.81,1.16,1.84,0x664838);
-    g.box(x,3.18,z,3.07,.19,2.17,ice);
-    for(let j=-1;j<=1;j++)g.box(x+j*.68,2.58,z-1.04,.071,.86,.09,iron);
-    g.panel(x,2.58,z-1,2.4,.81,1,0,1.39);
+    for(const i of [-1,1]){
+      const p=(y,s)=>{const a=hull(i,y);a[2]=z+s*(a[2]-z);return a};
+      g.face(p(0,-1),p(0,1),p(1.95,1),p(1.95,-1),0x32364c);
+      const a=p(1.96,-1),b=p(1.96,1);
+      g.rod(a,b,.062,ice,5);
+      for(const pt of [a,b])g.rod(pt,[pt[0],2.43,pt[2]],.026,iron,5);
+      g.rod([a[0],2.43,a[2]],[b[0],2.43,b[2]],.028,ice,5);
+    }
+    const cab=x+(tug?-.61:.47),width=tug?2.17:3.03,top=tug?3.67:3.12;
+    g.box(cab,(top+1.95)/2,z,width,top-1.95,1.84,tug?0x983e2d:0x664838);
+    g.box(cab,top+.094,z,width+.39,.19,2.17,ice);
+    g.panel(cab,top-.505,z-.957,width-.24,.76,1,0,1.39);
+    for(let j=-1;j<=1;j++)g.box(cab+j*width*.23,top-.505,z-.99,.071,.86,.09,iron);
+    if(tug){
+      g.rod([x+1.24,1.94,z],[x+1.24,4.41,z],.34,iron,10,.275);
+      g.rod([x+1.24,4.1,z],[x+1.24,4.28,z],.296,0xd45333,10);
+      g.rod([x-2.44,2.05,z],[x-2.44,4.24,z],.049,slate,5);
+    }
+    for(let j=-2;j<=2;j++){
+      const a=hull(j*.29,1.241),b=[a[0],a[1],a[2]-.092];
+      g.rod(a,b,.159,0xc8995c,10);
+      g.rod(b,[b[0],b[1],b[2]-.017],.117,white,10,0,1);
+    }
+    const end=tug?[west+.37,1.55,204+2*8.45+2.1]:[treeX-6.6,1.47,pierZ-.12];
+    const cleat=x+(tug?-3.15:3.15);
+    g.rod([cleat,1.93,z],[cleat,2.19,z],.063,iron,7);
+    g.rod([cleat,2.16,z-.133],[cleat,2.16,z+.133],.048,slate,6);
+    cable(g,[cleat,2.13,z],end,.62);
+    g.rod([x-1.42,h*.74,z],[x+1.42,h*.74,z],.049,iron,6);
+    g.point(x,h+.045,z,0xff6346,.135,1.16);
     g.rod([x,2.4,z],[x,h,z],.096,iron,7,.046);
     for(const dir of [-1,1]){
-      const tip=[x+dir*2.9,2.1,z-1];
+      const tip=hull(dir*.8,1.96);
+      tip[1]=2.43;
       g.rod([x,h,z],tip,.023,slate,4);
-      for(let j=0;j<20;j++)g.point(x+dir*2.9*j/20,h-(h-2.1)*j/20,z-j/20,0xff9c4d,.068,.98);
+      for(let j=0;j<20;j++)g.point(x+(tip[0]-x)*j/20,h+(tip[1]-h)*j/20,z+(tip[2]-z)*j/20,0xff9c4d,.068,.98);
     }
   }
-  fir(g,12,232,21,3);
+  fir(g,treeX,treeZ,21,3);
   // Trace the harbour tree with strands of amber lights down to the pier.
   for(let i=0;i<16;i++){
     for(let j=0;j<46;j++){
       const a=tau*i/16+.34*Math.sin(j*.23),r=.16+j*.121;
-      g.point(12+r*Math.sin(a),20.8-j*.397,232+r*Math.cos(a),i%4?0xffac42:0xff592c,.088,.93);
+      g.point(treeX+r*Math.sin(a),20.8-j*.397,treeZ+r*Math.cos(a),i%4?0xffac42:0xff592c,.088,.93);
     }
   }
-  for(let j=0;j<5;j++)g.glow(12,4+3.6*j,226+j*.79,0xff652e,13-j*1.5,.28);
+  for(let j=0;j<5;j++)g.glow(treeX,4+3.6*j,pierZ+j*.79,0xff652e,13-j*1.5,.28);
   for(let i=-5;i<=5;i++){
     const x=10*i;
     if(i===1)continue;

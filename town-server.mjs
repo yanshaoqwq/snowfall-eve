@@ -77,7 +77,7 @@ export function createTown(clients,{roomSize=24,publicSquare=false,appleBasket={
     s.room.members.add(s);
     s.pose=null;s.active=null;s.waveUntil=0;s.marks=[];
     s.mailKey=s.mailBox=undefined;
-    s.shot=null;s.listen=false;s.voiceUntil=0;s.apple=false;s.contribution=null;
+    s.shot=null;s.listen=false;s.voiceUntil=0;s.apple=false;s.contribution=null;s.appleMotion=undefined;
     publishRooms();
     // Wait for the client to finish its WebSocket handshake before the first snapshot.
   }
@@ -89,7 +89,13 @@ export function createTown(clients,{roomSize=24,publicSquare=false,appleBasket={
   // storage. A connection cannot immediately take its own deposited fruit.
   function appleState(s,event,who,gold=false){
     const {basket,chase}=s.room;
+    // Only completed exchanges affect the pose. A room update or a failed
+    // attempt must not interrupt a gesture that's already in progress.
+    if(['sent','left','received','taken','picked','won'].includes(event)){
+      s.appleMotion=event;s.motionUntil=Date.now()+900;
+    }
     if(s.readyState===1)s.send(JSON.stringify({type:'apple',held:s.apple,
+      basketFruit:basket.count>0&&(basket.gold?'gold':true),
       waiting:basket.count>0&&basket.last!==s.id,event,who,gold,chase,now:Date.now()}));
   }
   function hunt(s,now){
@@ -349,7 +355,8 @@ export function createTown(clients,{roomSize=24,publicSquare=false,appleBasket={
     const rows=people.map(s=>{
       s.marks=s.marks.filter(m=>now-m.at<12000);
       const marks=s.marks.map(m=>({angle:m.angle,y:m.y,age:(now-m.at)/1000}));
-      return {...s.pose,held:s.apple||undefined,marks,wave:Math.max(0,((s.waveUntil||0)-now)/1000)};
+      return {...s.pose,held:s.apple||undefined,appleMotion:now<s.motionUntil?s.appleMotion:undefined,
+        marks,wave:Math.max(0,((s.waveUntil||0)-now)/1000)};
     });
     for(const [i,s] of people.entries()){
       s.audible=null;

@@ -390,6 +390,12 @@ function renderer(canvas) {
       prints+=dot(impression,vec2(.189,-.091))*(1.-smoothstep(.43,.499,max(abs(local.x),abs(local.y))));
       float scuff=.056*slush*(1.-smoothstep(85.,126.,-p.y));
       vec3 c=field+powder-vec3(1.13,1.,.76)*(track+scuff+prints*detail);
+      if(expanded>.5&&abs(xz.x-20.83)<3.&&abs(xz.y+38.)<16.){
+        float wear=1.-smoothstep(.68,1.59,abs(xz.x-20.83+.17*n.g+.047*frost.r));
+        wear*=1.-smoothstep(13.8,15.9,abs(xz.y+38.));
+        float boots=footprint(vec2(xz.x-21.38+.067*n.g,xz.y),.85);
+        c=mix(c,c*vec3(.82,.85,.91)-.12*boots+.044*frost.r,wear);
+      }
       float sheen=.21+.54*pow(1.-abs((eye.y-world.y)/dist),5.);
       c+=sheen*(field-vec3(dot(field,vec3(.3,.54,.16))))*vec3(.53,.54,.39);
       float sparkle=smoothstep(.36,.5,crystal)*smoothstep(-.2,.4,ripple.r);
@@ -465,14 +471,17 @@ function renderer(canvas) {
         vec2 uv=world.xz*vec2(.036,.19);
         vec3 waves=texture2D(grain,uv+seconds*vec2(.013,-.046)).rgb-.5;
         float ripple=waves.y+.43*waves.z+.14*waves.x;
-        float x=world.x+d.x*(235.-world.z)/max(.01,d.z)+ripple*3.;
-        float tree=exp(-abs(x-12.)*.31);
-        float pierGlow=exp(-abs(world.x+d.x*(226.-world.z)/max(.01,d.z)+ripple*4.-12.)*.185);
-        float shore=exp(-min(abs(world.x+21.),abs(world.x-37.))*.28);
+        const vec3 fir=vec3(${harbourLayout.treeX.toFixed(2)},${harbourLayout.treeZ.toFixed(2)},${harbourLayout.pierZ.toFixed(2)});
+        const vec3 quay=vec3(${harbourLayout.west.toFixed(2)},${harbourLayout.east.toFixed(2)},${harbourLayout.wharfZ.toFixed(2)});
+        float slope=d.x/max(.01,d.z);
+        float x=world.x+slope*(quay.z-world.z)+ripple*3.;
+        float tree=exp(-abs(world.x+slope*(fir.y-world.z)+ripple*3.-fir.x)*.36);
+        float pierGlow=exp(-abs(world.x+slope*(fir.z-world.z)+ripple*4.-fir.x)*.235);
+        float shore=exp(-min(abs(world.x-quay.x),abs(world.x-quay.y))*.31);
         float lamp=exp(-abs(mod(x+5.,10.)-5.)*.71);
         float glitter=smoothstep(-.38,.42,ripple);
         float glint=texture2D(grain,world.xz*vec2(.088,.68)+seconds*vec2(-.019,.07)).g;
-        vec3 lights=vec3(1.,.38,.12)*(lamp*.57+shore*.91)+vec3(1.,.63,.35)*tree*1.74;
+        vec3 lights=vec3(1.,.38,.12)*(lamp*.46+shore*.91)*smoothstep(.16,.67,glint)+vec3(1.,.63,.35)*tree*1.74;
         lights+=vec3(1.,.85,.63)*pierGlow*1.61;
         c=vec3(.076,.074,.18)+vec3(.18,.084,.14)*glitter+
           lights*(.076+glitter*glitter*(.32+1.41*glint))*smoothstep(.0,.35,d.z/dist);

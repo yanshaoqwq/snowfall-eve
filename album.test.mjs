@@ -23,3 +23,25 @@ test('a visitor can download the first photo even if local storage is disabled',
   assert.equal(book.collect(book.places[0],'data:image/jpeg;base64,YQ=='),false);
   assert.equal(book.total,1);
 });
+
+test('walking, turning or opening a panel interrupts automatic capture',()=>{
+  const book=winterJournal(views),p=book.places[1],cam={x:30,y:1.62,z:1,yaw:0,pitch:.2};
+  for(let i=0;i<120;i++){
+    cam.x+=.004;
+    assert.equal(book.ready(cam,p,1/120),false);
+  }
+  cam.yaw=.09;assert.equal(book.ready(cam,p,.1),false);
+  assert.equal(book.ready(cam,p,.54),false);
+  book.ready(cam,null,.1);
+  book.ready(cam,p,.1);assert.equal(book.ready(cam,p,.54),false);
+  assert.equal(book.ready(cam,p,.02),true);
+  book.collect(p,'data:image/jpeg;base64,YQ==');assert.equal(book.ready(cam,p,.08),false);
+});
+
+test('when a retake exceeds quota, the new shot can still be downloaded and the previous disk copy survives',()=>{
+  const data=new Map(),store={getItem:k=>data.get(k),setItem:(k,v)=>data.set(k,v)};
+  const book=winterJournal(views,store),p=book.places[1],src='data:image/jpeg;base64,YQ==';
+  assert.ok(book.collect(p,src));store.setItem=()=>{throw Error('quota')};
+  assert.equal(book.collect(p,'retake'),false);assert.equal(p.photo.src,'retake');
+  assert.equal(book.available,false);assert.equal(winterJournal(views,store).places[1].photo.src,src);
+});

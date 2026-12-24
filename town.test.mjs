@@ -197,6 +197,23 @@ for (const id of [0, 1, 2]) {
   });
 }
 
+test('the five counters stop walkers and all seven bells have a clear throw from the street',()=>{
+  const {world,surfaces,slide}=runInContext(`(()=>{
+    const world=new World(scenes[1]);
+    for(let j=0;j<5;j++)marketChalet(world,25,-25.6-j*6.15,j);
+    return {world,surfaces:streetSurfaces(world.data),slide:walkingSurface(scenes[1],world.obstacles)};
+  })()`,context);
+  assert.ok(world.data.array().every(Number.isFinite));
+  for(let j=0;j<5;j++){
+    const camera={x:20.6,z:-25.6-j*6.15};slide(camera,4,0);
+    assert.ok(camera.x>22.7&&camera.x<23,'counter '+j);
+  }
+  for(let k=-3;k<=3;k++){
+    const start=[18.46,1.532,-25.6],travel=[3.64,.508-.068*Math.abs(k),k*.9];
+    assert.equal(surfaces.sweep(start,travel,.094,1),undefined,'blocked bell '+k);
+  }
+});
+
 test('lying down checks both the head and the feet without moving the player',()=>{
   const {canRecline,walkingSurface}=runInContext('({canRecline,walkingSurface})',context);
   const area={id:1,maxX:10,front:10,far:-10};

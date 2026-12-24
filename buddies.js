@@ -32,6 +32,7 @@ function peaceApples(camera,company,flash){
   const tree={x:11.9,z:-25};
   const rules=starRelay(),reduced=matchMedia('(prefers-reduced-motion: reduce)');
   let state=null,t=0,last=-1,glitter=0,thanks=0,offset=0,celebrate=false;
+  let basketFruit=false,placeAt=0;
   const now=()=>Date.now()+offset;
   function rabbit(){
     if(!state||camera.inside||state.chase?.finish||distance()>35)return;
@@ -45,8 +46,14 @@ function peaceApples(camera,company,flash){
   const distance=()=>Math.hypot(tree.x-camera.x,tree.z-camera.z);
   function sync(message){
     state=message;
-    if(!state){status.hidden=true;glitter=thanks=0;return}
+    if(!state){status.hidden=true;glitter=thanks=placeAt=0;basketFruit=false;return}
     offset=state.now-Date.now();
+    // The depositor can see the gift, even though only others may collect it.
+    // Wait for the mittens to lower before showing the fruit in the basket.
+    const next=state.basketFruit??state.waiting;
+    if(state.event==='left')placeAt=t+.2;
+    if(!next||state.event==='taken')placeAt=0;
+    if(!placeAt)basketFruit=next;
     if(!state.event)return;
     const {event,who}=state;
     const fruit=state.gold||state.held==='gold'?'金苹果':'平安果';
@@ -123,9 +130,17 @@ function peaceApples(camera,company,flash){
       }
     }
     if(!state||camera.inside||dist>42)return;
+    if(placeAt&&t>=placeAt){basketFruit=state.basketFruit??state.waiting;placeAt=0}
+    if(basketFruit){
+      const {x,z}=peaceBasket;
+      winterRound(g,x,.913,z+.069,.119,.14,.119,basketFruit==='gold'?0xffb622:0xf13849,dist<14?18:8,true);
+      g.rod([x,.99,z+.069],[x+.023,1.065,z+.064],.01,0x48291d,5);
+      winterRound(g,x+.064,1.042,z+.059,.055,.016,.029,0x62a748,7);
+      g.point(x,1.139,z+.074,0xffcc65,.043,.99);
+    }
     for(let i=0;i<9;i++){
       const a=tau*i/9,x=tree.x+Math.sin(a)*5.18,z=tree.z+Math.cos(a)*5.18;
-      const y=1.59+.24*(i%3)+.046*Math.sin(t*1.9+i);
+      const y=(i===0?2.23:1.59+.24*(i%3))+.046*Math.sin(t*1.9+i);
       g.rod([x,y+.27,z],[x-.38*Math.sin(a),y+1.85,z-.38*Math.cos(a)],.009,0xfbc070,4);
       winterRound(g,x,y,z,.226,.264,.226,0xf52344,dist<15?16:8,true);
       g.rod([x,y+.16,z],[x+.032,y+.31,z],.019,0x62341e,6);

@@ -88,7 +88,7 @@ class World {
     this.face(a1,e1,p1,q1,c,mode,[0,1,0]);
     if(b>.01) this.face(q,p,e,a,c,mode,[0,-1,0]);
   }
-  panel(x,y,z,width,height,index,side=0,brightness=1,leaf=0) {
+  panel(x,y,z,width,height,index,side=0,brightness=1,leaf=0,strip=0) {
     const u=(index%4)*.25,v=Math.floor(index/4)*.25;
     const mode=[0,1,2,3,14].includes(index)?3:2;
     if(mode===3&&this.windows)this.windows.push({x,y,z,width:Math.abs(width),height,leaf,alongX:!!side,area:Math.abs(width*height)});
@@ -96,7 +96,8 @@ class World {
     const dx=side?0:width,dz=-side*width;
     const corner=(a,b)=>{
       const t=leaf?(a+(leaf>0?1:0))*.5:a;
-      this.vertex([x+dx*(t-.5),y+height*(.5-b),z+dz*(t-.5)],[side,0,side?0:1],tint,u+.002+.246*t,v+.002+.246*b,mode);
+      const row=index===13?(strip*85+3+79*b)/2048:.002+.246*b;
+      this.vertex([x+dx*(t-.5),y+height*(.5-b),z+dz*(t-.5)],[side,0,side?0:1],tint,u+.002+.246*t,v+row,mode);
     };
     corner(0,0);corner(0,1);corner(1,1);corner(0,0);corner(1,1);corner(1,0);
   }

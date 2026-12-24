@@ -38,7 +38,9 @@ test('only the server can put fruit in another visitor’s hands',t=>{
   a.appleAction('pick');advance();assert.equal(b.guests[0].held,true);
   a.appleAction('give',b);advance();
   assert.equal(b.guests[0].held,undefined);assert.equal(a.guests[0].held,true);
+  assert.equal(b.guests[0].appleMotion,'sent');assert.equal(a.guests[0].appleMotion,'received');
   b.appleAction('leave');advance();assert.equal(a.guests[0].held,undefined);
+  assert.equal(a.guests[0].appleMotion,'left');advance();assert.equal(a.guests[0].appleMotion,undefined);
 });
 
 test('palms stay under the rising apple while walking, and the throwing arm is free',()=>{
@@ -50,6 +52,9 @@ test('palms stay under the rising apple while walking, and the throwing arm is f
     const {apple,limbs}=pose({...p,firstPerson,carry:1});
     assert.ok(apple.y>low.apple.y+.14);
     assert.ok(pose({...p,firstPerson,held:false,carry:.7}).apple.z>apple.z+.08);
+    const exchange=appleMotion=>pose({...p,firstPerson,carry:.7,held:appleMotion==='received',atBasket:true,appleMotion}).apple;
+    assert.ok(exchange('received').z>apple.z+.08);
+    assert.ok(exchange('left').y<exchange('sent').y-.14);
     for(const {side,hand} of limbs){
       assert.ok(Math.abs(hand[0]-side*.122-apple.x)<1e-6);
       assert.ok(hand[1]<apple.y&&hand[2]<apple.z);
@@ -57,6 +62,22 @@ test('palms stay under the rising apple while walking, and the throwing arm is f
   }
   const {limbs}=pose({...p,carry:1,throwTime:.35});
   assert.equal(limbs[0].cup,1);assert.equal(limbs[1].cup,0);
+});
+
+test('a seated or walking guest keeps the apple supported through overlapping waves and snow throws',()=>{
+  const pose=runInNewContext(readFileSync(new URL('./character.js',import.meta.url),'utf8')+';guestPose');
+  for(const body of [{y:1.62,walk:0},{y:1.62,walk:1},{y:1.33,walk:0,seat:0,seatYaw:0}]){
+    const p={...body,id:1,x:0,z:0,yaw:0,phase:1.2,carry:1,held:true,fruit:true};
+    for(const firstPerson of [true,false]){
+      for(let frame=0;frame<=42;frame++){
+        const {apple,limbs}=pose({...p,firstPerson,wave:1,throwTime:(42-frame)/100});
+        assert.equal(apple.size,1);
+        assert.ok(limbs.some(l=>l.cup>=.64&&l.hand[1]<apple.y));
+      }
+      const restored=pose({...p,firstPerson});
+      assert.ok(restored.limbs.every(l=>l.cup===1));
+    }
+  }
 });
 
 test('apple handoff checks proximity, facing and room, consumes one fruit and protects the recipient from spam',t=>{
@@ -84,12 +105,15 @@ test('tree basket survives an empty square without saving identities and only on
   const {join,advance}=play(t,{publicSquare:true,appleBasket:basket});
   const a=join();a.appleAction('pick');advance();a.appleAction('leave');
   assert.deepEqual(persisted,{count:1,gold:0});
+  assert.equal(a.state.waiting,false);
+  assert.equal(a.state.basketFruit,true);
   advance();a.appleAction('take');assert.equal(a.state.held,false);
   a.depart();
   const b=join(),c=join();
   assert.ok(b.state.waiting);b.appleAction('take');c.appleAction('take');
   assert.equal(b.state.held,true);assert.equal(c.state.held,false);
   assert.deepEqual(persisted,{count:0,gold:0});
+  assert.equal(b.state.basketFruit,false);assert.equal(c.state.basketFruit,false);
 });
 
 test('only verified throws count, teammates share gold and a new hunt starts after cooldown or timeout',t=>{
@@ -103,7 +127,9 @@ test('only verified throws count, teammates share gold and a new hunt starts aft
   assert.equal(b.state.held,'gold');assert.equal(a.state.held,'gold');
   assert.equal(watcher.state.held,false);
   advance();assert.ok(watcher.guests.every(p=>p.held==='gold'));
-  a.move();a.appleAction('leave');watcher.appleAction('take');
+  a.move();a.appleAction('leave');
+  assert.equal(a.state.basketFruit,'gold');assert.equal(watcher.state.basketFruit,'gold');
+  watcher.appleAction('take');
   assert.equal(watcher.state.held,'gold');
   advance(10001);assert.equal(a.state.chase,null);
   shoot(b);advance(30001);assert.equal(b.state.event,'escaped');

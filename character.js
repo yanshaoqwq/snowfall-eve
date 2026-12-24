@@ -62,16 +62,21 @@ function guestPose(p){
   const smooth=x=>{x=Math.max(0,Math.min(1,x));return x*x*(3-2*x)};
   const carry=p.carry||0,grip=smooth(carry/.64),raiseFruit=smooth((carry-.46)/.54);
   const close=p.firstPerson?(1-flat)*(1-lean):0;
-  const waveFree=smooth(Math.min(p.wave||0,1.7-(p.wave||0))/.25);
   const throwFree=smooth((p.throwTime||0)/.18);
   const scoopFree=seated||lying?0:smooth(crouch/.42);
   const rightFree=Math.max(throwFree,scoopFree);
-  const offer=p.held?0:smooth((1-carry)/.32)*smooth(carry/.5);
+  // A snowball takes priority over waving. Keep a supporting palm under the
+  // fruit even if both inputs overlap, including the return from a throw.
+  const waveFree=smooth(Math.min(p.wave||0,1.7-(p.wave||0))/.25)*(1-smooth(rightFree*2)*grip);
+  const handoff=smooth((1-carry)/.32)*smooth(carry/.5);
+  const basket=p.appleMotion==='left'||p.appleMotion==='taken';
+  const offer=basket?0:!p.held||p.appleMotion==='received'?handoff:0;
+  const lower=basket&&p.atBasket?handoff:0;
   const apple=carry?{
     x:.013*walk+.086*(waveFree-rightFree),
-    y:1.025+lift+breath+.012*Math.abs(walk)+(.235+.215*close)*raiseFruit+.096*sit+.13*offer,
-    z:.463+.295*close+.058*(1-raiseFruit)+.012*Math.sin(t*1.9)+.104*offer,
-    size:smooth((carry-.48)/.22)*(1-smooth(Math.min(rightFree,waveFree)))
+    y:1.025+lift+breath+.012*Math.abs(walk)+(.235+.215*close)*raiseFruit+.096*sit+.13*offer-(.106+.13*close)*lower,
+    z:.463+.295*close+.058*(1-raiseFruit)+.012*Math.sin(t*1.9)+.104*offer+.115*lower,
+    size:smooth((carry-.48)/.22)
   }:null;
   const limbs=[];
   for(const side of [-1,1]){
@@ -98,8 +103,9 @@ function guestPose(p){
     const cup=grip*(1-(side<0?waveFree:rightFree));
     if(cup){
       const blend=(joint,pivot)=>pivot.forEach((v,i)=>joint[i]+=(v-joint[i])*cup);
-      blend(elbow,[side*(.25+.037*close),apple.y-.202-.061*raiseFruit,.18+.158*close+.11*offer]);
-      blend(hand,[apple.x+side*.122,apple.y-.098,apple.z-.097]);
+      blend(elbow,[side*(.25+.037*close),apple.y-.202-.061*raiseFruit+.126*lower,.18+.158*close+.11*(offer+lower)]);
+      const single=side<0?rightFree:waveFree;
+      blend(hand,[apple.x+side*(.122-.052*single),apple.y-.15-.013*single,apple.z-.097]);
     }
     limbs.push({side,u,toe,forward,reach,hip,knee,ankle,shoulder,elbow,hand,cup});
   }
@@ -330,25 +336,20 @@ function paintGuest(g,p,dist,firstPerson=false){
       g.rod(at(...elbow),at(...hand),.086,coat,6,.077,5);
     }
     const [hx,hy,hz]=hand;
-    if(cup>.5){
-      const palm=(x,y,z)=>at(hx+side*x,hy+y,hz+z);
-      oval(palm,-.024,.012,.044,.065,.051,.081,mitt);
-      oval(palm,-.063,.022,.105,.059,.045,.076,mitt);
-      if(near){
-        oval(palm,-.071,.044,.148,.055,.042,.042,mitt);
-        oval(palm,-.025,.081,.063,.031,.055,.041,mitt);
-        line(palm,[[-.117,.024,.135],[-.08,.01,.172],[-.023,.039,.16],[.015,.02,.098]],.003,tone(mitt,1.42));
-      }
-    }else if(near){
-      // The palm emerges from the sleeve along the forearm, even when the
-      // player is waving. Keep the ribbed wrist tucked inside the cuff.
-      const angle=Math.atan2(hz-elbow[2],elbow[1]-hy);
+    if(near||cup){
+      // Roll the existing mitten palm up, then curl the fingers inward.
+      // Wrist, embroidery and thumb follow the same continuous transform.
+      const pitch=Math.atan2(hz-elbow[2],elbow[1]-hy);
+      const angle=pitch+cup*Math.atan2(Math.sin(1.69-pitch),Math.cos(1.69-pitch));
       const c=Math.cos(angle),s=Math.sin(angle);
-      const glove=(x,y,z)=>at(hx+x,hy+y*c+z*s,hz-y*s+z*c);
+      const glove=(x,y,z)=>{
+        const curl=Math.max(0,-y)*cup;
+        return at(hx+x-side*curl*.53,hy+y*c+z*s+curl*curl*1.31,hz-y*s+z*c+curl*.096);
+      };
       shape(glove,[[-.149,.004,.004],[-.143,.031,.029],[-.125,.052,.045],
         [-.093,.063,.053],[-.061,.063,.054],[-.029,.058,.051],[.019,.053,.05],[.04,.052,.048]],mitt,13);
       shape(glove,[[-.038,.059,.053],[-.031,.061,.055],[-.006,.058,.053],[.013,.055,.051]],tone(mitt,.8),14);
-      oval(glove,-side*.047,-.068,.033,.028,.045,.026,mitt);
+      oval(glove,side*(-.047+cup*.083),-.068,.033+cup*.048,.028,.045,.026,mitt);
       if(detail){
         const v=(x,y,z)=>glove(x*side,y,z);
         line(v,[[-.024,-.091,.051],[0,-.072,.056],[.024,-.09,.051]],.003,tone(mitt,1.48));
