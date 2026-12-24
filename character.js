@@ -57,6 +57,22 @@ function guestPose(p){
     return local(x*hc+v*hs,1.58+height*bc-z*bs+breath,v*hc-x*hs+.035+crouch*(seated?0:.33));
   }
   const headNormal=(x,y,z)=>dir(x*hc+(z*bc+y*bs)*hs,y*bc-z*bs,(z*bc+y*bs)*hc-x*hs);
+  // Wrists and fruit share a single moving cradle. In first person, bring
+  // it into the lower part of the lens without changing the reflected pose.
+  const smooth=x=>{x=Math.max(0,Math.min(1,x));return x*x*(3-2*x)};
+  const carry=p.carry||0,grip=smooth(carry/.64),raiseFruit=smooth((carry-.46)/.54);
+  const close=p.firstPerson?(1-flat)*(1-lean):0;
+  const waveFree=smooth(Math.min(p.wave||0,1.7-(p.wave||0))/.25);
+  const throwFree=smooth((p.throwTime||0)/.18);
+  const scoopFree=seated||lying?0:smooth(crouch/.42);
+  const rightFree=Math.max(throwFree,scoopFree);
+  const offer=p.held?0:smooth((1-carry)/.32)*smooth(carry/.5);
+  const apple=carry?{
+    x:.013*walk+.086*(waveFree-rightFree),
+    y:1.025+lift+breath+.012*Math.abs(walk)+(.235+.215*close)*raiseFruit+.096*sit+.13*offer,
+    z:.463+.295*close+.058*(1-raiseFruit)+.012*Math.sin(t*1.9)+.104*offer,
+    size:smooth((carry-.48)/.22)*(1-smooth(Math.min(rightFree,waveFree)))
+  }:null;
   const limbs=[];
   for(const side of [-1,1]){
     const u=.104*side,s=side*walk;
@@ -79,9 +95,15 @@ function guestPose(p){
       raise(elbow,[-.41,1.286+lift,.125]);
       raise(hand,[-.443+swing,1.587+lift,.171]);
     }
-    limbs.push({side,u,toe,forward,reach,hip,knee,ankle,shoulder,elbow,hand});
+    const cup=grip*(1-(side<0?waveFree:rightFree));
+    if(cup){
+      const blend=(joint,pivot)=>pivot.forEach((v,i)=>joint[i]+=(v-joint[i])*cup);
+      blend(elbow,[side*(.25+.037*close),apple.y-.202-.061*raiseFruit,.18+.158*close+.11*offer]);
+      blend(hand,[apple.x+side*.122,apple.y-.098,apple.z-.097]);
+    }
+    limbs.push({side,u,toe,forward,reach,hip,knee,ankle,shoulder,elbow,hand,cup});
   }
-  return {t,lift,sit,walk,breath,wind,at,local,dir,head,headNormal,limbs,flat,ground};
+  return {t,lift,sit,walk,breath,wind,at,local,dir,head,headNormal,limbs,flat,ground,apple};
 }
 
 // Sample the same moving joints as the artwork, including the seated legs,
@@ -101,10 +123,10 @@ function guestTargets(p,id,targets){
   ball(local(0,1.206,.01),.163);
   ball(local(0,1.018,0),.144);
   for(const side of [-1,1])ball(local(.105*side,.794+sit*.16,-.02),.153);
-  for(const {hip,knee,ankle,shoulder,elbow,hand,reach,u,toe,forward} of limbs){
+  for(const {hip,knee,ankle,shoulder,elbow,hand,reach,u,toe,forward,cup,side} of limbs){
     segment(shoulder,elbow,.098);
     segment(elbow,hand,.086);
-    ball(at(hand[0],hand[1]-.048+reach*.048,hand[2]+.043),.084);
+    ball(at(hand[0]-side*.047*cup,hand[1]-.048+reach*.048+.076*cup,hand[2]+.043+.049*cup),.084);
     segment(hip,knee,.082);
     segment(knee,ankle,.067);
     ball(at(...ankle),.079);
@@ -142,7 +164,7 @@ function paintGuest(g,p,dist,firstPerson=false){
   const ink=look===3?0x493344:0x302339,gold=look===2?0xb2e4ff:0xf6be60,shoe=[0x652c37,0x693928,0x313553,0x592738][look];
   const detail=dist<3.25,near=dist<10,mid=dist<23,n=detail?32:near?22:mid?12:7;
   const fine=detail&&!firstPerson;
-  const {t,lift,sit,walk,breath,wind,at,local,dir,head,headNormal,limbs,flat,ground}=guestPose(p);
+  const {t,lift,sit,walk,breath,wind,at,local,dir,head,headNormal,limbs,flat,ground,apple}=guestPose(p);
   // A profile row contains height, horizontal radius, depth and optional
   // offsets. Shared normals keep the round silhouettes smooth in cel light.
   function shape(place,rows,color,segments=n,mode=5){
@@ -260,7 +282,7 @@ function paintGuest(g,p,dist,firstPerson=false){
     const edge=a=>ground(.34*Math.cos(a),(.23+.76*flat)*Math.sin(a));
     g.face(ground(0,0),edge(i*tau/n),edge((i+1)*tau/n),null,0x51586a,0,[0,1,0]);
   }
-  for(const {side,u,toe,forward,reach,hip,knee,ankle,shoulder,elbow,hand} of limbs){
+  for(const {side,u,toe,forward,reach,hip,knee,ankle,shoulder,elbow,hand,cup} of limbs){
     if(detail&&hip[1]>knee[1]+.09&&knee[1]>ankle[1]+.1){
       const leg=(x,y,z)=>{
         const a=y<knee[1]?ankle:knee,b=y<knee[1]?knee:hip;
@@ -308,7 +330,16 @@ function paintGuest(g,p,dist,firstPerson=false){
       g.rod(at(...elbow),at(...hand),.086,coat,6,.077,5);
     }
     const [hx,hy,hz]=hand;
-    if(near){
+    if(cup>.5){
+      const palm=(x,y,z)=>at(hx+side*x,hy+y,hz+z);
+      oval(palm,-.024,.012,.044,.065,.051,.081,mitt);
+      oval(palm,-.063,.022,.105,.059,.045,.076,mitt);
+      if(near){
+        oval(palm,-.071,.044,.148,.055,.042,.042,mitt);
+        oval(palm,-.025,.081,.063,.031,.055,.041,mitt);
+        line(palm,[[-.117,.024,.135],[-.08,.01,.172],[-.023,.039,.16],[.015,.02,.098]],.003,tone(mitt,1.42));
+      }
+    }else if(near){
       // The palm emerges from the sleeve along the forearm, even when the
       // player is waving. Keep the ribbed wrist tucked inside the cuff.
       const angle=Math.atan2(hz-elbow[2],elbow[1]-hy);
@@ -324,6 +355,37 @@ function paintGuest(g,p,dist,firstPerson=false){
         line(v,[[-.024,-.074,.051],[0,-.055,.056],[.024,-.073,.051]],.003,tone(mitt,1.48));
       }
     }else oval(at,hx,hy-.066+reach*.064,hz+.027+reach*.05,.067,.096,.067,mitt);
+  }
+  if(apple?.size>0){
+    const {x,y,z,size}=apple,golden=p.fruit==='gold';
+    const fruit=(u,v,w)=>at(x+size*u,y+size*v,z+size*w);
+    const skin=golden?0xffb622:0xef213e;
+    // Rolled shoulders around a recessed stem, with a folded two-tone leaf.
+    const profile=[[-.081,.001],[-.091,.038],[-.078,.063],[-.045,.084],[.002,.098],
+      [.04,.097],[.069,.085],[.084,.065],[.088,.044],[.083,.027],[.064,.001]];
+    let last;
+    for(const [j,[h,r]] of profile.entries()){
+      const [y0,r0]=profile[Math.max(0,j-1)],[y1,r1]=profile[Math.min(j+1,profile.length-1)];
+      const ring=[],count=near?30:10,len=Math.hypot(y1-y0,r0-r1);
+      for(let i=0;i<count;i++){
+        const a=i*tau/count,u=Math.sin(a),v=Math.cos(a),radius=r*(1+.026*Math.cos(5*a));
+        ring.push([fruit(radius*u,h,.96*radius*v),dir(u*(y1-y0)/len,(r0-r1)/len,v*(y1-y0)/len)]);
+      }
+      if(last)strip(last,ring,skin,5.03);
+      last=ring;
+    }
+    if(mid){
+      line(fruit,[[0,.061,0],[.005,.101,.002],[.022,.134,.009]],.008,0x60331e,.005);
+      const a=fruit(.009,.108,0),b=fruit(-.043,.133,.003),c=fruit(-.101,.148,.015);
+      for(const side of [-1,1])g.face(a,fruit(-.054,.116,.036*side),c,b,side>0?0x49993a:0x83c750,5.03,dir(0,1,side*.55));
+      if(near){
+        line(fruit,[[.009,.109,0],[-.043,.134,.003],[-.101,.149,.015]],.002,0xb6d965,.001);
+        for(const s of [-1,1]){
+          oval(fruit,-.047,.047,s*.078,.012,.016,.005,golden?0xfff8cb:0xffb7a3);
+          oval(fruit,-.027,.06,s*.079,.005,.006,.003,0xffedcd);
+        }
+      }
+    }
   }
   // A soft fitted waist, an asymmetric fall over the hips and a lined hem.
   // The front rests over the thighs when seated, the back stays on the seat.

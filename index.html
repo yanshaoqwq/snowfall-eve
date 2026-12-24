@@ -9,7 +9,7 @@
   <meta property="og:title" content="雪落之夜 · 圣诞邮局开门了">
   <meta property="og:description" content="在红邮筒里留一封信，给下一位路过雪镇的人。">
   <meta property="og:image" content="https://yanshaoqwq.github.io/snowfall-eve/postcard.jpg">
-  <link rel="stylesheet" href="style.css?v=47c620b5fa91">
+  <link rel="stylesheet" href="style.css?v=9d3fd6d330d1">
   <link rel="stylesheet" href="mobile.css?v=d6e2c8f28c8d">
   <link rel="icon" href="snow.svg">
 </head>
@@ -189,6 +189,7 @@
               <div><dt>按住捧雪</dt><dd><kbd>E</kbd> 或鼠标右键</dd></div>
               <div><dt>蓄力抛雪</dt><dd>按住左键或 <kbd>Q</kbd> 后松开</dd></div>
               <div><dt>地图 / 回到起点</dt><dd>按住 <kbd>Tab</kbd> / <kbd>R</kbd></dd></div>
+              <div><dt>冬日纪念册</dt><dd><kbd>J</kbd> 选取景点、重拍或保存</dd></div>
               <div><dt>公共聊天 / 收起</dt><dd><kbd>Enter</kbd> / <kbd>Esc</kbd></dd></div>
               <div><dt>圣诞邮局</dt><dd><kbd>B</kbd> 查看回信，邮筒边按 <kbd>F</kbd> 寄信</dd></div>
               <div><dt>设置</dt><dd><kbd>Esc</kbd> / <kbd>P</kbd></dd></div>
@@ -237,10 +238,28 @@
         <small id="mailNote"></small>
       </div>
     </dialog>
+    <dialog id="album" aria-labelledby="albumTitle">
+      <section>
+        <button id="albumClose" type="button" aria-label="关闭纪念册">×</button>
+        <small>SNOWFALL EVE　 /　 WINTER JOURNAL</small>
+        <h2 id="albumTitle">冬日纪念册</h2>
+        <div id="albumTotal"></div>
+        <div id="albumPages"></div>
+        <p id="albumLine"></p>
+        <div class="album-actions">
+          <button type="button" id="albumGuide"></button>
+          <button type="button" id="albumShoot"></button>
+          <a id="albumPhoto" download>保存单张</a>
+          <button type="button" id="albumSave">保存整册</button>
+        </div>
+        <small id="albumStatus" role="status"></small>
+      </section>
+    </dialog>
+    <aside id="albumHint" hidden></aside>
     <aside id="mapCard" hidden>
       <h2>玻璃街区 <small>SNOWFALL EVE</small></h2>
       <canvas id="atlas" width="920" height="920" aria-label="街区地图，北方在上"></canvas>
-      <p>金色箭头是你　·　红信封是邮筒　·　蓝点是朋友　·　松开 Tab 收起</p>
+      <p>A–F 取景点　·　虚线足迹　·　红信封邮筒　·　蓝点朋友　·　松开 Tab 收起</p>
     </aside>
     <aside id="starWalk" hidden><strong></strong><span></span></aside>
     <aside id="eve" hidden><span></span><strong></strong><small></small></aside>
@@ -248,6 +267,7 @@
       <button type="button" id="chatButton" aria-expanded="false" aria-controls="composer">聊天 <kbd>Enter</kbd></button>
       <button type="button" id="talk" aria-pressed="false" hidden></button>
       <button id="mailButton" type="button" aria-haspopup="dialog" hidden>邮局 <kbd>B</kbd></button>
+      <button id="albumButton" type="button" aria-haspopup="dialog" aria-controls="album">纪念册 <kbd>J</kbd></button>
       <small id="appleStatus" hidden></small>
       <small id="speaking" hidden></small>
       <div id="messages" role="log" aria-live="polite" aria-relevant="additions"></div>
@@ -265,12 +285,12 @@
     <div id="failure" role="alert" hidden></div>
   </main>
   <script src="textures.js?v=637bc4769527"></script>
-  <script src="renderer.js?v=1a260afc427f"></script>
+  <script src="renderer.js?v=12cbc288c77d"></script>
   <script src="geometry.js?v=4475b9816378"></script>
-  <script src="architecture.js?v=0b1a98f0d6d1"></script>
-  <script src="town.js?v=b7162ce3d758"></script>
+  <script src="architecture.js?v=b81d23d7ac57"></script>
+  <script src="town.js?v=64336c42200c"></script>
   <script src="festival.js?v=665ee00bca72"></script>
-  <script src="districts.js?v=efbfc7768761"></script>
+  <script src="districts.js?v=3401c5cbc10a"></script>
   <script src="collision.js?v=a7d53c2f099c"></script>
   <script src="snowplay.js?v=c67389e19858"></script>
   <script src="bells.js?v=fc2f0e0d62cb"></script>
@@ -281,18 +301,19 @@
   <script src="buddies.js?v=c5f78accab0b"></script>
   <script src="postboxes.js?v=49f6884e52f6"></script>
   <script src="mail.js?v=d2c9e50a8d8c"></script>
+  <script src="album.js?v=23d3280862d8"></script>
   <script src="eve.js?v=61429b5099eb"></script>
   <script src="portraits.js?v=5580bd7b57b3"></script>
-  <script src="character.js?v=fca17c3f57f8"></script>
+  <script src="character.js?v=4e2635af7eba"></script>
   <script src="solo.js?v=5cb50d072f93"></script>
-  <script src="company.js?v=9cf29180a9db"></script>
+  <script src="company.js?v=a8299459b482"></script>
   <script src="voice.js?v=1e84406eda55"></script>
-  <script src="map.js?v=8177096cecea"></script>
+  <script src="map.js?v=8027c889a36b"></script>
   <script src="music.js?v=e7b5309db1ce"></script>
   <script src="settings.js?v=40f41417a3d7"></script>
   <script src="wardrobe.js?v=a186e67819fd"></script>
   <script src="frost.js?v=4d345a53f77a"></script>
-  <script src="mobile.js?v=7410cf0f0665"></script>
-  <script src="main.js?v=de55f012ec4e"></script>
+  <script src="mobile.js?v=e7d0de629e05"></script>
+  <script src="main.js?v=ae92d66fbe83"></script>
 </body>
 </html>

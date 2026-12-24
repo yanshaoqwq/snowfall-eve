@@ -97,11 +97,12 @@ function visitors(camera,receive,sync=()=>{},seatTaken=()=>{},notice=()=>{},onCh
         p.marks=pose.marks;
         p.seat=pose.seat;p.seatYaw=pose.seatYaw;p.lieYaw=pose.lieYaw;
         p.other=pose.other;p.support=pose.support;p.lean=pose.lean;
-        p.look=pose.look;p.hair=pose.hair;p.buddy=pose.buddy;
+        p.look=pose.look;p.hair=pose.hair;p.buddy=pose.buddy;p.held=pose.held;
       }
     }
   }
   function offline(){
+    resetCarry();
     onMail(null);
     onApple(null);
     present.clear();
@@ -125,7 +126,10 @@ function visitors(camera,receive,sync=()=>{},seatTaken=()=>{},notice=()=>{},onCh
       if(typeof data!=='string')return voice?.receive(data,present);
       const msg=JSON.parse(data);
       if(msg.type==='mail')onMail(msg);
-      if(msg.type==='apple')onApple(msg);
+      if(msg.type==='apple'){
+        self.held=msg.held;
+        onApple(msg);
+      }
       if(msg.type==='mailReady')onMail({event:'ready'});
       if(msg.type==='relay')onRelay(msg.state,msg.now);
       if(msg.type==='chat')onChat(msg,msg.id===self.id);
@@ -147,6 +151,7 @@ function visitors(camera,receive,sync=()=>{},seatTaken=()=>{},notice=()=>{},onCh
     socket.onclose=()=>{
       if(socket===ws){
         voice?.disconnect();
+        resetCarry();
         onApple(null);
         onRelay(null);
         if(!localGame)offline();
@@ -188,7 +193,15 @@ function visitors(camera,receive,sync=()=>{},seatTaken=()=>{},notice=()=>{},onCh
     self.throwTime=.42;
     if(move())post({type:'snow',...shot});
   }
+  function resetCarry(){
+    self.held=self.fruit=false;
+    self.carry=0;
+  }
   function animate(p,dt,f,travel){
+    // Keep the previous fruit through the first part of the release gesture.
+    if(p.held)p.fruit=p.held;
+    p.carry=Math.max(0,Math.min(1,(p.carry||0)+dt*(p.held?1/.58:-1/.46)));
+    if(!p.carry)p.fruit=false;
     p.time=(p.time||0)+dt;
     if(p===self)p.wave=Math.max(0,(p.wave||0)-dt);
     p.walk+=f*(Math.min(1,travel/Math.max(.001,dt*2))-p.walk);
@@ -200,10 +213,10 @@ function visitors(camera,receive,sync=()=>{},seatTaken=()=>{},notice=()=>{},onCh
   // input-driven movement, a hand gesture, or the transition into a seat.
   function paint(g,p,d,firstPerson=false){
     const id=firstPerson?-1:p.id;
-    const eligible=g.data&&p.walk<.012&&!p.wave&&!p.throwTime&&!p.marks?.length;
+    const eligible=g.data&&p.walk<.012&&!p.wave&&!p.throwTime&&!p.marks?.length&&(!p.carry||p.carry===1);
     if(!eligible){poses.delete(id);paintGuest(g,p,d,firstPerson);return}
     const key=[p.x,p.y,p.z,p.yaw,p.pitch,p.base,p.look,p.hair,p.seat,p.seatYaw,p.lieYaw,
-      p.lean,p.other,p.support,d<3.25,d<10,d<13,d<23,!!faceMesh].join(',');
+      p.lean,p.other,p.support,p.fruit,d<3.25,d<10,d<13,d<23,!!faceMesh].join(',');
     const cached=poses.get(id);
     if(cached&&cached.key===key&&p.time<cached.expires){
       const offset=g.data.reserve(cached.data.length);
@@ -262,5 +275,5 @@ function visitors(camera,receive,sync=()=>{},seatTaken=()=>{},notice=()=>{},onCh
   const apple=(action,to)=>move()&&post({type:'apple',action,to});
   const mail=packet=>move()&&post({type:'mail',...packet});
   return {enter,clear,wave,relay,apple,mail,chat:text=>post({type:'chat',text}),update,throwBall,mark,send,paintSelf,targets,
-    people:()=>present.values(),waveLeft:()=>self.wave||0};
+    carrying:()=>self.carry>0,people:()=>present.values(),waveLeft:()=>self.wave||0};
 }
