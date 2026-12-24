@@ -5,7 +5,11 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#14233b">
   <title>雪落之夜 · Snowfall Eve</title>
-  <link rel="stylesheet" href="style.css?v=f6628e78e36d">
+  <meta name="description" content="在同一座雪镇相遇。写张圣诞明信片，追一只抱着金苹果的雪兔，或等半点的烟花。电脑和手机浏览器都能玩。">
+  <meta property="og:title" content="雪落之夜 · 圣诞邮局开门了">
+  <meta property="og:description" content="在红邮筒里留一封信，给下一位路过雪镇的人。">
+  <meta property="og:image" content="https://yanshaoqwq.github.io/snowfall-eve/postcard.jpg">
+  <link rel="stylesheet" href="style.css?v=47c620b5fa91">
   <link rel="stylesheet" href="mobile.css?v=d6e2c8f28c8d">
   <link rel="icon" href="snow.svg">
 </head>
@@ -21,6 +25,9 @@
           <h1>雪落之夜<small>SNOWFALL EVE</small></h1>
         </div>
         <nav aria-label="设置">
+          <button id="inviteFriends" type="button" aria-label="邀请朋友" aria-haspopup="dialog" aria-controls="settings">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="5" width="20" height="14" rx="3"/><path d="m3 7 9 7 9-7"/></svg><span>邀请朋友</span>
+          </button>
           <button id="help" aria-haspopup="dialog" aria-controls="settings" type="button" aria-label="设置与操作说明" title="设置与操作说明 · Esc">
             <svg viewBox="0 0 24 24" aria-hidden="true">
               <path d="M3 6h9m4 0h5M3 12h3m4 0h11M3 18h12m4 0h2"/>
@@ -70,6 +77,19 @@
         </section>
         <div class="settings-columns">
           <section>
+            <details id="invitation">
+              <summary>邀请朋友来雪镇</summary>
+              <div class="option"><label for="inviteSpot">碰面地点</label>
+                <select id="inviteSpot"><option value="post">圣诞邮筒</option><option value="tree">平安树</option><option value="harbour">港湾圣诞树</option></select>
+              </div>
+              <div class="option">
+                <button id="shareInvite" type="button" hidden>分享</button>
+                <button id="copyInvite" type="button">复制链接</button>
+                <a href="postcard.jpg" download="雪落之夜-圣诞邮局.jpg">保存邮局海报</a>
+              </div>
+              <small id="inviteResult" role="status"></small>
+              <input id="inviteUrl" aria-label="邀请链接" readonly hidden>
+            </details>
             <h3>画面与视角</h3>
             <div class="option"><span>显示模式</span>
               <button id="full" type="button" aria-pressed="false">
@@ -170,6 +190,7 @@
               <div><dt>蓄力抛雪</dt><dd>按住左键或 <kbd>Q</kbd> 后松开</dd></div>
               <div><dt>地图 / 回到起点</dt><dd>按住 <kbd>Tab</kbd> / <kbd>R</kbd></dd></div>
               <div><dt>公共聊天 / 收起</dt><dd><kbd>Enter</kbd> / <kbd>Esc</kbd></dd></div>
+              <div><dt>圣诞邮局</dt><dd><kbd>B</kbd> 查看回信，邮筒边按 <kbd>F</kbd> 寄信</dd></div>
               <div><dt>设置</dt><dd><kbd>Esc</kbd> / <kbd>P</kbd></dd></div>
               <div><dt>播放暂停 / 换曲</dt><dd><kbd>M</kbd> / <kbd>N</kbd></dd></div>
             </dl>
@@ -189,17 +210,45 @@
         <button id="resume" type="button" autofocus>完成</button>
       </div>
     </dialog>
+    <dialog id="postOffice" aria-labelledby="postTitle">
+      <div class="postal-paper">
+        <button id="mailClose" aria-label="关闭邮局" type="button">×</button>
+        <small class="mail-kicker">SNOWFALL EVE　/　POST OFFICE</small>
+        <h2 id="postTitle">圣诞邮局</h2>
+        <div class="postal-tabs">
+          <button id="mailWrite" type="button">写一张</button>
+          <button id="mailRead" type="button">拾信</button>
+          <button id="mailMine" type="button">我的信</button>
+        </div>
+        <div id="postcard">
+          <div id="mailStamp" aria-hidden="true"><img src="snow.svg" alt=""></div>
+          <strong id="mailFrom"></strong>
+          <p id="mailText" dir="auto"></p>
+          <p id="mailReply" dir="auto"></p>
+          <textarea id="mailInput" maxlength="80" aria-label="明信片正文" placeholder="愿读到这张卡片的你……" rows="3"></textarea>
+          <div class="mail-actions">
+            <button id="mailNext" type="button">下一张</button>
+            <small id="mailCounter"></small>
+            <button id="mailRemove" type="button">移除</button>
+            <button id="mailSend" type="button">盖章寄出</button>
+          </div>
+        </div>
+        <p id="mailStatus" role="status"></p>
+        <small id="mailNote"></small>
+      </div>
+    </dialog>
     <aside id="mapCard" hidden>
       <h2>玻璃街区 <small>SNOWFALL EVE</small></h2>
       <canvas id="atlas" width="920" height="920" aria-label="街区地图，北方在上"></canvas>
-      <p>金色箭头是你　·　蓝点是朋友　·　松开 Tab 收起</p>
+      <p>金色箭头是你　·　红信封是邮筒　·　蓝点是朋友　·　松开 Tab 收起</p>
     </aside>
     <aside id="starWalk" hidden><strong></strong><span></span></aside>
     <aside id="eve" hidden><span></span><strong></strong><small></small></aside>
     <aside id="chat" aria-label="街区聊天">
       <button type="button" id="chatButton" aria-expanded="false" aria-controls="composer">聊天 <kbd>Enter</kbd></button>
       <button type="button" id="talk" aria-pressed="false" hidden></button>
-        <small id="appleStatus" hidden></small>
+      <button id="mailButton" type="button" aria-haspopup="dialog" hidden>邮局 <kbd>B</kbd></button>
+      <small id="appleStatus" hidden></small>
       <small id="speaking" hidden></small>
       <div id="messages" role="log" aria-live="polite" aria-relevant="additions"></div>
       <form id="composer" hidden autocomplete="off">
@@ -219,7 +268,7 @@
   <script src="renderer.js?v=1a260afc427f"></script>
   <script src="geometry.js?v=4475b9816378"></script>
   <script src="architecture.js?v=0b1a98f0d6d1"></script>
-  <script src="town.js?v=4764a4aea9ec"></script>
+  <script src="town.js?v=b7162ce3d758"></script>
   <script src="festival.js?v=665ee00bca72"></script>
   <script src="districts.js?v=efbfc7768761"></script>
   <script src="collision.js?v=a7d53c2f099c"></script>
@@ -229,19 +278,21 @@
   <script src="activities.js?v=bbef8b2862cd"></script>
   <script src="relay.js?v=8ae13d880f01"></script>
   <script src="starwalk.js?v=8ba0e7b7dd67"></script>
-    <script src="buddies.js?v=c5f78accab0b"></script>
+  <script src="buddies.js?v=c5f78accab0b"></script>
+  <script src="postboxes.js?v=49f6884e52f6"></script>
+  <script src="mail.js?v=d2c9e50a8d8c"></script>
   <script src="eve.js?v=61429b5099eb"></script>
   <script src="portraits.js?v=5580bd7b57b3"></script>
   <script src="character.js?v=fca17c3f57f8"></script>
   <script src="solo.js?v=5cb50d072f93"></script>
-  <script src="company.js?v=6b677cc7acca"></script>
+  <script src="company.js?v=9cf29180a9db"></script>
   <script src="voice.js?v=1e84406eda55"></script>
-  <script src="map.js?v=ae22132c79db"></script>
+  <script src="map.js?v=8177096cecea"></script>
   <script src="music.js?v=e7b5309db1ce"></script>
-  <script src="settings.js?v=98bd760c9ec0"></script>
+  <script src="settings.js?v=40f41417a3d7"></script>
   <script src="wardrobe.js?v=a186e67819fd"></script>
   <script src="frost.js?v=4d345a53f77a"></script>
-  <script src="mobile.js?v=4484fbcde9fc"></script>
-  <script src="main.js?v=f1cdb46ea073"></script>
+  <script src="mobile.js?v=7410cf0f0665"></script>
+  <script src="main.js?v=de55f012ec4e"></script>
 </body>
 </html>

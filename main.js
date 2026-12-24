@@ -71,12 +71,19 @@ function mouseLook(turn){
   const relay=starWalk(camera,id=>company.relay(id),flash);
   const voice=nearbyVoice(camera,flash,'./voice-input.js?v=01086d4e90da');
   const company=visitors(camera,(shot,id)=>snow.receive(shot,id),activities.sync,seatTaken,flash,displayMessage,clearChat,relay.sync,voice,
-    message=>apples.sync(message));
+    message=>apples.sync(message),message=>mail.sync(message));
+  const mail=christmasPost(camera,company,()=>{
+    if(!walking||settings.isOpen()||!composer.hidden)return false;
+    if(activities.active()){flash('请先离开小游戏');return false}
+    releaseControls();
+    if(document.pointerLockElement)document.exitPointerLock();
+    return true;
+  },()=>{canvas.focus();lock()},flash);
   const apples=peaceApples(camera,company,flash);
   const festival=eveShow(camera,company,ambient,relay.now);
   actors.paintSelf=company.paintSelf;
   const buddies=snowBuddies(camera,company,flash);
-  const map=streetMap(camera,company,relay,buddies);
+  const map=streetMap(camera,company,relay,buddies,mail);
   const snow=createSnowplay({
     camera,canvas,flash,onThrow:company.throwBall,
     targets:()=>[...relay.targets(),...buddies.targets(),...apples.targets(),...activities.targets(),...company.targets()],
@@ -449,7 +456,7 @@ function mouseLook(turn){
     tipTimer=setTimeout(()=>tip.classList.remove('show'),3000);
   }
   function lock(){
-    if(touch||!walking||settings.isOpen()||!composer.hidden||document.pointerLockElement===canvas)return;
+    if(touch||!walking||settings.isOpen()||mail.isOpen()||!composer.hidden||document.pointerLockElement===canvas)return;
     try{canvas.requestPointerLock?.()?.catch(()=>{})}catch{}
   }
   function enter(preview=false){
@@ -558,8 +565,8 @@ function mouseLook(turn){
         ambient.update();
         const door=doorway();
         drawDoor(dt);
-        const action=rest||lift||velocity||snow.scooping()||activities.active()||settings.isOpen()?''
-          :door?((opened?'关门':'开门')+' · '+door.name):apples.prompt()||
+        const action=rest||lift||velocity||snow.scooping()||activities.active()||settings.isOpen()||mail.isOpen()?''
+          :door?((opened?'关门':'开门')+' · '+door.name):mail.near()?'邮局 · 写信或拾信':apples.prompt()||
             (nearbyBed()?'躺下':closestSeat()?(touch?'坐下':'坐下 · Z 躺下'):'');
         seatHint.hidden=!action;
         if(seatHint.dataset.action!==action){
@@ -567,7 +574,7 @@ function mouseLook(turn){
           seatHint.lastChild.textContent=' '+action;
         }
         if(!camera.inside)activities.update(dt,actors);
-        const guide=!camera.inside&&!settings.isOpen()&&composer.hidden&&!activities.active()&&!rest;
+        const guide=!camera.inside&&!settings.isOpen()&&!mail.isOpen()&&composer.hidden&&!activities.active()&&!rest;
         const chase=apples.update(dt,actors,guide,buddies.animal);
         const task=buddies.update(dt,actors,slide,guide,snow.ready());
         relay.update(actors,guide,chase||task);
@@ -575,10 +582,10 @@ function mouseLook(turn){
         if(!camera.inside)snow.update(dt,actors);
         map.draw();
       }
-      festival.update(actors,walking,!settings.isOpen()&&composer.hidden&&!activities.active());
+      festival.update(actors,walking,!settings.isOpen()&&!mail.isOpen()&&composer.hidden&&!activities.active());
       camera.quality=settings.quality();
       camera.visibility=settings.visibility();
-      pad.update({walking,scene:avenueMap.id,indoors:!!camera.inside,menu:settings.isOpen()||!composer.hidden,seated:!!rest&&!rest.leaving,lying:!!rest?.lying,game:activities.active()});
+      pad.update({walking,scene:avenueMap.id,indoors:!!camera.inside,menu:settings.isOpen()||mail.isOpen()||!composer.hidden,seated:!!rest&&!rest.leaving,lying:!!rest?.lying,game:activities.active()});
       studio.update(elapsed,settings.isOpen());
       // Keep the full crouching pose for other players and the reflection.
       // Most of the gathering motion comes from the hands in first person.
@@ -619,6 +626,7 @@ function mouseLook(turn){
     }else{
       if(e.code==='Tab'){map.show(true);return}
       if(e.repeat)return;
+      if(e.code==='KeyB'){mail.open();return}
       if(e.code==='KeyV'){voice.press();return}
       if(e.code==='KeyZ'){
         if(rest?.leaving)return;
@@ -638,7 +646,10 @@ function mouseLook(turn){
       if(!rest&&e.code==='KeyF'){
         const door=doorway();
         if(door&&!activities.active()&&!lift&&!velocity&&!snow.scooping()){openDoor(door);return}
-        if(!activities.active()&&!lift&&!velocity&&!snow.scooping()&&apples.act())return;
+        if(!activities.active()&&!lift&&!velocity&&!snow.scooping()){
+          if(mail.near()){mail.open();return}
+          if(apples.act())return;
+        }
         const bed=nearbyBed();
         if(bed){lieDown(bed);return}
         const seat=closestSeat();
@@ -685,7 +696,7 @@ function mouseLook(turn){
     }
     if(e.isComposing)return;
     const down=e.type==='keydown';
-    const inGame=walking&&composer.hidden&&!settings.isOpen();
+    const inGame=walking&&composer.hidden&&!settings.isOpen()&&!mail.isOpen();
     const shortcut=e.altKey||e.ctrlKey||e.metaKey;
     // Keep normal text editing and menu focus traversal. Block navigation
     // shortcuts even when the game has released its pointer for chat.
@@ -695,7 +706,7 @@ function mouseLook(turn){
         (e.altKey&&['ArrowLeft','ArrowRight'].includes(e.code)))){
         consume(e);return;
       }
-      if(settings.isOpen())return;
+      if(settings.isOpen()||mail.isOpen())return;
     }else{
       consume(e);
       // Ctrl is also slow walk. Never turn Ctrl+R into a respawn.
@@ -723,13 +734,13 @@ function mouseLook(turn){
   document.addEventListener('pointerlockchange',()=>{
     resetLook();
     dragging=false;
-    if(!document.pointerLockElement&&walking&&composer.hidden&&!settings.isOpen())openSettings();
+    if(!document.pointerLockElement&&walking&&composer.hidden&&!settings.isOpen()&&!mail.isOpen())openSettings();
   });
   document.addEventListener('pointerlockerror',()=>{
     if(walking&&!settings.isOpen())flash('点击画面或按住鼠标拖动环视　 Esc 设置');
   });
   // Own the stroke at window capture, before document-level gesture handlers.
-  const playing=()=>walking&&composer.hidden&&!settings.isOpen();
+  const playing=()=>walking&&composer.hidden&&!settings.isOpen()&&!mail.isOpen();
   const capture={capture:true,passive:false};
   function consume(e){
     if(e.cancelable)e.preventDefault();

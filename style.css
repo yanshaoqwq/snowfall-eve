@@ -43,6 +43,14 @@ nav button {
   font-size:13px; letter-spacing:.06em; backdrop-filter:blur(11px); transition:background .18s;
 }
 nav button:hover,.close:hover { background:#ffffff32 }
+@media(max-width:550px){#inviteFriends span{display:none}#intro nav{gap:5px}#intro nav button{padding:0 10px;gap:4px}}
+@media(max-width:360px){#intro h1{font-size:21px}#intro .logo img{width:32px}}
+#invitation{border:1px solid #aacbde;border-radius:15px 8px;padding:9px 12px;background:#fff8;font-size:14px}
+#invitation summary{cursor:pointer;color:#18466b}
+#invitation .option{flex-wrap:wrap;padding-block:4px}
+#invitation a,#inviteResult{font-size:12px;color:#235574;text-underline-offset:3px}
+#inviteUrl{width:100%;user-select:text;font-size:16px}
+#shareInvite[hidden]{display:none}
 svg { height:20px; width:20px; stroke:currentColor; fill:none; stroke-linecap:round; stroke-linejoin:round; stroke-width:1.6 }
 #snowEdge {
   position:absolute;inset:auto 0 0;width:100%;height:46%;pointer-events:none;
@@ -308,3 +316,36 @@ kbd { font:12px system-ui; display:inline-block;padding:2px 6px; min-width:23px;
 #qqGroup span{font-size:12px;color:#22648b;text-decoration:underline;text-underline-offset:3px}
 @media(max-width:555px){#settings #qqGroup{width:100%;padding:4px}}
 @media(max-height:430px){#messages{max-height:22dvh}}
+#chat #mailButton{background:#782541da;border:1px solid #ffd8cb9c;color:#fff3dc;min-height:37px;margin-left:3px}
+#chat #mailButton.has-reply{background:#ffebbc;color:#7b263a}
+#chat:has(form:not([hidden])) #mailButton,.touch-layout #mailButton kbd{display:none}
+@media(orientation:portrait) and (max-width:510px){.touch-layout #chat:not(:has(form:not([hidden]))) #mailButton:not([hidden]){display:block;margin:5px 0 0}}
+#postOffice{width:min(94vw,490px);padding:0;border:none;border-radius:23px 12px 28px 15px;color:#183950;background:#f6fbfc;max-height:92dvh;overscroll-behavior:contain}
+#postOffice::backdrop{background:#03132982;backdrop-filter:blur(4px)}
+.postal-paper{position:relative;padding:25px clamp(16px,4vw,30px);background:linear-gradient(150deg,#fff,#dbedf6)}
+.postal-paper::before{content:"";position:absolute;inset:0 0 auto;height:6px;background:repeating-linear-gradient(115deg,#aa3745 0 14px,#fff 14px 19px,#427193 19px 33px,#fff 33px 38px)}
+#postOffice h2{margin:3px 0 15px;font:700 27px var(--serif);letter-spacing:.12em}
+#postOffice button{font-size:14px;padding:9px 14px;border-radius:16px 8px;color:#234b69}
+#postOffice button:focus-visible{outline:2px solid #257199;outline-offset:2px}
+#postOffice #mailClose{position:absolute;top:16px;right:12px;font:26px/1 system-ui}
+.mail-kicker{letter-spacing:.18em;font:600 10px Georgia;color:#8c3549}
+.postal-tabs,.mail-actions{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+#postOffice button[aria-pressed=true]{background:#214863;color:white}
+#postcard{border:1px solid #e7d9be;border-radius:5px 12px;margin-top:15px;padding:20px 16px 14px;background:#fffaf0;box-shadow:0 5px 13px #5675921c;overflow-wrap:anywhere}
+#mailStamp{float:right;transform:rotate(8deg);background:#8d3146;border:3px dotted #fffaf0;outline:1px solid #b69473;padding:4px;margin:-4px 0 8px 8px}
+#mailStamp[data-box="1"]{background:#245878}
+#mailStamp[data-box="2"]{background:#21685b}
+#mailStamp img{width:31px;display:block;filter:brightness(0) invert(1)}
+#mailFrom{color:#925166;font-size:14px;letter-spacing:.06em}
+#mailText,#mailReply,#mailInput{font:17px/1.8 var(--serif);margin:12px 0 6px}
+#mailReply{color:#1f6177;border-top:1px dashed #cdbfa9;padding-top:12px}
+#mailText:empty,#mailReply:empty,#mailStatus:empty{display:none}
+#mailInput{clear:both;width:100%;resize:vertical;border:none;outline-color:#96b4c8;border-radius:2px;color:#243d55;padding:0 4px;background:repeating-linear-gradient(transparent 0 calc(1.8em - 1px),#dfd4bd calc(1.8em - 1px) 1.8em);touch-action:auto;user-select:text}
+.mail-actions{clear:both;justify-content:flex-end;margin-top:14px}
+#postOffice #mailSend{color:#fff;background:#a23248;padding-inline:20px}
+#postOffice #mailRemove,#mailStatus{color:#963045}
+#postOffice #mailNext{margin-right:auto;background:#e7f1f6}
+#mailStatus{font-size:14px;margin:14px 0 0}
+#mailNote{display:block;color:#405b71;line-height:1.65;margin-top:14px}
+@media(max-width:400px){#postOffice button{padding-inline:10px}.postal-tabs{gap:2px}}
+@media(max-height:510px){.postal-paper{padding-block:14px}.mail-kicker{display:none}#postOffice h2{margin-bottom:5px;font-size:21px}#postcard{margin-top:6px;padding-block:13px}.mail-actions{margin-top:4px}}

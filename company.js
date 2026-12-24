@@ -2,7 +2,7 @@
 
 // Render winter coats and hats in the world mesh so nearby walls occlude
 // other visitors. Positions are interpolated between server snapshots.
-function visitors(camera,receive,sync=()=>{},seatTaken=()=>{},notice=()=>{},onChat=()=>{},onRoomChange=()=>{},onRelay=()=>{},voice,onApple=()=>{}){
+function visitors(camera,receive,sync=()=>{},seatTaken=()=>{},notice=()=>{},onChat=()=>{},onRoomChange=()=>{},onRelay=()=>{},voice,onApple=()=>{},onMail=()=>{}){
   const solo=typeof soloActivities==='function'?soloActivities(sync):null;
   const square=solo&&location.origin==='https://yanshaoqwq.github.io';
   let ws,scene,timer,sendIn=0,retries=0,localGame=false;
@@ -102,6 +102,7 @@ function visitors(camera,receive,sync=()=>{},seatTaken=()=>{},notice=()=>{},onCh
     }
   }
   function offline(){
+    onMail(null);
     onApple(null);
     present.clear();
     poses.clear();
@@ -123,7 +124,9 @@ function visitors(camera,receive,sync=()=>{},seatTaken=()=>{},notice=()=>{},onCh
       if(socket!==ws)return;
       if(typeof data!=='string')return voice?.receive(data,present);
       const msg=JSON.parse(data);
+      if(msg.type==='mail')onMail(msg);
       if(msg.type==='apple')onApple(msg);
+      if(msg.type==='mailReady')onMail({event:'ready'});
       if(msg.type==='relay')onRelay(msg.state,msg.now);
       if(msg.type==='chat')onChat(msg,msg.id===self.id);
       if(msg.type==='rooms')rooms(msg);
@@ -147,7 +150,7 @@ function visitors(camera,receive,sync=()=>{},seatTaken=()=>{},notice=()=>{},onCh
         onApple(null);
         onRelay(null);
         if(!localGame)offline();
-        else{present.clear();poses.clear()}
+        else{onMail(null);present.clear();poses.clear()}
         if(count)count.textContent='连接中断 · 正在重试';
         if(square&&!retries)notice('暂时单人漫步，正在重连公共街区');
         timer=setTimeout(connect,Math.min(30000,3000*2**Math.min(4,retries++)));
@@ -257,6 +260,7 @@ function visitors(camera,receive,sync=()=>{},seatTaken=()=>{},notice=()=>{},onCh
   }
   const relay=id=>move()&&post({type:'relay',id});
   const apple=(action,to)=>move()&&post({type:'apple',action,to});
-  return {enter,clear,wave,relay,apple,chat:text=>post({type:'chat',text}),update,throwBall,mark,send,paintSelf,targets,
+  const mail=packet=>move()&&post({type:'mail',...packet});
+  return {enter,clear,wave,relay,apple,mail,chat:text=>post({type:'chat',text}),update,throwBall,mark,send,paintSelf,targets,
     people:()=>present.values(),waveLeft:()=>self.wave||0};
 }

@@ -55,6 +55,32 @@ function createSettings({music,flash,resume,leave}){
     full.setAttribute('aria-pressed',String(active));
   }
   const app=document.querySelector('#app');
+  const invite=find('#invitation'),spot=find('#inviteSpot'),share=find('#shareInvite');
+  const result=find('#inviteResult'),link=find('#inviteUrl');
+  const inviteUrl=()=>'https://yanshaoqwq.github.io/snowfall-eve/?walk=1&view='+spot.value;
+  document.querySelector('#inviteFriends').onclick=()=>{
+    open(false);
+    if(find('#changeLook').getAttribute('aria-expanded')==='true')find('#changeLook').click();
+    invite.open=true;
+    spot.focus();
+  };
+  spot.onchange=()=>{link.hidden=true;result.textContent=''};
+  find('#copyInvite').onclick=async()=>{
+    const url=inviteUrl();
+    try{
+      await navigator.clipboard.writeText(url);
+      result.textContent='已复制公共街区链接';
+    }catch{
+      link.value=url;link.hidden=false;link.select();
+      result.textContent='请手动复制公共街区链接';
+    }
+  };
+  share.hidden=!navigator.share;
+  share.onclick=async()=>{
+    try{
+      await navigator.share({title:'雪落之夜',text:'来雪镇吧，我们在'+spot.selectedOptions[0].text+'见。',url:inviteUrl()});
+    }catch(error){if(error.name!=='AbortError')result.textContent='分享未完成，可以复制链接。'}
+  };
   const group=find('#qqGroup'),number=group.querySelector('strong'),copy=group.querySelector('span');
   let copyTimer;
   group.onclick=async()=>{
