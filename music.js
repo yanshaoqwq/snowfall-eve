@@ -315,5 +315,18 @@ function winterAmbience(camera){
     src.connect(env).connect(master);
     src.start(0,(surface*4+variation)*.5,.41);
   }
-  return {update,step,stop};
+  // Reuse the town's recorded bronze bell for the distant church clock.
+  // Never queue a missed strike while the tab is hidden or the sample loads.
+  function clockBell(strike){
+    if(!stage||!volume||document.hidden||stage.ctx.state!=='running')return;
+    const {ctx,master}=stage,buffer=sample(ctx,'bell');
+    if(!strike||!buffer)return;
+    const src=ctx.createBufferSource(),gain=ctx.createGain();
+    const distance=Math.hypot(camera.x+.9,camera.z+151);
+    gain.gain.value=(camera.inside?.14:.31)/(1+distance/140);
+    src.buffer=buffer;src.playbackRate.value=.32;
+    src.connect(gain).connect(master);
+    src.start();
+  }
+  return {update,step,stop,clockBell};
 }

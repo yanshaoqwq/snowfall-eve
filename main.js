@@ -71,6 +71,7 @@ function mouseLook(turn){
   const relay=starWalk(camera,id=>company.relay(id),flash);
   const voice=nearbyVoice(camera,flash);
   const company=visitors(camera,(shot,id)=>snow.receive(shot,id),activities.sync,seatTaken,flash,displayMessage,clearChat,relay.sync,voice);
+  const festival=eveShow(camera,company,ambient,relay.now);
   actors.paintSelf=company.paintSelf;
   const map=streetMap(camera,company,relay);
   const snow=createSnowplay({
@@ -425,6 +426,7 @@ function mouseLook(turn){
     device.load(town,avenueMap,touch);
     slide=walkingSurface(avenueMap,town.obstacles);
     seats=town.seats;
+    festival.load(town.lamps);
     snow.reset(town);
     map.load(town);
     // Old bookmarks now lead to landmarks on the same street network.
@@ -556,6 +558,7 @@ function mouseLook(turn){
         if(!camera.inside)snow.update(dt,actors);
         map.draw();
       }
+      festival.update(actors,walking,!settings.isOpen()&&composer.hidden&&!activities.active());
       camera.quality=settings.quality();
       camera.visibility=settings.visibility();
       pad.update({walking,scene:avenueMap.id,indoors:!!camera.inside,menu:settings.isOpen()||!composer.hidden,seated:!!rest&&!rest.leaving,lying:!!rest?.lying,game:activities.active()});

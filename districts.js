@@ -248,6 +248,7 @@ function lanternSquare(g){
 
 // Secondary roads use a shorter lantern on a tapered post.
 function laneLight(g,x,z,blue=false){
+  g.lamps.push([x,4,z]);
   g.block(x,z,.29,.29,4.45);
   g.box(x,2,z,.135,4,.135,iron);
   g.box(x,.33,z,.29,.66,.29,slate);

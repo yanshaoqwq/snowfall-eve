@@ -220,5 +220,6 @@ function visitors(camera,receive,sync=()=>{},seatTaken=()=>{},notice=()=>{},onCh
     return all;
   }
   const relay=id=>move()&&post({type:'relay',id});
-  return {enter,clear,wave,relay,chat:text=>post({type:'chat',text}),update,throwBall,mark,send,paintSelf,targets,people:()=>present.values()};
+  return {enter,clear,wave,relay,chat:text=>post({type:'chat',text}),update,throwBall,mark,send,paintSelf,targets,
+    people:()=>present.values(),waveLeft:()=>self.wave||0};
 }

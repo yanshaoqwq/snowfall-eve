@@ -109,6 +109,7 @@ function fir(g,x,z,h,decor=0){
 
 function lamp(g,x,z,side,flag=false){
   const h=5.86, u=x+side*.96;
+  g.lamps.push([u,h-.45,z]);
   g.post(x,z,.16,h+.43);
   g.shadow(x,z,1.12,1.08);
   g.rod([x,0,z],[x,h+.43,z],.109,iron,9,.066);
