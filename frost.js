@@ -5,8 +5,11 @@ function paintFrost(g,p,dist,at,lift,walk,{limbs,head,chest,hem,back}){
   if(dist>45)return;
   const close=dist<13;
   if(close){
-    g.drift(...head(.075,2.022,-.05),.042,.016,.044,ice,7);
-    g.drift(...head(-.054,1.905,-.041),.065,.028,.058,ice,7);
+    if((p.look??p.id%4)===3)g.drift(...head(-.079,1.94,-.05),.052,.012,.038,ice,8);
+    else{
+      g.drift(...head(.075,2.022,-.05),.042,.016,.044,ice,7);
+      g.drift(...head(-.054,1.905,-.041),.065,.028,.058,ice,7);
+    }
     for(const side of [-1,1]){
       g.drift(...chest(side*.205,1.401,-.013),.044,.014,.039,ice,7);
       g.drift(...head(side*.127,1.815,.153),.035,.016,.03,ice,7);

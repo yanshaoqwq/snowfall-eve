@@ -91,3 +91,52 @@ test('coats flex across poses and first-person meshes omit the head and hat',()=
     }
   }
 });
+
+test('the pleated skirt follows bent knees and has progressively lighter distant meshes',()=>{
+  const {paintGuest,World}=runInNewContext(readFileSync('renderer.js','utf8')+'\n'+source+
+    '\n({paintGuest,World})',{paintFrost(){}});
+  const g=World.movingObjects();
+  const p={id:3,look:3,x:0,z:0,y:1.62,yaw:0,walk:0,phase:0,time:1};
+  let last=Infinity;
+  for(const distance of [2,5,15,35]){
+    g.data.n=0;
+    paintGuest(g,p,distance);
+    assert.ok(g.data.array().every(Number.isFinite));
+    assert.ok(g.data.n<last);
+    last=g.data.n;
+  }
+  for(const pose of [{y:1.33,seat:0},{y:1.08}]){
+    g.data.n=0;
+    paintGuest(g,{...p,...pose},2);
+    const a=g.data.array();
+    const knee=guestPose({...p,...pose}).limbs[1].knee;
+    let front=0;
+    for(let i=0;i<a.length;i+=12){
+      if(a[i+11]===5&&a[i+10]>.42&&a[i+10]<.44&&Math.abs(a[i]-.104)<.025&&a[i+1]<knee[1]+.08)
+        front=Math.max(front,-a[i+2]);
+    }
+    assert.ok(front>knee[2]+.066);
+  }
+});
+
+test('idle pose reuse keeps both views distinct, refreshes after changing clothes and bypasses waving',()=>{
+  const {visitors,Stream}=runInNewContext(['renderer.js','company.js'].map(f=>readFileSync(f,'utf8')).join('\n')+
+    '\n({visitors,Stream})',{URL,location:new URL('http://localhost'),window:{},clearTimeout,faceMesh:{},
+    paintGuest(g,p,d,first){draws++;g.data.push(p.look,Number(first),p.wave)}});
+  let draws=0;
+  const camera={x:0,y:1.62,z:0,yaw:0,look:3,hair:1},team=visitors(camera,()=>{});
+  const g={data:new Stream()};
+  team.enter(1);
+  team.update(.016,g);
+  for(const first of [false,true,false,true])team.paintSelf(g,first);
+  assert.equal(draws,2);
+  assert.deepEqual([...g.data.array()],[3,0,0,3,1,0,3,0,0,3,1,0]);
+  camera.look=1;
+  team.paintSelf(g);
+  assert.equal(draws,3);
+  team.wave();
+  team.paintSelf(g);
+  team.paintSelf(g);
+  assert.equal(draws,5);
+  team.clear();
+});

@@ -57,6 +57,7 @@ function visitors(camera,receive,sync=()=>{},seatTaken=()=>{},notice=()=>{},onCh
     }
   }
   const present=new Map();
+  const poses=new Map();
   const self={id:0,walk:0,phase:0,throwTime:0,marks:[]};
   function post(message){
     if(ws?.readyState!==1||ws.bufferedAmount>=4096)return false;
@@ -81,7 +82,7 @@ function visitors(camera,receive,sync=()=>{},seatTaken=()=>{},notice=()=>{},onCh
   }
   function snapshot(rows){
     const ids=new Set(rows.map(r=>r.id));
-    for(const id of present.keys())if(!ids.has(id))present.delete(id);
+    for(const id of present.keys())if(!ids.has(id)){present.delete(id);poses.delete(id)}
     for(const pose of rows){
       const p=present.get(pose.id);
       const who=pose.nickname||'旅人'+pose.id;
@@ -101,6 +102,7 @@ function visitors(camera,receive,sync=()=>{},seatTaken=()=>{},notice=()=>{},onCh
   }
   function offline(){
     present.clear();
+    poses.clear();
     self.marks=[];self.wave=0;
     sync('bells',null);
     sync('cocoa',null);
@@ -141,7 +143,7 @@ function visitors(camera,receive,sync=()=>{},seatTaken=()=>{},notice=()=>{},onCh
         voice?.disconnect();
         onRelay(null);
         if(!localGame)offline();
-        else present.clear();
+        else{present.clear();poses.clear()}
         if(count)count.textContent='连接中断 · 正在重试';
         if(square&&!retries)notice('暂时单人漫步，正在重连公共街区');
         timer=setTimeout(connect,Math.min(30000,3000*2**Math.min(4,retries++)));
@@ -187,11 +189,32 @@ function visitors(camera,receive,sync=()=>{},seatTaken=()=>{},notice=()=>{},onCh
     p.throwTime=Math.max(0,p.throwTime-dt);
     for(const mark of p.marks)mark.age+=dt;
   }
-  function paintSelf(g,firstPerson=false){
+  // Reuse stationary poses between small breathing changes. Never cache an
+  // input-driven movement, a hand gesture, or the transition into a seat.
+  function paint(g,p,d,firstPerson=false){
+    const id=firstPerson?-1:p.id;
+    const eligible=g.data&&p.walk<.012&&!p.wave&&!p.throwTime&&!p.marks?.length;
+    if(!eligible){poses.delete(id);paintGuest(g,p,d,firstPerson);return}
+    const key=[p.x,p.y,p.z,p.yaw,p.pitch,p.base,p.look,p.hair,p.seat,p.seatYaw,p.lieYaw,
+      p.lean,p.other,p.support,d<3.25,d<10,d<13,d<23,!!faceMesh].join(',');
+    const cached=poses.get(id);
+    if(cached&&cached.key===key&&p.time<cached.expires){
+      const offset=g.data.reserve(cached.data.length);
+      g.data.data.set(cached.data,offset);
+      return;
+    }
+    const start=g.data.n;
+    paintGuest(g,p,d,firstPerson);
+    const values=g.data.data.subarray(start,g.data.n);
+    const data=cached?.data.length===values.length?cached.data:new Float32Array(values.length);
+    data.set(values);
+    poses.set(id,{key,data,expires:p.time+(d<10?.083:d<23?.14:.28)+id%5*.004});
+  }
+  function paintSelf(g,firstPerson=false,distance=2){
     if(scene===undefined)return;
     const body={...self,...camera,firstPerson};
     if(firstPerson)body.walk*=.7;
-    paintGuest(g,body,2,firstPerson);
+    paint(g,body,body.walk>.08?Math.max(3.3,distance):distance,firstPerson);
   }
   function update(dt,g){
     voice?.update(present);
@@ -202,6 +225,7 @@ function visitors(camera,receive,sync=()=>{},seatTaken=()=>{},notice=()=>{},onCh
     const moved=Math.hypot(camera.x-self.x,camera.z-self.z);
     animate(self,dt,f,moved>6?0:moved);
     self.x=camera.x;self.z=camera.z;
+    const visible=[];
     for(const p of present.values()){
       const a=p.goal,dx=a.x-p.x,dz=a.z-p.z;
       const travel=Math.hypot(dx,dz)*f;
@@ -211,7 +235,14 @@ function visitors(camera,receive,sync=()=>{},seatTaken=()=>{},notice=()=>{},onCh
       p.pitch=(p.pitch||0)+((a.pitch||0)-(p.pitch||0))*f;
       animate(p,dt,f,travel);
       const d=Math.hypot(p.x-camera.x,p.y-camera.y,p.z-camera.z);
-      if(d>.47&&d<98)paintGuest(g,p,d);
+      if(d>.47&&d<98)visible.push([p,d]);
+      else poses.delete(p.id);
+    }
+    visible.sort((a,b)=>a[1]-b[1]);
+    for(let i=0;i<visible.length;i++){
+      const [p,d]=visible[i];
+      const limit=i<2?0:i<5?3.4:i<9?10:24;
+      paint(g,p,Math.max(limit,d));
     }
   }
   function targets(){

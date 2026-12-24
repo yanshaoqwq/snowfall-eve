@@ -4,7 +4,7 @@ const winterStyles=[
   {name:'莓红斗篷',coat:0xac2444,trim:0xffedd9,scarf:0xffe3be,mitt:0x892038,hair:0x8a4f65,shine:0xf4b79a,iris:['#48213f','#b34530','#ffbd53']},
   {name:'松林呢衣',coat:0x18605b,trim:0xf7e3b9,scarf:0xd85735,mitt:0x884832,hair:0x394367,shine:0x9999dc,iris:['#16274a','#1b849a','#8effd2']},
   {name:'月光长衣',coat:0x344d91,trim:0xf1f4ff,scarf:0xaacff3,mitt:0x445ba0,hair:0xbab2cc,shine:0xfffbec,iris:['#242359','#4466ba','#98efff']},
-  {name:'初雪棉服',coat:0xf3e6db,trim:0xfff7ec,scarf:0xac2953,mitt:0xa93557,hair:0xd97a66,shine:0xffe69f,iris:['#482345','#a3519e','#ffcdec']}
+  {name:'初雪裙装',coat:0xf6e8df,trim:0xfffaf0,scarf:0xac2953,mitt:0x98324e,hair:0xd97a66,shine:0xffe69f,iris:['#482345','#a3519e','#ffcdec']}
 ];
 // HairSample_Female (CC0), see music/CREDITS.md. Positions relative to eye
 // level, blink offsets, normals, atlas UVs and material, then triangle indices.
@@ -123,9 +123,42 @@ const winterMaterial=`
     shade+=vec3(.14,.12,.06)*silk;
     vec3 c=albedo*shade;
     if(tile.z<5.5){
-      // Wool scatters light over a wider angle than the glossy hair.
-      vec3 wool=mix(vec3(.56,.54,.67),vec3(1.11,1.06,1.07),smoothstep(-.75,.86,key));
-      c=mix(c,albedo*wool,.64);
+      // The edging and embroidery use coordinates along the garment, so
+      // they bend with the fabric during a stride or a seated pose.
+      if(tile.z>5.41&&tile.y>.07&&tile.y<.19){
+        vec2 p=abs(vec2(fract(tile.x)-.5,(tile.y-.123)*8.5));
+        vec2 branch=vec2(dot(p,vec2(.5,-.8660254)),dot(p,vec2(.8660254,.5)));
+        if(p.x>.57735*p.y)p=abs(branch);
+        float stem=max(p.x,p.y-.34);
+        float barb=max(abs(p.y-.145-p.x)*.72,p.x-.104);
+        float thread=1.-smoothstep(.011,.042,min(stem,barb));
+        float dotStitch=1.-smoothstep(.022,.049,length(vec2(fract(tile.x+.5)-.5,(tile.y-.123)*8.5)));
+        albedo=mix(albedo,vec3(.78,.923,1.),max(thread,dotStitch));
+      }else if(tile.z>5.35&&tile.z<5.41){
+        float edge=min(tile.x,tile.y-1.15);
+        albedo=mix(vec3(1.,.73,.38),albedo,smoothstep(.036,.041,edge));
+        albedo=mix(vec3(1.,.94,.855),albedo,smoothstep(.028,.033,edge));
+      }
+      // Wrapped diffuse light and grazing fibres. Fabric coordinates follow
+      // the animated mesh, fading out before the weave becomes subpixel.
+      float detail=1.-smoothstep(1.8,4.3,length(toEye));
+      float edge=pow(1.-clamp(abs(dot(n,v)),0.,1.),3.);
+      float fill=.5+.5*dot(n,normalize(vec3(.84,.25,-.41)));
+      vec3 wool=mix(vec3(.43,.396,.55),vec3(1.13,1.072,1.045),smoothstep(-.84,.92,key));
+      wool+=vec3(.065,.085,.13)*fill*fill;
+      float rib=0.;
+      if(detail>0.){
+        vec2 uv=tile.xy;
+        float threads=sin(uv.x*447.+sin(uv.y*230.))*sin(uv.y*537.);
+        rib=.021*threads;
+        if(tile.z>5.1&&tile.z<5.41){
+          float knit=cos(uv.x*397.+1.26*sin(uv.y*319.));
+          rib+=.052*knit+.034*sin(uv.x*270.)*cos(uv.y*285.);
+        }
+      }
+      float sheen=pow(max(0.,dot(n,normalize(v+vec3(-.31,.7,.5)))),10.);
+      return albedo*wool*(1.+detail*rib)+vec3(.055,.046,.044)*sheen+
+        vec3(.22,.245,.315)*edge*(.56+fill*.66);
     }
     if(tile.z>6.5)c+=vec3(.079,.055,.069)*smoothstep(.87,.95,dot(n,normalize(v+vec3(-.15,.69,.04))));
     return c+vec3(.15,.19,.235)*rim;
