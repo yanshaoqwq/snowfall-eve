@@ -208,18 +208,38 @@ function roomSurface(d,model){
     yaw:bed.yaw-d.angle,id:1024+d.id*32+30+i,roomSide:bed.roomSide}));
   const result={door:d,seats,beds,solve};
   if(model.tower){
-    const {stairs,levels,obstacles}=model.tower;
-    const upper=walkingSurface({id:1,...bounds,front:5.02},obstacles);
-    result.tower={stairs,levels,upper};
+    const {stairs,levels,layouts,byLevel}=model.tower;
+    const upper=layouts.map(plan=>walkingSurface({id:1,...bounds,front:5.02},plan.obstacles));
+    result.tower={stairs,levels,upper,byLevel};
+    // Interaction distance alone can select a chair through a partition or
+    // carry the player across a desk. Trace the approach in room coordinates.
+    result.canReach=(camera,target)=>{
+      const level=camera.level||0;
+      if(level!==(target.level||0)||camera.flight!=null)return false;
+      const from=roomPoint(d,camera),to=roomPoint(d,target);
+      const obstacles=level?layouts[byLevel[level]].obstacles:model.obstacles;
+      const dx=to.x-from.x,dz=to.z-from.z;
+      for(const [l,k,r,f] of obstacles){
+        const x0=l+walkPadding,x1=r-walkPadding,z0=k+walkPadding,z1=f-walkPadding;
+        if(to.x>=x0&&to.x<=x1&&to.z>=z0&&to.z<=z1)continue;
+        if(Math.max(from.x,to.x)<=x0||Math.min(from.x,to.x)>=x1||
+           Math.max(from.z,to.z)<=z0||Math.min(from.z,to.z)>=z1)continue;
+        if(!dx||!dz)return false;
+        const a=(x0-from.x)/dx,b=(x1-from.x)/dx,c=(z0-from.z)/dz,e=(z1-from.z)/dz;
+        if(Math.max(Math.min(a,b),Math.min(c,e))<Math.min(Math.max(a,b),Math.max(c,e)))return false;
+      }
+      return true;
+    };
     for(let i=1;i<levels.length;i++){
       const offset=8192+i*32;
-      for(const p of model.tower.seats){
+      const plan=layouts[byLevel[i]];
+      for(const p of plan.seats){
         const seat={...streetPoint(d,p.x,p.z),level:i,yaw:p.yaw-d.angle,id:offset+p.id};
         if(p.bed)seat.bed={...streetPoint(d,p.bed.x,p.bed.z),yaw:p.bed.yaw-d.angle,
           support:p.bed.support,other:offset+p.bed.other};
         seats.push(seat);
       }
-      model.tower.beds.forEach((p,k)=>beds.push({...streetPoint(d,p.x,p.z),level:i,
+      plan.beds.forEach((p,k)=>beds.push({...streetPoint(d,p.x,p.z),level:i,
         yaw:p.yaw-d.angle,id:offset+30+k}));
     }
   }
@@ -231,7 +251,7 @@ function roomSurface(d,model){
 function climb(camera,room,p,dx,dz){
   const {stairs:q,levels,upper}=room.tower;
   const level=camera.level||0;
-  (level?upper:room.solve)(p,dx,dz);
+  (level?upper[room.tower.byLevel[level]]:room.solve)(p,dx,dz);
   if(p.x<=q.left||p.x>=q.right||p.z<=q.end)return;
   if(p.z<q.start&&camera.flight==null){
     const flight=level-(p.x<q.split?0:1);

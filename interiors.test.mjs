@@ -89,11 +89,25 @@ test('a wide off-centre shop meets both walls without exposing wood beyond the s
   assert.ok(min>=door.left-.32&&min<=door.left&&max<=door.right+.32&&max>=door.right);
 });
 
+test('deep retail floors reserve the back aisle for merchandise and keep a clear centre path',()=>{
+  for(const kind of ['flowers','gifts','toys']){
+    const room=furnish(14,kind,models(kind),{back:25.66,depth:25,length:1,width:1,left:-9.68,right:9.68});
+    const displays=room.obstacles.filter(([l,k,r,f])=>Math.abs(r-l-1.92)<.001&&Math.abs(f-k-3)<.001);
+    assert.ok(displays.length>=6,kind);
+    for(const [l,k,r,f] of displays){
+      assert.ok(l>1||r< -1);
+      assert.ok(!room.seats.some(p=>p.x>l&&p.x<r&&p.z>k&&p.z<f));
+    }
+    assert.ok(!room.obstacles.some(([l,k,r,f])=>f> -16&&k< -6&&l<.9&&r>-.9));
+    assert.ok(room.data.array().every(Number.isFinite));
+  }
+});
+
 test('apartment stairs reach all ten floors and return via both halves of every landing',()=>{
   const d={id:3,x:-26.34,z:-36.85,nx:1,nz:0,angle:Math.PI/2,span:1.863,recess:.449,
     back:27.66,depth:27,length:1,width:1,left:-14.53,right:11.83,
     levels:[0,...Array.from({length:9},(_,i)=>4.05+i*3.12)]};
-  const model=furnish(3,'home',null,d);
+  const model=furnish(3,'home',models('home'),d);
   const {roomSurface,walkThrough,roomPoint,streetPoint,canRecline}=runInNewContext(source+'\n'+
     readFileSync('collision.js','utf8')+'\n({roomSurface,walkThrough,roomPoint,streetPoint,canRecline})',{document});
   const room=roomSurface(d,model),camera={inside:d,level:0,base:0,yaw:0,...streetPoint(d,0,3.5)};
@@ -109,6 +123,43 @@ test('apartment stairs reach all ten floors and return via both halves of every 
     assert.ok(Math.hypot(pos.x-x,pos.z-z)<.01,JSON.stringify({pos,x,z}));
   };
   assert.equal(room.beds.length,18);
+  const tower=model.tower;
+  assert.equal(tower.layouts.length,2);
+  assert.notEqual(tower.byLevel[1],tower.byLevel[2]);
+  assert.ok(model.data.array().every(Number.isFinite));
+  assert.ok(model.lights.array().every(Number.isFinite));
+  let mesh=tower.common.meshEnd,light=tower.common.lightEnd;
+  for(const layout of tower.layouts){
+    assert.equal(layout.mesh,mesh);assert.equal(layout.light,light);
+    assert.ok(layout.meshEnd>mesh&&layout.meshEnd%3===0);
+    mesh=layout.meshEnd;light=layout.lightEnd;
+  }
+  assert.equal(mesh,model.data.n/12);assert.equal(light,model.lights.n/8);
+  for(const [level,plan] of [model,...tower.layouts].entries()){
+    const clear=(x,z,pad=0)=>!plan.obstacles.some(([l,k,r,f])=>x>l+pad&&x<r-pad&&z>k+pad&&z<f-pad);
+    const origin=(x,z)=>({level,...streetPoint(d,x,z)});
+    const seats=room.seats.filter(p=>(p.level||0)===level);
+    assert.equal(seats.length,plan.seats.length);assert.ok(seats.length<=30);
+    for(const p of plan.seats){
+      const x=p.x+.61*Math.sin(p.yaw),z=p.z-.61*Math.cos(p.yaw);
+      assert.ok(clear(x,z,.2),'leg space on floor '+(level+1)+' seat '+p.id);
+      const seat=seats[p.id];
+      assert.ok(Array.from({length:24},(_,i)=>i*Math.PI/12).some(angle=>{
+        const u=p.x+1.21*Math.cos(angle),v=p.z+1.21*Math.sin(angle);
+        return clear(u,v)&&room.canReach(origin(u,v),seat);
+      }),'no clear approach to seat '+p.id);
+    }
+    for(const bed of room.beds.filter(p=>p.level===level)){
+      const {x,z}=roomPoint(d,bed);
+      assert.ok(clear(x+2.54,z)&&room.canReach(origin(x+2.54,z),bed));
+      assert.ok(!room.canReach({...origin(x+2.54,z),level:0},bed));
+    }
+    if(level){
+      const chair=seats.find(p=>roomPoint(d,p).x< -11&&roomPoint(d,p).z>3);
+      assert.ok(room.canReach(origin(-11.6,2.5),chair));
+      assert.ok(!room.canReach(origin(-10.05,3.91),chair),'through the side table');
+    }
+  }
   assert.equal(new Set([...room.seats,...room.beds].map(p=>p.id)).size,room.seats.length+18);
   walk(7.22,3.5);walk(7.22,-1);
   assert.equal(canRecline(camera,noop,room),false);
@@ -117,6 +168,19 @@ test('apartment stairs reach all ten floors and return via both halves of every 
     walk(7.22,2.5);walk(7.22,-3.7);walk(9.65,-3.7);walk(9.65,2.5);
     assert.equal(camera.base,d.levels[i]);
     assert.equal(camera.level,i);
+    // Both bedrooms open off the passage. Continue to the screened bath,
+    // laundry, kitchen and study without crossing through any furniture.
+    walk(-4.7,2.5);
+    for(const bed of room.beds.filter(p=>p.level===i)){
+      const z=roomPoint(d,bed).z;
+      walk(-4.7,z);walk(-11.25,z);walk(-4.7,z);
+    }
+    walk(-4.7,-14.9);walk(1.32,-14.9);walk(1.32,-16.73);
+    walk(-1.65,-16.73);walk(-1.65,-19.19);walk(-1.65,-16.73);
+    walk(1.32,-16.73);walk(1.32,-14.9);walk(5.32,-14.9);
+    walk(5.32,-18.72);walk(5.32,-14.9);walk(9.84,-14.9);
+    walk(9.84,-5.54);walk(4.5,-5.54);walk(4.5,2.5);
+    walk(0,2.5);walk(0,-6.95);walk(0,2.5);
   }
   walk(0,2.5);walk(0,4.91);walk(0,2.5);
   for(let i=8;i>=0;i--){

@@ -532,7 +532,7 @@ function renderer(canvas) {
           vec2 p=world.xz;
           vec2 lamp=vec2(abs(p.x)-(interior>4.5?3.35:2.84),mod(p.y,3.)-1.5);
           float warmth=.40/(1.+dot(lamp,lamp)*.59);
-          float windowLight=1.-smoothstep(0.,4.8,p.y+floorDepth-6.);
+          float windowLight=1.-smoothstep(0.,4.8,storey>0.?5.32-p.y:p.y+floorDepth-6.);
           vec2 roomHalf=vec2((roomSides.y-roomSides.x)*.5,floorDepth*.5);
           vec2 centered=p+vec2(-.5*(roomSides.x+roomSides.y),roomHalf.y-6.);
           vec2 wall=roomHalf-abs(centered);
@@ -541,7 +541,7 @@ function renderer(canvas) {
           float ao=(1.-.16*rim)*(.82+.18*smoothstep(.0,.43,world.y));
           vec3 light=vec3(1.06,.94,.86)+vec3(1.,.68,.34)*warmth;
           light+=vec3(.08,.21,.37)*windowLight;
-          if(interior<3.5){
+          if(interior<3.5&&storey==0.){
             vec3 fire=world-vec3(-4.,.55,-1.9);
             light+=vec3(1.,.45,.12)*(1.02+.096*sin(seconds*6.)+.07*sin(seconds*13.))/(.81+dot(fire,fire));
           }
@@ -551,7 +551,7 @@ function renderer(canvas) {
           }
           vec2 uv=abs(N.y)>.6?world.xz:vec2(world.x*N.z-world.z*N.x,world.y);
           vec3 grainTex=texture2D(grain,uv*vec2(.64,.063)).rgb-.5;
-          if(world.y<.07&&N.y>.6)ao*=texture2D(bounce,vec2(.5,.75)+centered/(roomHalf*vec2(2.,4.))).r;
+          if(storey==0.&&world.y<.07&&N.y>.6)ao*=texture2D(bounce,vec2(.5,.75)+centered/(roomHalf*vec2(2.,4.))).r;
           if(kind< -6.5){
             vec3 normal=normalize(N);
             float key=max(0.,dot(normal,normalize(vec3(-.4,.87,.27))));
@@ -1248,11 +1248,17 @@ function renderer(canvas) {
     function drawFloors(program,buf,mode,eye){
       const tower=room.tower;
       if(!tower){draw(program,buf,mode,eye,time);return}
-      const first=program===mesh?tower.upper:tower.light;
+      const first=program===mesh?tower.common.mesh:tower.common.light;
       draw(program,buf,mode,eye,time,program===mesh&&eye.y>7.6?tower.ground:0,first);
       if(!eye.inside)return;
-      for(const y of tower.levels){
-        if(y&&Math.abs(y+1.5-eye.y)<4.65)draw(program,buf,mode,eye,time,first,buf.count,y);
+      for(let i=1;i<tower.levels.length;i++){
+        const y=tower.levels[i];
+        if(Math.abs(y+1.5-eye.y)>=4.65)continue;
+        for(const range of [tower.common,tower.layouts[tower.byLevel[i]]]){
+          const start=program===mesh?range.mesh:range.light;
+          const end=program===mesh?range.meshEnd:range.lightEnd;
+          if(end>start)draw(program,buf,mode,eye,time,start,end,y);
+        }
       }
     }
     function drawRoom(eye){
