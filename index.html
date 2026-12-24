@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#14233b">
   <title>雪落之夜 · Snowfall Eve</title>
-  <link rel="stylesheet" href="style.css?v=5c66a0ceff21">
+  <link rel="stylesheet" href="style.css?v=8600d632e3cb">
   <link rel="stylesheet" href="mobile.css?v=e1faaef1d2cf">
   <link rel="icon" href="snow.svg">
 </head>
@@ -150,6 +150,7 @@
               <div><dt>按住捧雪</dt><dd><kbd>E</kbd> 或鼠标右键</dd></div>
               <div><dt>蓄力抛雪</dt><dd>按住左键或 <kbd>Q</kbd> 后松开</dd></div>
               <div><dt>地图 / 回到起点</dt><dd>按住 <kbd>Tab</kbd> / <kbd>R</kbd></dd></div>
+              <div><dt>公共聊天 / 收起</dt><dd><kbd>Enter</kbd> / <kbd>Esc</kbd></dd></div>
               <div><dt>设置</dt><dd><kbd>Esc</kbd></dd></div>
               <div><dt>播放暂停 / 换曲</dt><dd><kbd>M</kbd> / <kbd>N</kbd></dd></div>
             </dl>
@@ -173,6 +174,18 @@
       <canvas id="atlas" width="920" height="920" aria-label="街区地图，北方在上"></canvas>
       <p>金色箭头是你　·　蓝点是朋友　·　松开 Tab 收起</p>
     </aside>
+    <aside id="chat" aria-label="街区聊天">
+      <button type="button" id="chatButton" aria-expanded="false" aria-controls="composer">聊天 <kbd>Enter</kbd></button>
+      <div id="messages" role="log" aria-live="polite" aria-relevant="additions"></div>
+      <form id="composer" hidden autocomplete="off">
+        <label for="chatInput">公共聊天</label>
+        <button type="button" id="chatMute" aria-pressed="false">屏蔽消息</button>
+        <button type="button" id="chatClose">收起</button>
+        <input id="chatInput" type="text" maxlength="100" placeholder="同房间所有人可见" enterkeyhint="send">
+        <button type="submit">发送</button>
+        <small id="chatStatus" role="status"></small>
+      </form>
+    </aside>
     <div id="seatHint" hidden><kbd>F</kbd> 坐下</div>
     <div id="toast" role="status"></div>
     <div id="failure" role="alert" hidden></div>
@@ -192,13 +205,13 @@
   <script src="portraits.js?v=f710b96b24e3"></script>
   <script src="character.js?v=38bac97825c8"></script>
   <script src="solo.js?v=5cb50d072f93"></script>
-  <script src="company.js?v=ef0821fb4585"></script>
+  <script src="company.js?v=28b8799dd3a8"></script>
   <script src="map.js?v=c3eb69d855a5"></script>
   <script src="music.js?v=28d74f0472b1"></script>
   <script src="settings.js?v=405c84f573fe"></script>
   <script src="wardrobe.js?v=a186e67819fd"></script>
   <script src="frost.js?v=61aa377ab217"></script>
-  <script src="mobile.js?v=32fc726d32b8"></script>
-  <script src="main.js?v=bea649a17653"></script>
+  <script src="mobile.js?v=e3afe6ab78fa"></script>
+  <script src="main.js?v=289a451473bc"></script>
 </body>
 </html>
