@@ -197,27 +197,34 @@ function roomSurface(d,model){
     const x=s*2.95;
     walls.push([x-2.28,5.67,x+2.28,6.37]);
   }
-  const solve=walkingSurface({id:1,maxX:4.64,far:-5.59,front:6.52},walls);
+  const bounds=model.bounds||{maxX:4.64,far:-5.59};
+  const solve=walkingSurface({id:1,...bounds,front:6.52},walls);
   const seats=model.seats.map(seat=>({...streetPoint(d,seat.x,seat.z),yaw:seat.yaw-d.angle,id:1024+d.id*32+seat.id}));
   return {door:d,seats,solve};
 }
 function walkThrough(camera,dx,dz,street,room,passable){
   if(!room){street(camera,dx,dz);return}
   const d=room.door;
+  const stop=6-((d.recess||0)+.27)/d.length;
+  const half=Math.min(.65,(d.span*.5-.23)/d.width);
   const steps=Math.ceil(Math.hypot(dx,dz)/.065)||1;
   const u=(dx*d.nz-dz*d.nx)/steps/d.width,v=(dx*d.nx+dz*d.nz)/steps/d.length;
   for(let i=0;i<steps;i++){
     const p=roomPoint(d,camera);
-    const throat=passable&&p.z<=6+.34/d.length&&Math.abs(p.x)<=.65&&Math.abs(p.x+u)<=.65;
+    const throat=passable&&p.z<=6+.34/d.length&&Math.abs(p.x)<=half&&Math.abs(p.x+u)<=half;
     if(!camera.inside&&!throat){
       street(camera,dx/steps,dz/steps);
       continue;
     }
-    if(p.z>=5.65&&throat){
+    if(p.z>=stop&&throat){
       p.x+=u;p.z+=v;
     }else{
       room.solve(p,u,v);
-      if(p.z>5.74&&!throat)p.z=Math.max(5.74,Math.min(roomPoint(d,camera).z,p.z));
+      if(p.z>stop&&!throat){
+        const prev=roomPoint(d,camera);
+        p.z=Math.max(stop,Math.min(prev.z,p.z));
+        if(prev.z>stop)p.x=prev.x;
+      }
     }
     Object.assign(camera,streetPoint(d,p.x,p.z));
     if(p.z<6)camera.inside=d;

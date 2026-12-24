@@ -1,3 +1,4 @@
+import starRelay from './relay.js';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
@@ -45,6 +46,19 @@ function checkDoors(scene,world){
   const {roomSurface,walkThrough}=runInContext('({roomSurface,walkThrough})',context);
   const clear=new Set(),walk=runInContext('walkingSurface',context)(scene,world.obstacles);
   for(const d of world.entrances){
+    assert.deepEqual(Array.from(d.leaves,l=>l.dir),[-1,1]);
+    assert.ok(d.windows.length<=4);
+    if(!d.hall)assert.ok(d.back>=12*d.length-.001 && d.back<=35);
+    assert.ok(d.windows.length>=2||['church','clock'].includes(d.kind));
+    for(const [l,r,b,t,v] of d.windows){
+      assert.ok(l<r&&b<t&&v<0&&l>=-5*d.width&&r<=5*d.width);
+    }
+    for(const {dir,start,end} of d.leaves){
+      for(let i=start+9;i<end;i+=12){
+        const u=world.data.data[i]-2*dir;
+        assert.ok(u>=0&&u<=1);
+      }
+    }
     const {nx,nz,x,z}=d,cam={x:x+nx*1.25,z:z+nz*1.25};
     if(grid[key(cam.x,cam.z)]!==2)continue;
     walk(cam,-1.4*nx,-1.4*nz);
@@ -58,13 +72,21 @@ function checkDoors(scene,world){
     };
     for(let i=0;i<40;i++)step(-1);
     assert.equal(cam.inside?.id,d.id);
+    const closed={...cam};
+    walkThrough(closed,3*nx,3*nz,walk,room,false);
+    assert.ok((closed.x-x)*nx+(closed.z-z)*nz<=-d.recess-.25);
     for(let i=0;i<45;i++)step(1);
     assert.equal(cam.inside,undefined);
     clear.add(d.id);
   }
   assert.equal(new Set(world.buildings.map(b=>b.id)).size,world.buildings.length);
   assert.deepEqual(Array.from(world.buildings).filter(b=>!clear.has(b.id)).map(b=>b.id),[]);
-  assert.ok(clear.size>=95);
+  assert.ok(clear.size>=119);
+  const relay=starRelay(),last=relay.initial();
+  last.progress.fill(5);
+  for(const [x,z] of [...relay.routes.flatMap(r=>r.points),...relay.next(last).map(g=>[g.x,g.z])]){
+    assert.equal(grid[key(x,z)],2,'Unreachable relay station '+x+','+z);
+  }
   assert.ok(world.buildings.filter(b=>['cafe','books','tea','gifts','toys','flowers','bakery'].includes(b.kind)).length>clear.size*.8);
 }
 

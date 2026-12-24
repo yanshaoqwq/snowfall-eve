@@ -24,7 +24,7 @@ const publicFiles = new Set([
   'music/silent.mp3', 'music/midnight.mp3', 'music/bells.mp3','music/bell.mp3','music/footfalls.mp3','music/embers.mp3',
   ...['sofa','chair','arm','bed','book','day','settee','table','dining','rock'].flatMap(key=>['decor/'+key+'.jpg','decor/'+key+'.bin']),
   'districts.js','collision.js','snowplay.js','activities.js','company.js','map.js',
-  'bells.js','cocoa.js','settings.js','frost.js',
+  'bells.js','cocoa.js','settings.js','frost.js','relay.js','starwalk.js',
   'interiors.js','portraits.js','face.bin','face.png','character.js','wardrobe.js','mobile.js','mobile.css',
 ]);
 

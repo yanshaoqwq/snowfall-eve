@@ -2,7 +2,7 @@
 
 // Render winter coats and hats in the world mesh so nearby walls occlude
 // other visitors. Positions are interpolated between server snapshots.
-function visitors(camera,receive,sync=()=>{},seatTaken=()=>{},notice=()=>{},onChat=()=>{},onRoomChange=()=>{}){
+function visitors(camera,receive,sync=()=>{},seatTaken=()=>{},notice=()=>{},onChat=()=>{},onRoomChange=()=>{},onRelay=()=>{}){
   const solo=typeof soloActivities==='function'?soloActivities(sync):null;
   const square=solo&&location.origin==='https://yanshaoqwq.github.io';
   let ws,scene,timer,sendIn=0,retries=0,localGame=false;
@@ -112,6 +112,7 @@ function visitors(camera,receive,sync=()=>{},seatTaken=()=>{},notice=()=>{},onCh
     socket.onmessage=({data})=>{
       if(socket!==ws)return;
       const msg=JSON.parse(data);
+      if(msg.type==='relay')onRelay(msg.state,msg.now);
       if(msg.type==='chat')onChat(msg,msg.id===self.id);
       if(msg.type==='rooms')rooms(msg);
       if(msg.type==='full')notice(msg.id+' 号房已满');
@@ -130,6 +131,7 @@ function visitors(camera,receive,sync=()=>{},seatTaken=()=>{},notice=()=>{},onCh
     };
     socket.onclose=()=>{
       if(socket===ws){
+        onRelay(null);
         if(!localGame)offline();
         else present.clear();
         if(count)count.textContent='连接中断 · 正在重试';
@@ -206,5 +208,6 @@ function visitors(camera,receive,sync=()=>{},seatTaken=()=>{},notice=()=>{},onCh
     for(const p of present.values())guestTargets(p,'guest:'+p.id,all);
     return all;
   }
-  return {enter,clear,wave,chat:text=>post({type:'chat',text}),update,throwBall,mark,send,paintSelf,targets,people:()=>present.values()};
+  const relay=id=>move()&&post({type:'relay',id});
+  return {enter,clear,wave,relay,chat:text=>post({type:'chat',text}),update,throwBall,mark,send,paintSelf,targets,people:()=>present.values()};
 }

@@ -25,10 +25,18 @@ function models(kind){
   return {items};
 }
 
-for(const [id,name,seats] of [[3,'home',4],[4,'cafe',6],[5,'church',16],[100,'clock',16],[10,'books',2],[8,'toys',1],[9,'inn',2],[11,'tea',8],[18,'gifts',2],[17,'bakery',4],[31,'flowers',3]]){
-  test(name+' has usable seats, a walkable entrance, and finite geometry',()=>{
-    const room=furnish(id,name,models(name));
-    assert.ok(room.data.n>furnish(id,name).data.n);
+for(const [id,name,seats,depth] of [[4,'cafe',18,27.66],[15,'books',10,20.66],[3,'home',4],[4,'cafe',6],[5,'church',32],[100,'clock',16],[10,'books',2],[8,'toys',1],[9,'inn',2],[11,'tea',8],[18,'gifts',2],[17,'bakery',4],[31,'flowers',3]]){
+  test(name+(depth?' at depth '+depth:'')+' has usable seats, a walkable entrance, and finite geometry',()=>{
+    const door=depth?{length:1,back:depth}:null;
+    const room=furnish(id,name,models(name),door);
+    if(depth){
+      assert.equal(room.bounds.far,6-depth+.41);
+      assert.ok(room.seats.some(s=>s.z< -6));
+      assert.ok(room.seats.length<=32);
+      const vertices=room.data.array();
+      for(let j=2;j<vertices.length;j+=12)assert.ok(vertices[j]>6-depth-.26,'mesh beyond exterior');
+    }
+    assert.ok(room.data.n>furnish(id,name,null,door).data.n);
     assert.equal(room.seats.length,seats);
     assert.ok(room.data.n>0&&room.data.n%36===0);
     assert.ok(room.data.array().every(Number.isFinite));
@@ -41,7 +49,7 @@ for(const [id,name,seats] of [[3,'home',4],[4,'cafe',6],[5,'church',16],[100,'cl
     for(const [x,z] of queue){
       for(const [u,v] of [[x-1,z],[x+1,z],[x,z-1],[x,z+1]]){
         const key=u+','+v;
-        if(Math.abs(u)>46||Math.abs(v)>55||reachable.has(key)||!clear(u/10,v/10))continue;
+        if(Math.abs(u)>(room.bounds?.maxX??4.6)*10||v<(room.bounds?.far??-5.5)*10||v>55||reachable.has(key)||!clear(u/10,v/10))continue;
         reachable.add(key);queue.push([u,v]);
       }
     }

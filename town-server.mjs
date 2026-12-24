@@ -1,5 +1,7 @@
 import { createBellsGame } from './bells.mjs';
 import { createCocoaGame } from './cocoa.mjs';
+import starRelay from './relay.js';
+const relay=starRelay();
 
 // Same thresholds as nearby() in the two stalls. A visitor can watch the
 // street without joining a game or receiving its private turn information.
@@ -10,7 +12,7 @@ function venue({scene,x,z}){
 }
 
 function position(p){
-  return [p.x,p.y,p.z].every(Number.isFinite)&&Math.abs(p.x)<=210&&Math.abs(p.z)<=210&&p.y>=.2&&p.y<=2.85;
+  return [p.x,p.y,p.z].every(Number.isFinite)&&Math.abs(p.x)<=210&&p.z>=-276&&p.z<=210&&p.y>=.2&&p.y<=2.85;
 }
 
 // A hit belongs to its recipient. Keep coordinates local to the outfit so
@@ -55,14 +57,42 @@ export function createTown(clients,{roomSize=24,publicSquare=false}={}){
     if(!room){
       let id=requested;
       if(!id){id=1;while(rooms.has(id))id++}
-      room={id,members:new Set(),games:{bells:createBellsGame(),cocoa:createCocoaGame()}};
+      room={id,members:new Set(),relay:relay.initial(),games:{bells:createBellsGame(),cocoa:createCocoaGame()}};
       rooms.set(id,room);
     }
     depart(s);
     s.room=room;
     s.room.members.add(s);
     s.pose=null;s.active=null;s.waveUntil=0;s.marks=[];
+    s.shot=null;
     publishRooms();
+    sendRelay(room,[s]);
+  }
+  function sendRelay(room,members=room.members){
+    const packet=JSON.stringify({type:'relay',state:room.relay,now:Date.now()});
+    for(const s of members)if(s.readyState===1)s.send(packet);
+  }
+  function relayAction(socket,id,now){
+    const room=socket.room,pose=socket.pose;
+    if(!pose||pose.scene!==1||socket.game||typeof id!=='string')return;
+    const goal=relay.next(room.relay).find(g=>g.id===id);
+    if(!goal)return;
+    if(goal.hit){
+      // Reconstruct the actual thrown arc near the reported impact time.
+      // Each throw can light at most one target, even on a duplicated frame.
+      const shot=socket.shot;
+      if(!shot||now-shot.at>2600)return;
+      const age=(now-shot.at)*.001;
+      let near=false;
+      for(let t=Math.max(0,age-.36);t<age+.18;t+=.02){
+        if(Math.hypot(shot.x+shot.vx*t-goal.x,shot.y+shot.vy*t-4.905*t*t-1.72,
+          shot.z+shot.vz*t-goal.z)<.91){near=true;break}
+      }
+      if(!near)return;
+    }
+    if(!relay.advance(room.relay,pose,id,now))return;
+    if(goal.hit)socket.shot=null;
+    sendRelay(room);
   }
   function sync(socket,name,state){
     socket.send(JSON.stringify({type:'activity',name,state}));
@@ -113,6 +143,7 @@ export function createTown(clients,{roomSize=24,publicSquare=false}={}){
       if(p.type==='activity')return activity(socket,p.name,p.payload);
       const now=Date.now();
       const pose=socket.pose;
+      if(p.type==='relay')return relayAction(socket,p.id,now);
       if(p.type==='chat'&&pose){
         if(typeof p.text!=='string'||now<(socket.chatAt||0))return;
         const text=Array.from(p.text.normalize('NFC').replace(/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/gu,' ').trim()).slice(0,100).join('');
@@ -158,6 +189,7 @@ export function createTown(clients,{roomSize=24,publicSquare=false}={}){
         if(![p.vx,p.vy,p.vz].every(Number.isFinite)||Math.hypot(p.vx,p.vy,p.vz)>28.01||
           Math.hypot(p.x-pose.x,p.z-pose.z)>3.5)return;
         socket.lastShot=now;
+        socket.shot={...p,at:now};
         const data=JSON.stringify({type:'snow',scene:pose.scene,owner:socket.id,x:p.x,y:p.y,z:p.z,vx:p.vx,vy:p.vy,vz:p.vz});
         for(const other of socket.room.members){
           if(other!==socket&&other.pose?.scene===pose.scene&&other.readyState===1)other.send(data);
@@ -172,7 +204,9 @@ export function createTown(clients,{roomSize=24,publicSquare=false}={}){
     previous=now;
     for(const room of rooms.values())tickRoom(room,dt,now);
   }
-  function tickRoom({games,members},dt,now){
+  function tickRoom(room,dt,now){
+    const {games,members}=room;
+    if(relay.reset(room.relay,now))sendRelay(room);
     for(const game of Object.values(games))game.tick(dt);
     const states={};
     const people=[...members].filter(s=>s.pose&&s.readyState===1);

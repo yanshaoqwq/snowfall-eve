@@ -17,8 +17,8 @@ const districts=[
   },
   {
     id:1,name:'玻璃街区',seed:19125,
-    edge:15,sidewalk:12,cross:14,setback:22,maxX:206,front:192,far:-202,start:[-8,3,.227,.19],widths:[21,27],
-    views:{clock:[-119,-153,0,.30],crossing:[119,21,0,.18],
+    edge:15,sidewalk:12,cross:14,setback:22,maxX:206,front:192,far:-272,start:[-8,3,.227,.19],widths:[21,27],
+    views:{north:[0,-201,0,.13],promenade:[-57,-221,1.39,.05],clock:[-119,-153,0,.30],crossing:[119,21,0,.18],
       apartment:[-25.1,-36.85,-1.57,0],lounge:[-25.2,-63.2125,-1.57,0],nave:[-.9,-147,0,.08],
       harbour:[0,186,2.99,.124],chapel:[-9,-122,.19,.41],stalls:[19.84,-33.2,1.18,.015],
       spire:[-119,-186,0,0],books:[-24.6,59.6667,-Math.PI/2,0],flowers:[-93.8,79,-Math.PI/2,0],bakery:[41.85,-19.62,0,0],
@@ -423,12 +423,12 @@ function treeIsland(g,x,z){
 }
 
 function glassAvenue(g){
-  church(g,-.9,-151,35.6,true);
+  church(g,-.9,-151,42.6,true);
   for(const x of [-6,-.9,4.2])g.glow(x,5,-147.8,0xffbf7f,17,.16);
   // Distant wooded slopes behind the church break up the horizon.
   const woods=randomSource(324);
   for(let row=0;row<3;row++){
-    const z=-250+row*19;
+    const z=-327+row*19;
     let prev;
     for(let i=-215;i<=215;i++){
       const x=i*.62;

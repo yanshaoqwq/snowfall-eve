@@ -51,7 +51,7 @@ function addFurniture(g,item,x,y,z,angle,scale,tint){
 
 // Geometry is built only for the nearest entrance. Room coordinates are
 // metres from the centre. The panoramic window faces local -Z.
-export function furnishRoom(id,kind=id===5?'church':id===4?'cafe':'home',assets){
+export function furnishRoom(id,kind=id===5?'church':id===4?'cafe':'home',assets,door){
   const g=World.movingObjects(),church=kind==='church'||kind==='clock',cafe=kind==='cafe';
   g.type=church?5:kind==='home'?3:4;
   g.decor=assets?.atlas;
@@ -65,43 +65,49 @@ export function furnishRoom(id,kind=id===5?'church':id===4?'cafe':'home',assets)
   const box=(...args)=>g.box(...args),oak=0x935c3b,brass=0xe7af60,dark=0x402b31;
   const cream=0xffe0af,green=0x244942,red=0x9e3543;
   const pine=0x1b5144,walnut=0x613b2e,wax=0xfff0cc;
+  const cathedral=kind==='church';
   const h=church?7:3.55;
-  for(let i=-10;i<=10;i++){
-    box(i*.49,-.064,0,.491,.128,12,i%2?0x915637:0xa66642);
-    for(let j=-1;j<=1;j++)box(i*.49,.001,3.6*j+i%2,.483,.003,.012,dark);
-  }
-  box(0,h+.1,0,10.4,.2,12.4,cream);
-  const back=church?0xdbc4b1:green;
-  for(const sign of [-1,1])box(sign*3.06,h/2,6.1,4.28,h,.2,back);
-  box(0,(h+2.6)/2,6.1,1.84,h-2.6,.2,back);
-  for(const side of [-1,1]){
-    box(side*5.15,h/2,0,.3,h,12,church?0xf1dfc5:0x955743);
-    for(let i=-5;i<=5;i++){
-      box(side*4.96,.54,i,.11,1.08,.96,oak);
-      box(side*4.89,.56,i,.06,.83,.75,dark);
+  // Extend the room itself to the rear facade. Furnishings stay metre-sized.
+  const depth=church||!door?12:door.back/door.length;
+  const rear=6-depth,center=6-depth*.5;
+  if(!church)g.bounds={maxX:4.64,far:rear+.41};
+  if(!cathedral){
+    for(let i=-10;i<=10;i++){
+      box(i*.49,-.064,center,.491,.128,depth,i%2?0x915637:0xa66642);
+      for(let j=1;3.6*j+i%2<depth;j++)box(i*.49,.001,6-3.6*j-i%2,.483,.003,.012,dark);
     }
-    box(side*4.92,1.14,0,.17,.12,12,brass);
-    for(const z of [-4.5,-1.5,1.5,4.5]){
-      if(church||side>0)box(side*4.87,h/2,z,.25,h,.25,dark);
-      if(side===1)box(0,h-.08,z,10,.18,.21,oak);
-      const x=side*(church?3.35:2.84),y=church?4.32:2.56;
-      g.rod([x,y,z],[x,h,z],.016,brass);
-      g.rod([x,y,z],[x,y+.25,z],.29,brass,14,.073);
-      box(x,y-.05,z,.28,.12,.28,cream,1);
-      g.point(x,y-.14,z,0xffbb65,.24,1.12);
-      g.glow(x,y-.18,z,0xffa442,2.75,.19);
-      if(church){
-        box(side*4.94,3.41,z+1.42,.08,3.54,1.91,iron);
-        g.panel(side*4.86,3.42,z+1.42,1.72,3.31,9,-side,1.28);
+    box(0,h+.1,center,10.4,.2,depth,cream);
+    for(const side of [-1,1]){
+      box(side*5.15,h/2,center,.3,h,depth,church?0xf1dfc5:0x955743);
+      for(let i=Math.ceil(rear+.5);i<=5;i++){
+        box(side*4.96,.54,i,.11,1.08,.96,oak);
+        box(side*4.89,.56,i,.06,.83,.75,dark);
+      }
+      box(side*4.92,1.14,center,.17,.12,depth,brass);
+      for(let z=4.5;z>rear+.5;z-=3){
+        if(church||side>0)box(side*4.87,h/2,z,.25,h,.25,dark);
+        if(side===1)box(0,h-.08,z,10,.18,.21,oak);
+        const x=side*(church?3.35:2.84),y=church?4.32:2.56;
+        g.rod([x,y,z],[x,h,z],.016,brass);
+        g.rod([x,y,z],[x,y+.25,z],.29,brass,14,.073);
+        box(x,y-.05,z,.28,.12,.28,cream,1);
+        g.point(x,y-.14,z,0xffbb65,.24,1.12);
+        g.glow(x,y-.18,z,0xffa442,2.75,.19);
+        if(church){
+          box(side*4.94,3.41,z+1.42,.08,3.54,1.91,iron);
+          g.panel(side*4.86,3.42,z+1.42,1.72,3.31,9,-side,1.28);
 
+        }
       }
     }
+    // A sealed sill, reveal and transom meet the outside wall at the glass.
+    for(let i=-3;i<=3;i++)box(i*1.65,h/2,rear+.065,.087,h,.132,dark);
+    box(0,.29,rear+.076,10,.58,.18,walnut);
+    box(0,.57,rear+.15,10,.083,.37,oak);
+    box(0,.607,rear+.31,10,.026,.038,brass);
+    box(0,h-.189,rear+.071,10,.38,.18,walnut);
+    box(0,h-.72,rear+.086,10,.074,.133,oak);
   }
-  // Deep window returns shield the rear of a solid city block.
-  for(const side of [-1,1])box(4.96*side,h/2,-10,.14,h,8,walnut);
-  box(0,h+.06,-10,10,.12,8,cream);
-  for(let i=-3;i<=3;i++)box(i*1.66,h/2,-5.96,.087,h,.105,dark);
-  for(const y of [.12,h-.14,h-.72])box(0,y,-5.96,10,.1,.12,oak);
   function rug(x,z,w,d){
     box(x,.009,z,w,.012,d,red);
     box(x,.017,z,w-.14,.007,d-.14,brass);
@@ -570,7 +576,7 @@ export function furnishRoom(id,kind=id===5?'church':id===4?'cafe':'home',assets)
       }
       greenery(t=>[side*(1.49+2.83*t),2.89-.49*Math.sin(Math.PI*t),-5.72],25);
       for(let i=0;i<4;i++){
-        const z=-1.55+i*1.63;
+        const z=-1.79+i*1.28;
         benchSeat(side*2.7,z,2.86,oak);
         for(const end of [-1,1]){
           const u=side*2.7+end*1.41;
@@ -594,54 +600,122 @@ export function furnishRoom(id,kind=id===5?'church':id===4?'cafe':'home',assets)
     box(0,.842,-3.765,.307,.075,.039,wax,1);
   }
 
-  // Furnish the entry wall as well as the view from the threshold.
-  wreath(0,church?3.02:3.07,5.7,.29);
+  // The nave has its own metre-scale plan. Seats and props retain the
+  // same dimensions as elsewhere in town, even in the high vaulted bays.
+  function cathedralHall(){
+    g.bounds={maxX:8.58,far:-25.56};
+    box(0,-.077,-10,18.3,.15,32.1,0xb7a392);
+    for(let i=-8;i<=8;i++)box(i,.001,-10,.017,.003,32,0x615046);
+    for(let i=-26;i<=6;i++)box(0,.001,i,18,.003,.016,0x746154);
+    rug(0,-9,2.64,29.87);
+    for(const s of [-1,1]){
+      box(s*9.16,4.1,-10,.32,8.2,32.4,cream);
+      box(s*7,7.48,-10,4,.29,32,walnut);
+      box(s*8.95,.61,-10,.22,1.22,32,walnut);
+      box(s*8.84,1.26,-10,.14,.09,32,brass);
+      for(let i=0;i<8;i++){
+        const z=3.97-i*4;
+        g.panel(s*8.96,4.24,z,2.14,5.18,9,-s,1.32);
+        for(const side of [-1,1])box(s*8.86,4.15,z+side*1.15,.24,5.6,.19,oak);
+        box(s*8.85,1.58,z,.34,.18,2.6,brass);
+        g.glow(s*8.55,3.76,z,0x93caff,4.6,.18);
+        const x=s*5.36;
+        g.post(x,z,.42,7);
+        round(x,0,z,.43,.46,walnut);
+        round(x,.46,z,.29,5.05,0xecd1af);
+        for(const y of [.47,.69,5.1,5.36])round(x,y,z,.36,.12,brass);
+        for(let k=0;k<12;k++){
+          const a=k*Math.PI/24,b=(k+1)*Math.PI/24;
+          const arch=t=>[x*Math.cos(t),5.43+5.47*Math.sin(t),z];
+          rod(arch(a),arch(b),.167,walnut);
+          const low=t=>[s*8.8,4.92+2.1*Math.sin(t),z+1.15*Math.cos(t)];
+          rod(low(a),low(b),.096,brass);
+          const rib=t=>[x,5.31+1.76*Math.sin(t),z+2*Math.cos(t)];
+          rod(rib(a),rib(b),.144,oak);
+          rod(rib(Math.PI-a),rib(Math.PI-b),.144,oak);
+        }
+        box(x,7.21,z,.54,.57,4.04,walnut);
+        box(x,7.02,z,.58,.085,4.05,brass);
+        if(i%2===0)wreath(x-s*.29,2.54,z+.18,.4);
+      }
+      for(let i=0;i<8;i++){
+        const z=2.13-i*2.84-(i>=4?1.27:0);
+        benchSeat(s*3.07,z,3.05,oak);
+        for(const end of [-1,1]){
+          box(s*3.07+end*1.5,.47,z,.128,.93,.81,walnut);
+          box(s*3.07+end*1.5,.96,z,.142,.048,.86,brass);
+        }
+        box(s*3.07,.63,z+.46,2.85,.062,.19,walnut);
+        for(let k=-1;k<=1;k++)box(s*3.07+k*.79,.78,z+.44,.25,.22,.065,k?green:red);
+      }
+      for(let j=0;j<12;j++){
+        const arch=t=>[s*5.4*Math.cos(t),5.44+5.63*Math.sin(t)];
+        const [a,b]=arch(j*Math.PI/24),[c,d]=arch((j+1)*Math.PI/24);
+        g.face([a,b,-26],[a,b,6],[c,d,6],[c,d,-26],j%2?0x846455:0x926b56,0,[-s*.45,-.6,0]);
+        rod([a,b,-26],[a,b,6],.042,brass);
+      }
+      for(let j=0;j<4;j++){
+        const x=s*(2.62+j*1.64);
+        g.panel(x,3.71,-25.85,1.34,5.74,9,0,1.26);
+        box(x-.74,3.82,-25.78,.134,6.69,.2,walnut);
+      }
+      greenery(t=>[s*(1.4+6.8*t),6.8-1.09*Math.sin(Math.PI*t),-25.36],52);
+      place('arm',3.72*s,0,-23.6,-s*.65,1.1);
+      for(let i=0;i<6;i++)candle(s*(1.85+i*.31),.32,-22.26,1.22+Math.abs(i-2.5)*.65);
+    }
+    for(const z of [2,-6,-14,-22]){
+      rod([0,10.86,z],[0,5.82,z],.043,brass);
+      for(let i=0;i<12;i++){
+        const p=j=>[1.37*Math.cos(j*tau/12),5.3,z+1.37*Math.sin(j*tau/12)];
+        rod(p(i),p(i+1),.057,brass);
+        if(i%3===0)rod([0,6.37,z],p(i),.026,brass);
+        const [x,y,v]=p(i);
+        candle(x,y,v,.95);
+      }
+      star(g,0,4.94,z,.43);
+      g.glow(0,5.22,z,0xffbc64,6,.27);
+    }
+    box(0,5.6,-26.14,18.3,11.2,.28,0x814b40);
+    g.panel(0,8.24,-25.84,4.48,4.48,10,0,1.36);
+    box(0,.15,-23.67,10.37,.31,4.55,oak);
+    box(0,.79,-22.94,3.02,1.04,1.14,walnut);
+    box(0,1.34,-22.94,3.26,.11,1.33,cream);
+    for(const x of [-1.26,-.98,.98,1.26])candle(x,1.41,-22.94,1.12);
+    box(0,3.42,-25.47,.17,4.83,.2,brass,1);
+    box(0,4.31,-25.47,2.33,.17,.2,brass,1);
+    g.block(0,-23.67,10.37,4.55,1.42);
+  }
+
+  // The street facade is also the inside face. Keep the view through the
+  // entrance clear and hang the decorations from the first ceiling beam.
   if(church){
-    g.panel(0,4.69,5.85,2.58,2.58,10,0,1.09);
+    g.panel(0,4.69,5.3,2.58,2.58,10,0,1.09);
+    const pipes=3.14;
     for(const side of [-1,1]){
       for(let j=0;j<12;j++){
-        const u=side*(1.68+.23*j),top=5.81-1.77*Math.sin(j*.241);
-        rod([u,1.63,5.74],[u,top,5.74],.097,brass,10);
-        box(u,top-.18,5.64,.135,.054,.015,walnut);
-        box(u,1.96,5.64,.11,.24,.017,walnut);
+        const u=side*(1.85+.23*j),top=5.81-1.77*Math.sin(j*.241);
+        rod([u,1.63,pipes],[u,top,pipes],.097,brass,10);
+        box(u,top-.18,pipes-.1,.135,.054,.015,walnut);
+        box(u,1.96,pipes-.1,.11,.24,.017,walnut);
       }
-      box(side*2.98,1.37,5.76,2.98,.61,.46,walnut);
-      box(side*2.98,1.68,5.71,3.04,.079,.61,brass);
-      g.block(side*2.98,5.78,3,.62,1.68);
+      box(side*3.14,1.37,pipes,2.98,.61,.46,walnut);
+      box(side*3.14,1.68,pipes-.05,3.04,.079,.61,brass);
+      g.block(side*3.14,pipes,3,.62,1.68);
     }
   }else{
-    // A coat rail, scarves, boot shelf and a warm entry lamp.
-    box(-2.84,1.92,5.86,2.77,.18,.16,walnut);
-    box(-2.84,.47,5.64,2.72,.086,.56,oak);
-    g.block(-2.84,5.64,2.72,.56,.51);
-    for(let i=0;i<4;i++){
-      const x=-3.86+i*.68;
-      box(x,1.91,5.71,.06,.082,.18,brass);
-      if(i!==2){
-        const cloth=[green,red,cream,slate][i];
-        box(x,1.39,5.66,.283,.97,.098,cloth);
-        for(let k=0;k<3;k++)box(x,1.02+.073*k,5.602,.285,.033,.024,cream);
-        box(x+.079,1.52,5.54,.147,.73,.1,cloth);
+    for(const side of [-1,1]){
+      const x=side*3.13;
+      box(x,.64,4.9,2.14,.088,.41,oak);
+      for(const sign of [-1,1]){
+        box(x+sign*.93,.3,4.9,.08,.6,.33,walnut);
+        candle(x+sign*.75,.69,4.9,.86);
       }
-      for(const side of [-1,1]){
-        const u=x+side*.109;
-        box(u,.128,5.58,.186,.197,.38,walnut);
-        box(u,.276,5.67,.18,.27,.19,dark);
-        box(u,.39,5.67,.186,.056,.203,cream);
-      }
+      parcel(x,4.9,.37,side>0?red:green);
+      g.block(x,4.9,2.14,.41,.68);
     }
-    for(const x of [-4, -1.67])box(x,.234,5.66,.086,.47,.48,dark);
-    box(2.91,1.05,5.87,2.12,.12,.23,walnut);
-    g.panel(2.91,1.97,5.84,-1.01,1.52,15,0,.94);
-    for(const x of [2.1,3.74])candle(x,1.12,5.78,.85);
   }
-  for(const side of [-1,1]){
-    box(side*.99,1.37,5.84,.14,2.74,.22,walnut);
-    box(side*2.96,1.1,5.89,3.82,.071,.14,brass);
-    box(side*2.96,.53,5.95,3.82,1.06,.09,walnut);
-  }
-  box(0,2.67,5.84,2.26,.17,.27,walnut);
-  if(church){
+  if(cathedral)cathedralHall();
+  else if(church){
     rug(0,0,1.82,11.7);
     for(const side of [-1,1]){
       for(let j=0;j<12;j++){
@@ -669,20 +743,36 @@ export function furnishRoom(id,kind=id===5?'church':id===4?'cafe':'home',assets)
     if(cafe)lounge();
     else if(kind==='home')apartment();
     else shop();
+    // Keep the central aisle clear between the counter and the back window.
+    const bays=Math.min(5,Math.floor((depth-12)/4));
+    for(let i=0;i<bays;i++){
+      const z=-6-(i+.5)*(depth-12)/bays;
+      for(const s of [-1,1]){
+        const x=s*2.86;
+        rug(x,z,2.86,3.31);
+        if(furniture[kind].includes('dining'))diningTable(x,z);
+        else coffeeTable(x,z);
+        const chair=furniture[kind].includes('chair')?'chair':'arm';
+        if(kind==='gifts')readingSeat('settee',x,z+1.18);
+        else for(const dir of [-1,1])readingSeat(chair,x,z+dir*1.18,dir<0?Math.PI:0);
+        if(kind==='flowers')bouquet(x,.84,z,5);
+        if(i%2===0)g.panel(s*4.85,2.05,z,1.35,1.68,15,-s,.86);
+      }
+    }
     for(const sign of [-1,1]){
       for(let j=0;j<9;j++){
         const u=sign*(4.91-j*.116);
-        rod([u,.08,-5.72],[u,3.3,-5.72],.084,j%2?red:0x782d40,7,.078);
+        rod([u,.08,rear+.28],[u,3.3,rear+.28],.084,j%2?red:0x782d40,7,.078);
       }
-      box(sign*4.45,1.38,-5.61,1.14,.109,.052,brass);
+      box(sign*4.45,1.38,rear+.39,1.14,.109,.052,brass);
     }
-    greenery(t=>[(t-.5)*9.25,3.19-.38*Math.abs(Math.sin(t*3*Math.PI)),-5.64],87);
+    greenery(t=>[(t-.5)*9.25,3.19-.38*Math.abs(Math.sin(t*3*Math.PI)),rear+.36],87);
     for(const u of [-3,-1.53,0,1.53,3]){
       const y=2.36+.18*Math.cos(3*u);
-      box(u,(y+3.21)/2,-5.57,.011,3.21-y,.011,brass);
-      star(g,u,y,-5.57,.166);
+      box(u,(y+3.21)/2,rear+.43,.011,3.21-y,.011,brass);
+      star(g,u,y,rear+.43,.166);
     }
-    const x=cafe?-4:kind==='home'?3.61:kind==='inn'?3.59:kind==='tea'?3.64:0,z=kind==='inn'?3.22:-4.51;
+    const x=cafe?-4:kind==='home'?3.61:kind==='inn'?3.59:kind==='tea'?3.64:0,z=kind==='inn'?3.22:rear+1.49;
     g.post(x,z,.86,2.96);
     box(x,.33,z,.33,.66,.33,oak);
     for(let i=0;i<6;i++)g.rod([x,.42+i*.36,z],[x,1.51+i*.31,z],.95-i*.125,green,16,.03);
@@ -710,7 +800,8 @@ export function furnishRoom(id,kind=id===5?'church':id===4?'cafe':'home',assets)
   shade.fillStyle='#fff';
   shade.fillRect(0,size/2,size,size/2);
   shade.beginPath();shade.rect(0,size/2,size,size/2);shade.clip();
-  shade.setTransform(size/10,0,0,size/24,size/2,size*.75);
+  if(cathedral)shade.setTransform(size/18,0,0,size/64,size/2,size*(.75+10/64));
+  else shade.setTransform(size/10,0,0,size/(depth*2),size/2,size*(.75-center/(depth*2)));
   for(const [l,k,r,f] of g.obstacles){
     shade.save();
     shade.translate((l+r)/2,(k+f)/2);

@@ -1,3 +1,4 @@
+import starRelay from './relay.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import http from 'node:http';
@@ -281,4 +282,68 @@ test('chat uses the server identity, limits spam and stays in the current room',
   a.post({type:'chat',text:'❄'.repeat(130)});
   await until(()=>b.chat.text.length===100);
   assert.equal(c.chat,undefined);
+});
+
+test('relay shares all 18 stops, checks throws, and restarts only after the fireworks',async t=>{
+  const {player,advance}=await town(t);
+  const a=await player(0,0),b=await player(0,0),other=await player(0,0,1,2);
+  const rules=starRelay();
+  const current=()=>a.relay.state;
+  const count=state=>state.progress.reduce((a,b)=>a+b,0)+state.chord;
+  const post=(p,id)=>p.post({type:'relay',id});
+  const check=async(p,n)=>{
+    // Join after preceding requests have been processed on this same socket.
+    p.chat=null;
+    p.post({type:'chat',text:'checkpoint'});
+    await until(()=>p.chat);
+    assert.equal(count(p.relay.state),n);
+  };
+  post(a,'star:0:0');
+  await check(a,0);
+  for(let n=0;n<18;n++){
+    const p=n%2?b:a,peer=p===a?b:a;
+    advance(1600);
+    const active=rules.next(current()).filter(g=>g.active!==false);
+    const goal=active[n%active.length];
+    const {id,x,z,hit}=goal;
+    p.move(x,z+(hit?4:0));
+    if(hit){
+      if(n===3||n===16){
+        post(p,id);
+        await check(p,n);
+      }
+      const shoot=async vz=>{
+        peer.snow=null;
+        p.post({type:'snow',x,y:1.52,z:z+4,vx:0,vy:2.1,vz});
+        await until(()=>peer.snow);
+        advance(280);
+      };
+      if(n===4){
+        await shoot(14);
+        post(p,id);
+        await check(p,n);
+        advance(850);
+      }
+      await shoot(-14);
+    }
+    post(p,id);post(p,id);
+    await until(()=>count(current())===n+1&&count(b.relay.state)===n+1);
+    if(n===7){
+      const late=await player(0,0);
+      assert.deepEqual(late.relay.state,current());
+      late.close();
+    }
+  }
+  assert.equal(count(other.relay.state),0);
+  assert.equal(current().leaders.length,2);
+  assert.equal(current().leaders.reduce((a,p)=>a+p.points,0),27);
+  const best=current().finish-current().start;
+  assert.ok(best>0);
+  advance(29999);
+  await check(a,18);
+  advance(1);
+  await until(()=>current().round===2&&b.relay.state.round===2);
+  assert.equal(count(current()),0);
+  assert.equal(current().best,best);
+  assert.equal(other.relay.state.round,1);
 });

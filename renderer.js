@@ -69,7 +69,7 @@ function renderer(canvas) {
       return vec2(dot(v,vec2(n.y,-n.x)),dot(v,n));
     }
     vec2 groundUv(vec2 p){
-      return mix(p/320.+vec2(.5,.69),p/512.+.5,expanded);
+      return mix(p/320.+vec2(.5,.69),p/576.+.5,expanded);
     }
     vec4 project(vec3 q) {
       return vec4(q.xy*zoom, q.z*1.0007503-.24009, q.z);
@@ -141,13 +141,26 @@ function renderer(canvas) {
     attribute vec3 tint;
     attribute vec3 tex;
     uniform float attributeScale;
+    uniform float slideDoor;
+    varying float doorLeaf;
     varying vec3 world, col, N, tile;
     void main(){
       world=pos;
       col=tint*attributeScale;
       tile=tex*attributeScale;
+      doorLeaf=0.;
       N=normal;
-      vec3 point=roomScale.x>0.?placed(pos):pos;
+      if(abs(tile.x)>1.01 && tile.z>=0. && tile.z<3.5){
+        float dir=sign(tile.x);
+        tile.x-=dir*2.;
+        vec2 p=fromDoor(pos.xz);
+        if(slideDoor>0. && abs(p.x)<1.7 && abs(p.y)<.7){
+          doorLeaf=1.;
+          vec2 n=doorway.zw;
+          world.xz+=vec2(n.y,-n.x)*dir*slideDoor+n*min(.38,slideDoor*.85);
+        }
+      }
+      vec3 point=roomScale.x>0.?placed(pos):world;
       gl_Position=project(view*(point-eye));
     }
   `;
@@ -200,6 +213,15 @@ function renderer(canvas) {
     uniform float ambient;
     uniform float interior;
     uniform float shellDepth;
+    uniform vec2 opening;
+    uniform vec4 pane0,pane1,pane2,pane3;
+    bool windowAt(vec4 bounds,vec2 p){
+      return p.x>bounds.x && p.x<bounds.y && p.y>bounds.z && p.y<bounds.w;
+    }
+    uniform float cathedral;
+    uniform float porch;
+    uniform float floorDepth;
+    varying float doorLeaf;
     varying vec3 world, col, N, tile;
     uniform float curb;
     // Evaluate prints in metres. A shoe would span just one texel on the light map.
@@ -326,11 +348,41 @@ function renderer(canvas) {
       vec3 c;
       if(shellDepth>0.){
         vec2 p=fromDoor(world.xz);
-        // Cut a real opening in the solid building and clear the sightline
-        // behind its back window. Both meshes write to the same depth buffer.
-        if(p.y<.04 && p.y> -shellDepth && abs(p.x)<4.94*abs(roomScale.x) && world.y<3.55){
-          if(p.y< -1.28 || (abs(p.x)<.925 && world.y<2.61) || world.y<.015)discard;
+        if(doorLeaf>.5){
+          // The transparent pass draws the existing glass and the lit cells
+          // of the timber atlas. Keep its opaque mullions, handles and rails.
+          if(kind>2.5)discard;
+          if(kind>1.5 && tile.y<.621 && texture2D(signs,tile.xy).g>.46)discard;
+        }else{
+          float u=abs(p.x);
+          if(porch>0.){
+            // Tower projects 2.49 m beyond the nave. Retain the front
+            // stonework on both sides of its existing entrance.
+            if(p.y<.04 && p.y> -porch && world.y<7.+cathedral*4.6){
+              if(p.y> -1.28 && u<opening.x && world.y<opening.y)discard;
+              if(p.y< -2.51 && u<4.94+4.18*cathedral)discard;
+              if(u<2.53 && (p.y<-.65 || world.y<.015))discard;
+            }
+          }else if(p.y<.04 && p.y> -shellDepth && u<4.99*abs(roomScale.x)){
+            if(p.y> -1.28 && u<opening.x && world.y<opening.y)discard;
+            if(world.y<3.55){
+              if(p.y< -floorDepth+.26){
+                if(u<4.94*abs(roomScale.x) && world.y>.55 && world.y<3.19)discard;
+                if(p.y> -floorDepth && world.y<.015)discard;
+              }else if(p.y< -1.28 || world.y<.015)discard;
+              vec2 h=vec2(p.x,world.y);
+              // Only remove the flat backing. Preserve projecting trim.
+              if(p.y> -1.28 && (p.y<-.398 || kind==3.)){
+                if(windowAt(pane0,h)||windowAt(pane1,h)||windowAt(pane2,h)||windowAt(pane3,h))discard;
+              }
+            }
+          }
         }
+      }
+      if(interior>0.){
+        if(porch>0. && world.z>3.51 && abs(world.x)>2.54)discard;
+        if(world.z>5.58 && world.y<.04)discard;
+        if(porch==0. && world.z<6.-floorDepth+.005 && world.y>3.5)discard;
       }
       if(interior>0. && kind< -6.5){
         c=texture2D(mirrorImage,tile.xy).rgb;
@@ -386,7 +438,7 @@ function renderer(canvas) {
           // The reflected visitor writes zero alpha. Keep shop lighting
           // visible around the face without washing out the eyes.
           float person=(1.-image.a)*amount*(1.-smoothstep(1.8,5.,dist));
-          c=mix(c,reflection,mix(.14+.38*incidence+.33*amount,.92,person));
+          c=mix(c,reflection,mix(.052+.31*incidence+.068*amount,.58,person));
         }
       } else if(kind>.5){
         c=col;
@@ -406,8 +458,11 @@ function renderer(canvas) {
           vec2 p=world.xz;
           vec2 lamp=vec2(abs(p.x)-(interior>4.5?3.35:2.84),mod(p.y,3.)-1.5);
           float warmth=.40/(1.+dot(lamp,lamp)*.59);
-          float windowLight=1.-smoothstep(-6.,-1.2,p.y);
-          float rim=1.-smoothstep(.0,.75,min(5.-abs(p.x),6.-abs(p.y)));
+          float windowLight=1.-smoothstep(0.,4.8,p.y+floorDepth-6.);
+          vec2 roomHalf=vec2(5.+4.*cathedral,floorDepth*.5);
+          vec2 centered=p+vec2(0.,roomHalf.y-6.);
+          vec2 wall=roomHalf-abs(centered);
+          float rim=1.-smoothstep(.0,.75,min(wall.x,wall.y));
           float shade=.77+.17*N.y+.065*N.z+.055*N.x;
           float ao=(1.-.16*rim)*(.82+.18*smoothstep(.0,.43,world.y));
           vec3 light=vec3(1.06,.94,.86)+vec3(1.,.68,.34)*warmth;
@@ -417,12 +472,12 @@ function renderer(canvas) {
             light+=vec3(1.,.45,.12)*(1.02+.096*sin(seconds*6.)+.07*sin(seconds*13.))/(.81+dot(fire,fire));
           }
           if(interior>4.5){
-            vec3 altar=world-vec3(0.,1.95,-4.1);
+            vec3 altar=world-vec3(0.,1.95,-4.1-20.*cathedral);
             light+=vec3(1.,.67,.3)*.87/(1.+dot(altar,altar)*.53);
           }
           vec2 uv=abs(N.y)>.6?world.xz:vec2(world.x*N.z-world.z*N.x,world.y);
           vec3 grainTex=texture2D(grain,uv*vec2(.64,.063)).rgb-.5;
-          if(world.y<.07&&N.y>.6)ao*=texture2D(bounce,vec2(.5,.75)+p/vec2(10.,24.)).r;
+          if(world.y<.07&&N.y>.6)ao*=texture2D(bounce,vec2(.5,.75)+centered/(roomHalf*vec2(2.,4.))).r;
           if(kind< -6.5){
             vec3 normal=normalize(N);
             float key=max(0.,dot(normal,normalize(vec3(-.4,.87,.27))));
@@ -432,6 +487,52 @@ function renderer(canvas) {
         }
       }else c=snowAir(c,d/max(dist,.001),dist,absorb);
       gl_FragColor=vec4(c,1.);
+    }
+  `);
+  // Thin, parallel panes. After refraction at the second interface the
+  // outgoing ray is parallel to the first, with a small lateral offset.
+  const glass=program(globals+`
+    attribute vec4 pos;
+    uniform float slideDoor;
+    varying vec3 point;
+    void main(){
+      vec2 n=doorway.zw;
+      float slide=pos.w*slideDoor;
+      vec2 xz=doorway.xy+vec2(n.y,-n.x)*(pos.x+slide)+n*(pos.z+min(.38,abs(slide)*.85));
+      point=vec3(xz.x,pos.y,xz.y);
+      gl_Position=project(view*(point-eye));
+    }
+  `,globals+`
+    uniform sampler2D sceneDepth,currentFrame,mirrorImage;
+    uniform vec4 mirror;
+    uniform vec2 pixel;
+    uniform bool checkDepth;
+    varying vec3 point;
+    void main(){
+      vec2 uv=gl_FragCoord.xy*pixel;
+      if(checkDepth && gl_FragCoord.z>texture2D(sceneDepth,uv).r)discard;
+      vec3 ray=normalize(point-eye);
+      vec3 n=vec3(doorway.z,0.,doorway.w);
+      n=faceforward(n,ray,n);
+      float facing=clamp(-dot(ray,n),0.,1.);
+      const float ior=1.50;
+      float base=(ior-1.)/(ior+1.);
+      float fresnel=base*base+(1.-base*base)*pow(1.-facing,5.);
+      float offset=abs(dot(mirror.xyz,vec3(point.xz,1.)));
+      float weight=mirror.w*abs(dot(n.xz,mirror.xy))*(1.-smoothstep(.14,.48,offset));
+      vec4 reflected=texture2D(mirrorImage,uv);
+      vec3 light=mix(vec3(.48,.64,.79),reflected.rgb,weight);
+      float opacity=min(.72,2.*fresnel/(1.+fresnel)+.029);
+      opacity=mix(opacity,.36,weight*(1.-reflected.a));
+      if(checkDepth){
+        vec3 transmitted=refract(ray,n,1./ior);
+        vec3 delta=.008*(transmitted/max(.1,-dot(transmitted,n))-ray/max(.18,facing));
+        vec3 q=view*(point-eye+delta);
+        vec2 sampleUV=uv+clamp(q.xy*zoom/q.z*.5+.5-uv,-pixel*2.,pixel*2.);
+        if(texture2D(sceneDepth,sampleUV).r<gl_FragCoord.z)sampleUV=uv;
+        vec3 behind=texture2D(currentFrame,sampleUV).rgb*vec3(.972,.996,1.);
+        gl_FragColor=vec4(mix(behind,light,opacity),1.);
+      }else gl_FragColor=vec4(light,opacity);
     }
   `);
   const sparks = program(globals+`
@@ -844,9 +945,23 @@ function renderer(canvas) {
     gl.generateMipmap(gl.TEXTURE_2D);
   }
   let world,lights,flakes,ground,settings,room;
-  function prepareRoom(model){
+  function glazing(d){
+    const data=[];
+    function quad(l,r,b,t,v,dir=0){
+      data.push(l,b,v,dir,r,b,v,dir,r,t,v,dir,l,b,v,dir,r,t,v,dir,l,t,v,dir);
+    }
+    if(!d.hall)quad(-4.94*d.width,4.94*d.width,.55,3.19,-d.back+.04);
+    for(const rect of d.windows)quad(...rect);
+    for(const dir of [-1,1]){
+      const edge=dir*(d.span*.5-(d.glass?.06:0));
+      quad(Math.min(0,edge),Math.max(0,edge),d.glass?.13:d.top-d.height*.49,d.glass?2.51:d.top,-d.recess,dir);
+    }
+    return buffer(new Float32Array(data),{pos:4});
+  }
+  function prepareRoom(model,door){
     if(room){
       gl.deleteBuffer(room.mesh.b);
+      gl.deleteBuffer(room.glass.b);
       gl.deleteBuffer(room.lights.b);
       if(room.art)gl.deleteTexture(room.art);
       if(room.decor)gl.deleteTexture(room.decor);
@@ -854,6 +969,7 @@ function renderer(canvas) {
     }
     if(model){
       room={
+        glass:glazing(door),
         decor:model.decor?texture(model.decor,5):null,
         type:model.type,
         mesh:buffer(model.data.array(),moving.layout),
@@ -902,14 +1018,34 @@ function renderer(canvas) {
     if(s.doorway&&d)gl.uniform4f(s.doorway,d.x,d.z,d.nx,d.nz);
     if(s.roomScale){
       const furniture=d&&(buf===room?.mesh||buf===room?.lights);
-      gl.uniform2f(s.roomScale,d?(furniture?d.width:-d.width):0,d?.length||1);
+      if(s===snow&&d)gl.uniform2f(s.roomScale,d.kind==='church'?-1.8:-d.width,d.hall?(d.kind==='church'?32/12:1):d.back/12);
+      else gl.uniform2f(s.roomScale,d?(furniture?d.width:-d.width):0,d?.length||1);
     }
-    if(s===mesh||s===reflected)gl.uniform4fv(s.mirror,mirror);
+    if(s.mirror)gl.uniform4fv(s.mirror,mirror);
+    if(s===glass){
+      gl.uniform1i(s.currentFrame,filter?6:0);
+      gl.uniform1i(s.sceneDepth,filter?8:0);
+      gl.uniform1i(s.checkDepth,filter?1:0);
+      gl.uniform1i(s.mirrorImage,5);
+      gl.uniform1f(s.slideDoor,camera.doorSlide);
+    }
     if(s===reflected)gl.uniform1f(s.backdropAlpha,buf===selfMesh?0:1);
     if(s===mesh){
       gl.uniform1i(s.mirrorImage,5);
       gl.uniform1f(s.interior,buf===room?.mesh?room.type:0);
-      gl.uniform1f(s.shellDepth,d&&buf===world?d.depth+1.22:0);
+      gl.uniform1f(s.cathedral,d?.kind==='church'?1:0);
+      gl.uniform1f(s.porch,d?.kind==='church'?32.5:d?.kind==='clock'?19:0);
+      gl.uniform1f(s.shellDepth,d&&buf===world?d.back+.68:0);
+      const length=d?.hall?(d.kind==='church'?32:12):d?.back||12;
+      gl.uniform1f(s.floorDepth,buf===room?.mesh?length/d.length:length);
+      if(d&&buf===world){
+        gl.uniform2f(s.opening,d.span*.5,d.top);
+        for(let i=0;i<4;i++){
+          const [l,r,b,t]=d.windows[i]||[0,0,0,0];
+          gl.uniform4f(s['pane'+i],l,r,b,t);
+        }
+      }
+      gl.uniform1f(s.slideDoor,d&&buf===world?Math.max(.00001,camera.doorSlide):0);
     }
     if(s.portraits)gl.uniform1i(s.portraits,7);
     if(s.pixel)gl.uniform2f(s.pixel,1/canvas.width,1/canvas.height);
@@ -990,7 +1126,7 @@ function renderer(canvas) {
       gl.activeTexture(gl.TEXTURE2);gl.bindTexture(gl.TEXTURE_2D,ground);
       gl.activeTexture(gl.TEXTURE5);gl.bindTexture(gl.TEXTURE_2D,image);
     }
-    if(camera.building)mirror.fill(0);
+    if(camera.inside)mirror.fill(0);
     else if(pickWindow(camera)){
       const virtual={...camera},axis=mirror[0]?'x':'z',column=mirror[0]?0:6;
       virtual[axis]=-2*mirror[2]*(mirror[0]||mirror[1])-camera[axis];
@@ -1029,6 +1165,7 @@ function renderer(canvas) {
     gl.enable(gl.BLEND);
     gl.depthMask(false);
     gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);
+    if(camera.building&&room)draw(glass,room.glass,gl.TRIANGLES,camera,time);
     draw(snow,flakes,gl.POINTS,camera,time);
     gl.depthMask(true);
     gl.disable(gl.BLEND);

@@ -76,6 +76,7 @@
                 <span>进入全屏</span>
               </button>
             </div>
+            <label class="option">星灯接力 · 显示路线和星靶<input type="checkbox" id="showRelay" checked></label>
             <div class="option"><span id="quality-label">画质</span>
               <div class="choices" role="radiogroup" aria-labelledby="quality-label">
                 <label><input type="radio" name="quality" value="0.72"><span>流畅</span></label>
@@ -175,6 +176,7 @@
       <canvas id="atlas" width="920" height="920" aria-label="街区地图，北方在上"></canvas>
       <p>金色箭头是你　·　蓝点是朋友　·　松开 Tab 收起</p>
     </aside>
+    <aside id="starWalk" hidden><strong></strong><span></span></aside>
     <aside id="chat" aria-label="街区聊天">
       <button type="button" id="chatButton" aria-expanded="false" aria-controls="composer">聊天 <kbd>Enter</kbd></button>
       <div id="messages" role="log" aria-live="polite" aria-relevant="additions"></div>
@@ -203,6 +205,8 @@
   <script src="bells.js"></script>
   <script src="cocoa.js"></script>
   <script src="activities.js"></script>
+  <script src="relay.js"></script>
+  <script src="starwalk.js"></script>
   <script src="portraits.js"></script>
   <script src="character.js"></script>
   <script src="company.js"></script>

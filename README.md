@@ -2,7 +2,7 @@
 
 [在线漫步](https://yanshaoqwq.github.io/snowfall-eve/) · [火盆旁的长椅](https://yanshaoqwq.github.io/snowfall-eve/?walk=1&view=bench) · [铜铃合奏](https://yanshaoqwq.github.io/snowfall-eve/?walk=1&view=bells) · [热可可](https://yanshaoqwq.github.io/snowfall-eve/?walk=1&view=cocoa)
 
-在电脑或手机浏览器里逛雪镇、捧雪抛球，或和朋友一起敲铃、做热可可。整座小镇共用一张地图，约 412 × 394 米，六条街道串起市集、教堂、木屋和雪灯广场。
+在电脑或手机浏览器里逛雪镇、捧雪抛球，或和朋友一起敲铃、做热可可。整座小镇共用一张地图，约 412 × 464 米，六条街道串起市集、教堂、木屋和雪灯广场。
 
 GitHub Pages 点击「开始漫步」即加入同一个公共街区，最多同时 40 人，无需房号。位置、外观、昵称和约见地点对其他玩家可见。满员或断网时仍可单人漫步，浏览器会自动重试。
 
@@ -14,7 +14,17 @@ GitHub Pages 点击「开始漫步」即加入同一个公共街区，最多同�
 
 [北星书店](https://yanshaoqwq.github.io/snowfall-eve/?walk=1&view=books) · [冬青花店](https://yanshaoqwq.github.io/snowfall-eve/?walk=1&view=flowers) · [冬日面包房](https://yanshaoqwq.github.io/snowfall-eve/?walk=1&view=bakery)
 
-走近门灯，按 F 或点「开门」，继续往前走即可进屋。站在门边也能关门。走近座位按 F 坐下。地图上 95 栋建筑各有一处入口，其中 88 栋是店铺。同类店铺共用部分陈设。靠近 8 米时加载最近一间的家具和贴图，走远 10 米后释放。门的开关由每位玩家自己控制，玩家位置和座位使用街区坐标。
+走近门灯，按 F 或点「开门」，门扇打开后直接走过门槛。站在门边也能关门。走近座位按 F 坐下。
+
+地图上 119 栋建筑各有一处入口，其中 112 栋是店铺。同类店铺共用部分陈设。玻璃门沿原立面开合，门洞只保留原门扇和门框。玻璃采用轻微菲涅耳反射与折射，能从街上看到暖屋内饰。靠近正门或后窗 8 米内按需加载附近一间的家具和贴图，走远后释放。店内木地板铺到后窗，较深的店铺设有靠窗座位。门的开关由每位玩家自己控制，玩家位置和座位使用街区坐标。
+
+## 星灯接力
+
+从出生点附近的光环出发，沿钟塔、东街、港湾三条路线，独自探索或和同街区的玩家分头跑。按住 Tab 查看当前目标。每条路线共五站，第 2、5 站用雪球击中亮星，其他站穿过光环即可。最后在教堂广场依次击中三颗亮星，共 18 站。亮灯后有 30 秒烟花，随后新一轮自动开始。开启系统减少动态效果时不显示烟花。
+
+在设置中可以关闭接力显示和互动。公共街区的进度保留到房间清空或服务重启，断网时可以单人继续，重连后以公共进度为准。
+
+[星桥广场](https://yanshaoqwq.github.io/snowfall-eve/?walk=1&view=north) · [北街漫步](https://yanshaoqwq.github.io/snowfall-eve/?walk=1&view=promenade)
 
 ## 运行
 
