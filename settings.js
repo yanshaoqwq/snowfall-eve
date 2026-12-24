@@ -54,12 +54,37 @@ function createSettings({music,flash,resume,leave}){
     full.querySelector('span').textContent=active?'退出全屏':full.disabled?'不支持全屏':'进入全屏';
     full.setAttribute('aria-pressed',String(active));
   }
-  document.addEventListener('fullscreenchange',display);
+  const app=document.querySelector('#app');
+  const group=find('#qqGroup'),number=group.querySelector('strong'),copy=group.querySelector('span');
+  let copyTimer;
+  group.onclick=async()=>{
+    try{
+      await navigator.clipboard.writeText(number.textContent);
+      copy.textContent='已复制';
+    }catch{
+      const selection=window.getSelection();
+      selection.selectAllChildren(number);
+      copy.textContent='请手动复制';
+    }
+    clearTimeout(copyTimer);
+    copyTimer=setTimeout(()=>copy.textContent='复制',2400);
+  };
+  document.addEventListener('fullscreenchange',async()=>{
+    display();
+    // Request every key the browser can deliver, including short Escape presses.
+    if(!navigator.keyboard?.lock)return;
+    if(document.fullscreenElement!==app){navigator.keyboard.unlock();return}
+    try{
+      await navigator.keyboard.lock();
+    }catch{
+      if(document.fullscreenElement===app)flash('浏览器可能保留 Esc，可按 P 打开设置');
+    }
+  });
   full.onclick=async()=>{
     try{
       if(document.fullscreenElement)await document.exitFullscreen();
       else{
-        await document.querySelector('#app').requestFullscreen();
+        await app.requestFullscreen();
         // The fullscreen element occupies the top layer above an existing modal.
         if(dialog.open){
           dialog.close();
@@ -90,10 +115,11 @@ function createSettings({music,flash,resume,leave}){
   dialog.addEventListener('keydown',event=>{
     event.stopPropagation();
     if(event.isComposing)return;
-    if(event.code==='Escape'){
+    const editing=event.target.matches('input[type=text],input:not([type]),select');
+    if(event.code==='Escape'||(!editing&&event.code==='KeyP')){
       event.preventDefault();
       if(!event.repeat)close();
-    }else if(!event.target.matches('input[type=text],input:not([type]),select')&&music.key(event)){
+    }else if(!editing&&music.key(event)){
       event.preventDefault();
       labels();
     }

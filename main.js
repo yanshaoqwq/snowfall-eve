@@ -7,8 +7,10 @@
   drawSnowEdge($('#snowEdge'));
   const avenueMap=scenes[1];
   const keys=new Set();
-  const camera={x:0,y:1.62,z:0,yaw:0,pitch:0,sway:0,bob:0};
+  const camera={x:0,y:1.62,z:0,yaw:0,pitch:0,bob:0};
   let pendingYaw=0,pendingPitch=0;
+  const reducedMotion=matchMedia('(prefers-reduced-motion: reduce)');
+  const motion=()=>reducedMotion.matches?0:settings.motion();
   let still=0,breathTime=0,breathStrength=0;
   function breathe(dt,travel){
     const seated=rest&&!rest.leaving&&rest.progress===1;
@@ -21,7 +23,7 @@
     // A shorter inhale, a slow release, and a small pause at the bottom.
     const cycle=breathTime*(Math.PI*2/5.65)+.17*Math.sin(breathTime*.53);
     camera.breath=-Math.cos(cycle+.31*(1-Math.cos(cycle)))*breathStrength*
-      (seated?.022:.017)*settings.motion()/.4;
+      (seated?.014:.011)*motion();
   }
   let walking=false, slide, device, elapsed=0, dragging=false;
   let previous=0, tipTimer;
@@ -229,9 +231,12 @@
   }
   function sit(seat){
     releaseControls();
-    const {x,z,yaw,pitch}=camera;
+    const {x,z,yaw}=camera;
     const turn=Math.atan2(Math.sin(seat.yaw-yaw),Math.cos(seat.yaw-yaw));
-    rest={seat,x,z,yaw,pitch,turn,progress:0,leaving:false};
+    // Keep the existing view when it fits the seated head range.
+    const correction=Math.sign(turn)*Math.max(0,Math.abs(turn)-1.35);
+    rest={seat,x,z,yaw,turn:correction,progress:0,leaving:false,
+      duration:Math.max(.64,Math.abs(correction)*.6,Math.hypot(seat.x-x,seat.z-z)*.43)};
     camera.seat=seat.id;
     camera.seatYaw=seat.yaw;
     seatHint.hidden=true;
@@ -253,14 +258,13 @@
   function sitting(dt){
     settle(dt);
     const p=rest;
-    p.progress=Math.max(0,Math.min(1,p.progress+dt*(p.leaving?-3.4:1.85)));
+    p.progress=Math.max(0,Math.min(1,p.progress+dt*(p.leaving?-1.7:1/p.duration)));
     const t=p.progress*p.progress*(3-2*p.progress);
     camera.x=p.x+(p.seat.x-p.x)*t;
     camera.z=p.z+(p.seat.z-p.z)*t;
     camera.y=1.62-.29*t;
     if(!p.leaving&&p.turn!==null){
       camera.yaw=p.yaw+p.turn*t;
-      camera.pitch=p.pitch+(-.11-p.pitch)*t;
       if(t===1)p.turn=null;
     }
     if(p.leaving&&t===0)rest=null;
@@ -275,7 +279,7 @@
     camera.y=1.62;
     lift=velocity=0;
     foot=1;
-    pace=camera.sway=camera.bob=0;
+    pace=camera.bob=0;
     still=breathTime=breathStrength=camera.breath=0;
     device.stamp(camera.x,camera.z,0,0);
   }
@@ -300,7 +304,7 @@
     tipTimer=setTimeout(()=>tip.classList.remove('show'),3000);
   }
   function lock(){
-    if(touch||!walking||settings.isOpen()||document.pointerLockElement===canvas)return;
+    if(touch||!walking||settings.isOpen()||!composer.hidden||document.pointerLockElement===canvas)return;
     try{canvas.requestPointerLock?.()?.catch(()=>{});}catch{}
   }
   function enter(preview=false){
@@ -334,16 +338,15 @@
   }
   // Footfalls follow actual distance, so bobbing never pulls the player
   // forward or brakes them mid-stride. Ease input changes independently.
-  const slowWalk={speed:1.32,period:.76,sway:.024,rise:.025};
-  const walk={speed:2.6,period:.575,sway:.015,rise:.019};
-  const sprint={speed:6.7,period:.365,sway:.022,rise:.036};
+  const slowWalk={speed:1.32,period:.76,rise:.003};
+  const walk={speed:2.6,period:.575,rise:.0045};
+  const sprint={speed:6.7,period:.365,rise:.007};
   let stride=1,effort=0;
   function settle(dt){
     effort=0;
     pace=0;
     const decay=Math.exp(-dt*16);
     camera.bob*=decay;
-    camera.sway*=decay;
   }
   function move(dt){
     if(lift||velocity){
@@ -375,11 +378,11 @@
     effort+=dt;
     const strideLength=gait.period*(gait.speed*.55+speed*.45)*stride;
     const next=pace+moved/strideLength;
-    const phase=next*Math.PI,blend=1-Math.exp(-dt*29);
-    const weight=settings.motion()*Math.min(1,moved/(speed*dt));
-    camera.sway+=(-foot*gait.sway*Math.sin(phase)*weight-camera.sway)*blend;
-    const height=-gait.rise*Math.cos(2*phase);
-    camera.bob+=(height*weight-camera.bob)*blend;
+    // Keep footsteps audible without shifting the horizon sideways. Fade in
+    // over the first half-stride and avoid reinforcing the landing impulse.
+    const weight=motion()*Math.min(1,effort*3.5,moved/(speed*dt));
+    const height=-gait.rise*Math.cos(2*Math.PI*next);
+    camera.bob+=(height*weight-camera.bob)*(1-Math.exp(-dt*20));
     pace=next%1;
     if(next>=1){
       const force=(foot===1?1:.81)*(.88+Math.random()*.16)*Math.min(1,.52+effort*.52);
@@ -419,7 +422,10 @@
       camera.visibility=settings.visibility();
       pad.update({walking,scene:avenueMap.id,indoors:!!camera.inside,menu:settings.isOpen()||!composer.hidden,seated:!!rest&&!rest.leaving,game:activities.active()});
       studio.update(elapsed,settings.isOpen());
-      device.render(camera,elapsed,actors);
+      // Keep the full crouching pose for other players and the reflection.
+      // Most of the gathering motion comes from the hands in first person.
+      const eye=snow.scooping()?{...camera,y:1.62+(camera.y-1.62)*motion()*.35}:camera;
+      device.render(eye,elapsed,actors);
     }
     requestAnimationFrame(frame);
   }
@@ -446,14 +452,14 @@
     if(walking&&!e.isComposing&&(e.code==='Enter'||e.code==='NumpadEnter')){
       e.preventDefault();if(!e.repeat)toggleChat(true);return;
     }
-    if(e.code==='Escape'){e.preventDefault();if(!e.repeat)openSettings();return}
+    if(walking)e.preventDefault();
+    if(e.code==='Escape'||(walking&&e.code==='KeyP')){e.preventDefault();if(!e.repeat)openSettings();return}
     if(music.key(e))return;
     if(!walking){
       if(e.repeat)return;
       if(e.code==='Enter'&&document.activeElement.tagName!=='BUTTON')enter();
     }else{
-      if(e.code==='Tab'){e.preventDefault();map.show(true);return}
-      if(['KeyW','KeyA','KeyS','KeyD','ControlLeft','ControlRight','Space','KeyE','KeyQ','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.code))e.preventDefault();
+      if(e.code==='Tab'){map.show(true);return}
       if(e.repeat)return;
       if(rest&&['KeyF','Space','KeyW','KeyA','KeyS','KeyD','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.code)){
         if(!rest.leaving)rise();
@@ -491,7 +497,8 @@
   }
   function keyUp(e){
     keys.delete(e.code);
-    if(!walking||!composer.hidden)return;
+    if(!walking||!composer.hidden||settings.isOpen())return;
+    e.preventDefault?.();
     if(e.code==='Tab')map.show(false);
     if(activities.key(e.code,false))return;
     if(e.code==='KeyE'||e.code==='KeyQ')snow.input(e.code==='KeyE'?'gather':'throw',false);
@@ -501,51 +508,76 @@
   window.addEventListener('blur',releaseControls);
   window.addEventListener('pagehide',()=>{ambient.stop();company.clear()});
   window.addEventListener('pageshow',e=>{if(e.persisted&&walking)company.enter(avenueMap.id)});
+  let lockSettlesAt=0;
   document.addEventListener('pointerlockchange',()=>{
+    pendingYaw=pendingPitch=0;
+    dragging=false;
+    // Ignore cursor recentering when a menu hands control back to the game.
+    lockSettlesAt=document.pointerLockElement===canvas?performance.now()+50:0;
     if(!document.pointerLockElement&&walking&&composer.hidden&&!settings.isOpen())openSettings();
   });
   document.addEventListener('pointerlockerror',()=>{
     if(walking&&!settings.isOpen())flash('点击画面或按住鼠标拖动环视　 Esc 设置');
   });
-  canvas.oncontextmenu=e=>e.preventDefault();
+  // Cancel page gestures only on the play surface. Keep text selection,
+  // clipboard shortcuts and normal menu controls available elsewhere.
+  const playing=()=>walking&&composer.hidden&&!settings.isOpen();
+  for(const type of ['contextmenu','auxclick','dragstart','wheel']){
+    canvas.addEventListener(type,e=>{
+      if(playing()){e.preventDefault();e.stopPropagation()}
+    },{capture:true,passive:false});
+  }
+  canvas.addEventListener('pointerdown',e=>{
+    if(!playing()||e.pointerType!=='mouse'||e.button===0)return;
+    // Keep mouse events for overlapping buttons (gather + throw).
+    if(!document.pointerLockElement)canvas.setPointerCapture(e.pointerId);
+    e.stopPropagation();
+  });
+  canvas.addEventListener('pointercancel',e=>{
+    if(e.pointerType==='mouse')releaseControls();
+  });
   canvas.onmousedown=e=>{
-    if(!walking||settings.isOpen()||!composer.hidden)return;
-    if(!camera.inside&&e.button===2&&!rest&&!lift&&!velocity)snow.input('gather',true);
+    if(!playing())return;
+    e.preventDefault();e.stopPropagation();
+    if(e.button===2&&!camera.inside&&!rest&&!lift&&!velocity)snow.input('gather',true);
     if(e.button===0){
       if(document.pointerLockElement===canvas){if(!camera.inside)snow.input('throw',true)}
       else dragging=true;
     }
   };
   window.onmouseup=e=>{
-    if(!composer.hidden)return;
-    if(walking&&e.button===2)snow.input('gather',false);
-    if(walking&&e.button===0&&!dragging)snow.input('throw',false);
-    dragging=false;
+    if(!playing())return;
+    if(e.target===canvas)e.preventDefault();
+    if(e.button===2)snow.input('gather',false);
+    if(e.button===0){
+      if(!dragging)snow.input('throw',false);
+      dragging=false;
+    }
   };
   canvas.onclick=()=>{if(!composer.hidden)toggleChat(false);else{music.begin();lock()}};
   function turn(dx,dy,rate){
     if(!walking||settings.isOpen()||!composer.hidden||(rest&&(rest.turn!==null||rest.leaving)))return;
     const gain=settings.sensitivity()*rate;
-    // Limit the queued angle so a fast swipe cannot keep turning after release.
-    pendingYaw=Math.max(-.39,Math.min(.39,pendingYaw+dx*gain));
-    pendingPitch=Math.max(-.24,Math.min(.24,pendingPitch-dy*gain));
+    pendingYaw+=dx*gain;
+    pendingPitch-=dy*gain*.8;
   }
   function updateLook(dt){
     if(!pendingYaw&&!pendingPitch)return;
-    const blend=1-Math.exp(-dt*24);
-    const scale=Math.min(blend,dt/Math.hypot(pendingYaw/3.65,pendingPitch/2.55));
+    // Consume only input since the last frame. Drop excess movement on a
+    // hitch or a pointer-lock spike, never replay it after the hand stops.
+    const budget=Math.min(dt,1/30);
+    const scale=Math.min(1,budget/Math.hypot(pendingYaw/4.8,pendingPitch/3.2));
     camera.yaw+=pendingYaw*scale;
     camera.pitch=Math.min(1.08,Math.max(-1.29,camera.pitch+pendingPitch*scale));
     if(rest){
       const diff=camera.yaw-rest.seat.yaw;
       camera.yaw=rest.seat.yaw+Math.max(-1.49,Math.min(1.49,Math.atan2(Math.sin(diff),Math.cos(diff))));
     }
-    pendingYaw*=1-scale;
-    pendingPitch*=1-scale;
-    if(Math.abs(pendingYaw)+Math.abs(pendingPitch)<.00001)pendingYaw=pendingPitch=0;
+    pendingYaw=pendingPitch=0;
   }
   document.addEventListener('mousemove',e=>{
     if(!dragging&&document.pointerLockElement!==canvas)return;
+    if(e.timeStamp<lockSettlesAt)return;
     turn(e.movementX,e.movementY,.0016);
   });
   canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();leave();error('图形设备连接中断，请刷新页面。')});

@@ -277,4 +277,9 @@ kbd { font:12px system-ui; display:inline-block;padding:2px 6px; min-width:23px;
 .touch-layout #chatButton{min-height:40px}
 .touch-layout #chatButton kbd{display:none}
 .touch-layout:has(#composer:not([hidden])) #touchPad{visibility:hidden}
+#settings .settings-footer{flex-wrap:wrap;row-gap:7px}
+#settings #qqGroup{margin-right:auto;padding:7px 10px;font-size:13px;border:0;background:transparent;color:#204966}
+#qqGroup strong{user-select:all;-webkit-user-select:all;font-variant-numeric:tabular-nums;letter-spacing:.04em}
+#qqGroup span{font-size:12px;color:#22648b;text-decoration:underline;text-underline-offset:3px}
+@media(max-width:555px){#settings #qqGroup{width:100%;padding:4px}}
 @media(max-height:430px){#messages{max-height:22dvh}}

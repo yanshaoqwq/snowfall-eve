@@ -164,6 +164,7 @@ function renderer(canvas) {
   // The reflected scene uses the same world geometry but skips fine surface detail.
   const reflected=program(meshVertex,globals+weather+winterMaterial+snowMark+`
     uniform vec4 mirror;
+    uniform float backdropAlpha;
     uniform sampler2D signs, firLeaf, bounce;
     varying vec3 world, col, N, tile;
     void main(){
@@ -183,7 +184,7 @@ function renderer(canvas) {
         c*=signColor.rgb;
       }else if(tile.z<.5)c*=.64+.33*N.y+.12*N.x;
       vec3 d=world-eye;
-      gl_FragColor=vec4(snowAir(c,normalize(d),length(d),1.),1.);
+      gl_FragColor=vec4(snowAir(c,normalize(d),length(d),1.),backdropAlpha);
     }
   `);
   const mesh = program(meshVertex,globals+weather+winterMaterial+snowMark+`
@@ -380,9 +381,12 @@ function renderer(canvas) {
           vec3 tint=mix(haze*.87,haze*.18,smoothstep(.01,.52,ray.y));
           float offset=abs(dot(mirror.xyz,vec3(world.xz,1.)));
           float amount=mirror.w*abs(dot(N.xz,mirror.xy))*(1.-smoothstep(.12,.35,offset));
-          vec3 image=texture2D(mirrorImage,gl_FragCoord.xy*pixel).rgb;
-          vec3 reflection=mix(tint,image*vec3(.93,1.,1.06),amount);
-          c=mix(c,reflection,.14+.38*incidence+.33*amount);
+          vec4 image=texture2D(mirrorImage,gl_FragCoord.xy*pixel);
+          vec3 reflection=mix(tint,image.rgb*vec3(.93,1.,1.06),amount);
+          // The reflected visitor writes zero alpha. Keep shop lighting
+          // visible around the face without washing out the eyes.
+          float person=(1.-image.a)*amount*(1.-smoothstep(1.8,5.,dist));
+          c=mix(c,reflection,mix(.14+.38*incidence+.33*amount,.92,person));
         }
       } else if(kind>.5){
         c=col;
@@ -745,7 +749,7 @@ function renderer(canvas) {
   // to the same screen coordinates, even at an oblique viewing angle.
   const mirror=new Float32Array(4),frame=gl.createFramebuffer();
   const image=gl.createTexture(),depth=gl.createRenderbuffer();
-  const mirrorW=512,mirrorH=320;
+  let mirrorW=1,mirrorH=1;
   gl.activeTexture(gl.TEXTURE5);
   gl.bindTexture(gl.TEXTURE_2D,image);
   gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,mirrorW,mirrorH,0,gl.RGBA,gl.UNSIGNED_BYTE,null);
@@ -756,9 +760,26 @@ function renderer(canvas) {
   gl.bindFramebuffer(gl.FRAMEBUFFER,frame);
   gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,image,0);
   gl.framebufferRenderbuffer(gl.FRAMEBUFFER,gl.DEPTH_ATTACHMENT,gl.RENDERBUFFER,depth);
-  const canReflect=gl.checkFramebufferStatus(gl.FRAMEBUFFER)===gl.FRAMEBUFFER_COMPLETE;
+  let canReflect=gl.checkFramebufferStatus(gl.FRAMEBUFFER)===gl.FRAMEBUFFER_COMPLETE;
   gl.bindFramebuffer(gl.FRAMEBUFFER,null);
   let panes=[],reflecting=false;
+  function sizeMirror(width,height,camera){
+    // A bounded target for each display mode. Keep its size stable when
+    // walking between windows to avoid allocating textures mid-stride.
+    const maxPixels=camera.quality<1?280000:camera.touch?460800:921600;
+    const scale=Math.min(1,Math.sqrt(maxPixels/(width*height)));
+    const w=Math.max(1,Math.round(width*scale)),h=Math.max(1,Math.round(height*scale));
+    if(!canReflect||w===mirrorW&&h===mirrorH)return;
+    mirrorW=w;mirrorH=h;
+    gl.activeTexture(gl.TEXTURE5);
+    gl.bindTexture(gl.TEXTURE_2D,image);
+    gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,w,h,0,gl.RGBA,gl.UNSIGNED_BYTE,null);
+    gl.bindRenderbuffer(gl.RENDERBUFFER,depth);
+    gl.renderbufferStorage(gl.RENDERBUFFER,gl.DEPTH_COMPONENT16,w,h);
+    gl.bindFramebuffer(gl.FRAMEBUFFER,frame);
+    canReflect=gl.checkFramebufferStatus(gl.FRAMEBUFFER)===gl.FRAMEBUFFER_COMPLETE;
+    gl.bindFramebuffer(gl.FRAMEBUFFER,null);
+  }
   function pickWindow(camera){
     mirror.fill(0);
     if(!canReflect)return false;
@@ -776,7 +797,7 @@ function renderer(canvas) {
       const edge=Math.max(u,v);
       if(edge>1.08)continue;
       const axis=p.alongX?x:z;
-      const weight=Math.min(1,(range-Math.sqrt(d2))*.22,(1.08-edge)*4,Math.abs(axis)*.9);
+      const weight=Math.min(1,(range-Math.sqrt(d2))*.22,(1.08-edge)*4,Math.abs(axis)*2.4);
       const score=p.area*weight*Math.abs(axis)/((1+d2)*Math.sqrt(d2)*(1+2*u*u+v*v));
       if(score<=best)continue;
       best=score;
@@ -884,6 +905,7 @@ function renderer(canvas) {
       gl.uniform2f(s.roomScale,d?(furniture?d.width:-d.width):0,d?.length||1);
     }
     if(s===mesh||s===reflected)gl.uniform4fv(s.mirror,mirror);
+    if(s===reflected)gl.uniform1f(s.backdropAlpha,buf===selfMesh?0:1);
     if(s===mesh){
       gl.uniform1i(s.mirrorImage,5);
       gl.uniform1f(s.interior,buf===room?.mesh?room.type:0);
@@ -948,14 +970,13 @@ function renderer(canvas) {
       gl.viewport(0,0,width,height);
     }
     if(sceneWidth!==width||sceneHeight!==height)resizeTargets(width,height);
+    sizeMirror(width,height,camera);
     zoomY=Math.min(1.88,1.42*width/height); zoomX=zoomY*height/width;
     const sy=Math.sin(camera.yaw),cy=Math.cos(camera.yaw);
     const sp=Math.sin(camera.pitch),cp=Math.cos(camera.pitch);
     // Keep the eye's small weight shifts out of collisions and network poses.
     const rise=(camera.bob||0)+(camera.breath||0);
-    if(Math.abs(camera.sway)+Math.abs(rise)>.00001){
-      camera={...camera,x:camera.x+cy*camera.sway,z:camera.z+sy*camera.sway,y:camera.y+rise};
-    }
+    if(Math.abs(rise)>.00001)camera={...camera,y:camera.y+rise};
     view.set([cy,-sy*sp,sy*cp, 0,cp,sp, sy,cy*sp,-cy*cp]);
     upload(moving,actors?.data);
     upload(movingLights,actors?.lights);
@@ -1021,11 +1042,13 @@ function renderer(canvas) {
     draw(material,world,gl.TRIANGLES,camera,time);
     if(moving.count)draw(material,moving,gl.TRIANGLES,camera,time);
     if(reflecting&&selfMesh.count)draw(material,selfMesh,gl.TRIANGLES,camera,time);
+    if(reflecting)gl.colorMask(true,true,true,false);
     gl.enable(gl.BLEND);
     gl.depthMask(false);
     gl.blendFunc(gl.ONE,gl.ONE);
     draw(sparks,lights,gl.POINTS,camera,time);
     if(movingLights.count)draw(sparks,movingLights,gl.POINTS,camera,time);
+    if(reflecting)gl.colorMask(true,true,true,true);
     gl.depthMask(true);
     gl.disable(gl.BLEND);
   }

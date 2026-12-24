@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#14233b">
   <title>雪落之夜 · Snowfall Eve</title>
-  <link rel="stylesheet" href="style.css?v=8600d632e3cb">
+  <link rel="stylesheet" href="style.css?v=3e5170903036">
   <link rel="stylesheet" href="mobile.css?v=e1faaef1d2cf">
   <link rel="icon" href="snow.svg">
 </head>
@@ -83,16 +83,16 @@
                 <label><input type="radio" name="quality" value="1.25"><span>精细</span></label>
               </div>
             </div>
-            <label class="option" for="sensitivity">环视灵敏度 <output id="lookValue" for="sensitivity">1.00×</output></label>
-            <input id="sensitivity" type="range" min="0.5" max="2" step="0.05" value="1">
+            <label class="option" for="sensitivity">环视灵敏度 <output id="lookValue" for="sensitivity">0.80×</output></label>
+            <input id="sensitivity" type="range" min="0.5" max="2" step="0.05" value="0.8">
             <div class="mixer">
               <div>
                 <label class="option" for="walkSpeed">步速 <output id="walkValue" for="walkSpeed">2.6 m/s</output></label>
                 <input id="walkSpeed" type="range" min="1.5" max="5.6" step="0.1" value="2.6">
               </div>
               <div>
-                <label class="option" for="headMotion">视角起伏 <output id="motionValue" for="headMotion">40%</output></label>
-                <input id="headMotion" type="range" min="0" max="100" step="5" value="40">
+                <label class="option" for="headMotion">视角起伏 <output id="motionValue" for="headMotion">20%</output></label>
+                <input id="headMotion" type="range" min="0" max="100" step="5" value="20">
               </div>
             </div>
             <label class="option" for="visibility">能见度 <output id="visibilityValue" for="visibility">105 米</output></label>
@@ -145,13 +145,13 @@
             <h3>操作说明</h3>
             <dl>
               <div><dt>移动与环视</dt><dd><kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> · 鼠标</dd></div>
-              <div><dt>奔跑 / 慢步 / 跳跃</dt><dd><kbd>Shift</kbd> <kbd>Ctrl</kbd> <kbd>空格</kbd></dd></div>
+              <div><dt>奔跑 / 慢步 / 跳跃</dt><dd><kbd>Shift</kbd> <kbd>C</kbd> <kbd>空格</kbd></dd></div>
               <div><dt>开关门 / 坐下起身</dt><dd><kbd>F</kbd> · 开门后走进去</dd></div>
               <div><dt>按住捧雪</dt><dd><kbd>E</kbd> 或鼠标右键</dd></div>
               <div><dt>蓄力抛雪</dt><dd>按住左键或 <kbd>Q</kbd> 后松开</dd></div>
               <div><dt>地图 / 回到起点</dt><dd>按住 <kbd>Tab</kbd> / <kbd>R</kbd></dd></div>
               <div><dt>公共聊天 / 收起</dt><dd><kbd>Enter</kbd> / <kbd>Esc</kbd></dd></div>
-              <div><dt>设置</dt><dd><kbd>Esc</kbd></dd></div>
+              <div><dt>设置</dt><dd><kbd>Esc</kbd> / <kbd>P</kbd></dd></div>
               <div><dt>播放暂停 / 换曲</dt><dd><kbd>M</kbd> / <kbd>N</kbd></dd></div>
             </dl>
             <h3>街区小游戏</h3>
@@ -165,6 +165,7 @@
         </div>
       </div>
       <div class="settings-footer">
+        <button id="qqGroup" type="button" title="复制 QQ 群号">QQ 群 <strong>1132513497</strong><span aria-live="polite">复制</span></button>
         <button id="backToTitle" type="button" hidden>返回首页</button>
         <button id="resume" type="button" autofocus>完成</button>
       </div>
@@ -191,7 +192,7 @@
     <div id="failure" role="alert" hidden></div>
   </main>
   <script src="textures.js?v=637bc4769527"></script>
-  <script src="renderer.js?v=212e5a8f5b0e"></script>
+  <script src="renderer.js?v=914e289449d5"></script>
   <script src="geometry.js?v=4a2eb2430c15"></script>
   <script src="architecture.js?v=c4002231530b"></script>
   <script src="town.js?v=7aa0e11fbff7"></script>
@@ -208,10 +209,10 @@
   <script src="company.js?v=28b8799dd3a8"></script>
   <script src="map.js?v=c3eb69d855a5"></script>
   <script src="music.js?v=28d74f0472b1"></script>
-  <script src="settings.js?v=405c84f573fe"></script>
+  <script src="settings.js?v=d426fa291a19"></script>
   <script src="wardrobe.js?v=a186e67819fd"></script>
   <script src="frost.js?v=61aa377ab217"></script>
   <script src="mobile.js?v=e3afe6ab78fa"></script>
-  <script src="main.js?v=289a451473bc"></script>
+  <script src="main.js?v=c88ae3ad139d"></script>
 </body>
 </html>
