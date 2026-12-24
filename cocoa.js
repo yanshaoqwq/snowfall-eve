@@ -5,7 +5,7 @@ function createCocoa({camera,flash,send}){
   const stages=['融巧克力','加热奶','加装饰','趁热送出'];
   const hud=document.createElement('canvas');
   hud.className='activity-card cocoa-hud';
-  const solo=document.documentElement?.hasAttribute('data-static');
+  const solo=document.documentElement?.hasAttribute('data-static')&&location.origin!=='https://yanshaoqwq.github.io';
   const w=564,h=284;
   hud.width=w*2;hud.height=h*2;
   hud.hidden=true;

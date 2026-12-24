@@ -208,13 +208,13 @@ function soundtrack(flash){
   }};
 }
 
-// The soundscape is generated locally after a user gesture. No microphone,
-// extra downloads or audio work on the title screen.
+// Cache decoded recordings, never pending notes. Only the current frame
+// can start a loop or a step after a download finishes.
 function winterAmbience(camera){
   const slider=document.querySelector('#ambience'),label=document.querySelector('#ambienceValue');
   const courtyard=[[-7.68,-63],[8.73,-83],[-8.19,38],[-51,-9.3]];
-  const fireplace=[[-4.05,-1.9]];
-  let volume,stage,nextPop=0,nextMix=0;
+  const samples=new Map(),last=[-1,-1,-1];
+  let volume,stage,nextMix=0;
   try{slider.value=localStorage.getItem('eve.ambience')??35}catch{}
   function adjust(){
     label.value=slider.value+'%';
@@ -227,87 +227,93 @@ function winterAmbience(camera){
     try{localStorage.setItem('eve.ambience',slider.value)}catch{}
   };
   adjust();
+  function sample(ctx,name){
+    const entry=samples.get(name);
+    if(entry&&(!entry.retry||Date.now()<entry.retry))return entry.buffer;
+    const state={};
+    samples.set(name,state);
+    fetch('music/'+name+'.mp3').then(r=>{
+      if(!r.ok)throw Error(r.status);
+      return r.arrayBuffer();
+    }).then(bytes=>ctx.decodeAudioData(bytes)).then(buffer=>{state.buffer=buffer})
+      .catch(()=>{state.retry=Date.now()+30000});
+  }
   function stop(){
     if(!stage)return;
     const {ctx,master,wind,fire}=stage;
     master.gain.setTargetAtTime(0,ctx.currentTime,.012);
     wind.src.stop(ctx.currentTime+.08);
-    fire.src.stop(ctx.currentTime+.08);
+    fire?.src.stop(ctx.currentTime+.08);
     stage=null;
   }
   document.addEventListener('visibilitychange',()=>{if(document.hidden)stop()});
   function start(ctx){
-    const master=ctx.createGain();
+    const master=ctx.createGain(),src=ctx.createBufferSource(),filter=ctx.createBiquadFilter(),level=ctx.createGain();
     master.gain.value=volume;
     master.connect(ctx.destination);
-    const noise=ctx.createBuffer(1,ctx.sampleRate*2,ctx.sampleRate);
-    const samples=noise.getChannelData(0);
+    src.buffer=ctx.createBuffer(1,ctx.sampleRate*2,ctx.sampleRate);
+    const samples=src.buffer.getChannelData(0);
     for(let i=0;i<samples.length;i++)samples[i]=Math.random()*2-1;
-    function layer(freq,speed){
-      const src=ctx.createBufferSource(),filter=ctx.createBiquadFilter(),level=ctx.createGain();
-      const pan=ctx.createStereoPanner?.();
-      src.buffer=noise;src.loop=true;src.playbackRate.value=speed;
-      filter.type='lowpass';filter.frequency.value=freq;
-      level.gain.value=0;
-      src.connect(filter).connect(level).connect(pan||master);
-      if(pan)pan.connect(master);
-      src.start();
-      return {src,level,filter,pan};
-    }
-    stage={ctx,master,noise,wind:layer(290,.78),fire:layer(660,1.14)};
-    nextMix=nextPop=0;
-  }
-  function burst(freq,duration,amount,pan,rate=1,delay=0){
-    const {ctx,master,noise}=stage;
-    const src=ctx.createBufferSource(),filter=ctx.createBiquadFilter(),env=ctx.createGain();
-    src.buffer=noise;src.playbackRate.value=rate;
-    filter.type='bandpass';filter.Q.value=.74;filter.frequency.value=freq;
-    const t=ctx.currentTime+delay;
-    env.gain.setValueAtTime(.00001,t);
-    env.gain.linearRampToValueAtTime(amount,t+Math.min(.014,duration*.14));
-    env.gain.exponentialRampToValueAtTime(.00001,t+duration);
-    src.connect(filter).connect(env).connect(pan||master);
-    src.start(t,Math.random());src.stop(t+duration);
+    src.loop=true;src.playbackRate.value=.78;
+    filter.type='lowpass';filter.frequency.value=290;
+    level.gain.value=0;
+    src.connect(filter).connect(level).connect(master);
+    src.start();
+    stage={ctx,master,wind:{src,level,filter}};
+    nextMix=0;
   }
   function update(){
     const ctx=townAudio;
-    if(!volume||!ctx||ctx.state!=='running')return;
+    if(document.hidden||!volume||!ctx||ctx.state!=='running')return;
     if(!stage||stage.ctx!==ctx)start(ctx);
     const now=ctx.currentTime;
     if(now<nextMix)return;
     nextMix=now+.07;
-    const {wind,fire}=stage;
-    const inside=camera.inside?.id;
+    const {wind,master}=stage;
+    const inside=camera.inside;
+    sample(ctx,'footfalls');
     const gust=.5+.32*Math.sin(now*.61)+.18*Math.sin(now*1.44+.5);
-    wind.level.gain.setTargetAtTime((.026+.038*gust)*(inside ? .105 : 1),now,.38);
+    wind.level.gain.setTargetAtTime((.014+.024*gust)*(inside ? .105 : 1),now,.38);
     wind.filter.frequency.setTargetAtTime(inside?150:240+270*gust,now,.5);
     let distance=12,pan=0;
-    const fires=inside===3?fireplace:inside?[]:courtyard;
+    const hearth=inside?.kind==='home'&&streetPoint(inside,-4.05,-1.9);
+    const fires=hearth?[[hearth.x,hearth.z]]:inside?[]:courtyard;
     for(const [x,z] of fires){
       const dx=x-camera.x,dz=z-camera.z,d=Math.hypot(dx,dz);
       if(d>=distance)continue;
       distance=d;
       pan=(dx*Math.cos(camera.yaw)+dz*Math.sin(camera.yaw))/Math.max(1,d);
     }
-    const strength=Math.max(0,1-distance/10)**2;
-    fire.pan?.pan.setTargetAtTime(.89*pan,now,.07);
-    fire.level.gain.setTargetAtTime(strength*(.124+.012*Math.sin(now*6.17)),now,.14);
-    if(strength>.02&&now>=nextPop){
-      nextPop=now+.084+Math.random()**2*.46;
-      burst(1050+Math.random()*2800,.035+Math.random()*.095,strength*(.064+.12*Math.random()),fire.pan);
+    if(distance<9&&!stage.fire){
+      const buffer=sample(ctx,'embers');
+      if(!buffer)return;
+      const src=ctx.createBufferSource(),level=ctx.createGain(),panner=ctx.createStereoPanner?.();
+      src.buffer=buffer;src.loop=true;level.gain.value=0;
+      src.connect(level).connect(panner||master);
+      if(panner)panner.connect(master);
+      src.start(0,now%buffer.duration);
+      stage.fire={src,level,panner};
     }
+    const fire=stage.fire;
+    if(!fire)return;
+    fire.level.gain.setTargetAtTime(.049*Math.max(0,1-distance/9)**2,now,.12);
+    fire.panner?.pan.setTargetAtTime(.77*pan,now,.08);
+    if(distance>10){fire.src.stop(now+.55);stage.fire=null}
   }
-  function step(speed){
+  function step(speed,force=1){
     if(!stage||!volume||document.hidden||stage.ctx.state!=='running')return;
-    const gain=Math.min(1,.23+speed*.17);
+    const {ctx,master}=stage,buffer=samples.get('footfalls')?.buffer;
+    if(!buffer)return;
     const {x,z,inside}=camera;
     const road=Math.min(Math.abs(x)+(z< -135?12:0),Math.abs(Math.abs(x)-119),Math.abs(z),Math.abs(z+104),Math.abs(z-108))<4.9&&!(z>183&&Math.abs(x)<54);
-    const rate=.92+Math.random()*.16;
-    burst((inside?178:road?260:350)*rate,.166,gain*.43,null,rate);
-    if(!inside){
-      burst((road?2740:1540)*rate,road ? .099 : .24,gain*(road ? .089 : .149),null,rate,.022);
-      if(!road)burst(3170*rate,.14,.071*gain,null,rate,.079);
-    }
+    const surface=inside?2:road?1:0;
+    const variation=last[surface]=(last[surface]+1+Math.floor(Math.random()*3))%4;
+    const src=ctx.createBufferSource(),env=ctx.createGain();
+    src.buffer=buffer;
+    src.playbackRate.value=.965+Math.random()*.07;
+    env.gain.value=force*(inside?.078:.095)*Math.min(1,.25+speed*.16);
+    src.connect(env).connect(master);
+    src.start(0,(surface*4+variation)*.5,.41);
   }
   return {update,step,stop};
 }

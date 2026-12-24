@@ -4,9 +4,14 @@
 // other visitors. Positions are interpolated between server snapshots.
 function visitors(camera,receive,sync=()=>{},seatTaken=()=>{},notice=()=>{}){
   const solo=typeof soloActivities==='function'?soloActivities(sync):null;
-  let ws,scene,timer,sendIn=0;
+  const square=solo&&location.origin==='https://yanshaoqwq.github.io';
+  let ws,scene,timer,sendIn=0,retries=0,localGame=false;
   const picker=!solo&&typeof document!=='undefined'&&document.querySelector('#townRoom');
-  const count=picker&&document.querySelector('#roomCount');
+  const count=(picker||square)&&document.querySelector('#roomCount');
+  if(solo&&typeof document!=='undefined'){
+    document.querySelector('#townRoom').parentElement.hidden=true;
+    if(!square)document.querySelector('#roomCount').textContent='本地静态预览 · 单人';
+  }
   let room=Number(new URL(location.href).searchParams.get('room'))||0;
   if(!Number.isInteger(room)||room<0||room>99)room=0;
   if(picker){
@@ -16,6 +21,13 @@ function visitors(camera,receive,sync=()=>{},seatTaken=()=>{},notice=()=>{}){
     };
   }
   function rooms({current,capacity,list}){
+    if(square){
+      const n=list[0]?.[1]||1;
+      count.textContent='公共街区 · '+n+' / '+capacity+' 人';
+      if(retries||room!==current)notice('已加入公共街区 · '+n+' 人在线');
+      room=current;retries=0;
+      return;
+    }
     if(room!==current){
       offline();
       room=current;
@@ -52,7 +64,10 @@ function visitors(camera,receive,sync=()=>{},seatTaken=()=>{},notice=()=>{}){
       look:camera.look,hair:camera.hair,nickname:camera.nickname,meeting:camera.meeting,seat:camera.seat,seatYaw:camera.seatYaw});
   }
   function send(name,payload){
-    if(solo)return solo.send(name,payload);
+    if(solo&&(localGame||ws?.readyState!==1)){
+      localGame=payload.type!=='leave';
+      return solo.send(name,payload);
+    }
     if(payload.type==='join'&&!move())return false;
     return post({type:'activity',name,payload});
   }
@@ -85,11 +100,11 @@ function visitors(camera,receive,sync=()=>{},seatTaken=()=>{},notice=()=>{}){
     sync('cocoa',null);
   }
   function connect(){
-    if(solo)return;
+    if(solo&&!square)return;
     if(!window.WebSocket||!/^https?:$/.test(location.protocol))return;
-    const url=new URL('/visitors',location.href);
+    const url=square?new URL('wss://snowfall-eve-town.snowfall-eve-art-demo.workers.dev/visitors'):new URL('/visitors',location.href);
     url.protocol=location.protocol==='https:'?'wss:':'ws:';
-    if(room)url.searchParams.set('room',room);
+    if(room&&!square)url.searchParams.set('room',room);
     if(count)count.textContent='连接中…';
     const socket=ws=new WebSocket(url);
     socket.onopen=()=>{if(socket===ws)move()};
@@ -113,14 +128,16 @@ function visitors(camera,receive,sync=()=>{},seatTaken=()=>{},notice=()=>{}){
     };
     socket.onclose=()=>{
       if(socket===ws){
-        offline();
-        if(count)count.textContent='断线重连中…';
-        timer=setTimeout(connect,4500);
+        if(!localGame)offline();
+        else present.clear();
+        if(count)count.textContent='连接中断 · 正在重试';
+        if(square&&!retries)notice('暂时单人漫步，正在重连公共街区');
+        timer=setTimeout(connect,Math.min(30000,3000*2**Math.min(4,retries++)));
       }
     };
   }
   function clear(){
-    solo?.clear();
+    solo?.clear();localGame=false;retries=0;
     clearTimeout(timer);
     ws?.close();ws=null;
     scene=undefined;
@@ -129,7 +146,7 @@ function visitors(camera,receive,sync=()=>{},seatTaken=()=>{},notice=()=>{}){
   }
   function enter(id){
     // Keep the same slot and identity while walking through doors.
-    if(!solo&&ws?.readyState===1){
+    if(ws?.readyState===1){
       offline();
       scene=id;
       move();
@@ -153,7 +170,7 @@ function visitors(camera,receive,sync=()=>{},seatTaken=()=>{},notice=()=>{}){
     p.time=(p.time||0)+dt;
     if(p===self)p.wave=Math.max(0,(p.wave||0)-dt);
     p.walk+=f*(Math.min(1,travel/Math.max(.001,dt*2))-p.walk);
-    p.phase+=travel*3.65;
+    p.phase+=Math.PI*travel/Math.max(.94,Math.min(2.37,.52+.35*travel/Math.max(dt,.001)));
     p.throwTime=Math.max(0,p.throwTime-dt);
     for(const mark of p.marks)mark.age+=dt;
   }

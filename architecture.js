@@ -1,7 +1,7 @@
 'use strict';
 // Street façades use a local horizontal axis and outward depth. The same
 // treatment wraps around the intersection instead of leaving blank side walls.
-function facade(g,x,z,side,width,floors,type,sign,shop) {
+function facade(g,x,z,side,width,floors,type,sign,shop,venue) {
   const block=(u,out,w,d,h)=>g.block(x+(side?out*side:u),z+(side?-side*u:out),side?d:w,side?w:d,h);
   const box=(u,y,out,w,h,d,c,m=0)=>g.box(x+(side?out*side:u),y,z+(side?-side*u:out),side?d:w,h,side?w:d,c,m);
   const pane=(u,y,out,w,h,t,b)=>g.panel(x+(side?out*side:u),y,z+(side?-side*u:out),w,h,t,side,b);
@@ -18,6 +18,7 @@ function facade(g,x,z,side,width,floors,type,sign,shop) {
     pane(u,1.65,.108,bay-.24,2.82,kind,tower?1.17:kind?.87:.72);
     if(entry){
       const door=bay*.69;
+      if(venue)threshold(venue,x+(side?side*.66:u),z+(side?-side*u:.66),side,side?0:1);
       block(u,.106,door,.212,2.6);
       block(u,.265,.26,.13,1.4);
       box(u,1.31,.148,door,2.58,.11,iron);
@@ -109,6 +110,14 @@ function building(g,sign,x,z,w,d,floors,type,front,shop) {
     residentialRow(g,x,z,w,d);
     return;
   }
+  let venue;
+  if(g.s.id===1){
+    const home=x<0&&Math.abs(z+35.5)<.01,cafe=x<0&&Math.abs(z+61.9)<.01;
+    if(cafe)sign=4;
+    const kind=home?'home':cafe?'cafe':shop?shopTypes[sign-4]:['gifts','tea','toys','inn'][g.buildings.length%4];
+    venue=address(g,x,z,kind,w,d);
+    if(home)shop=false;
+  }
   const h=4.05+floors*3.12;
   const color=[0x56687e,0x34475a,0x635b5d,0x83909b,0,0x4a3338][type];
   g.box(x,h*.5,z,w,h,d,color);
@@ -119,8 +128,8 @@ function building(g,sign,x,z,w,d,floors,type,front,shop) {
     g.rod([x,h,z],[x,h+4,z],.038,iron);
     for(let j=0;j<4;j++)g.box(x,h+3+j*.25,z,1.34-j*.18,.035,.04,iron);
   }
-  facade(g,x-Math.sign(x)*w/2,z,-Math.sign(x),d,floors,type,sign,shop);
-  if(front)facade(g,x,z+d*.5,0,w,floors,type,sign,shop);
+  facade(g,x-Math.sign(x)*w/2,z,-Math.sign(x),d,floors,type,sign,shop,venue);
+  if(front)facade(g,x,z+d*.5,0,w,floors,type,sign,shop,venue);
   else {
     for(let j=0;j<3;j++)for(let k=0;k<floors+1;k++){
       g.panel(x+(j-1)*w*.27,1.9+3.12*k,z+d/2+.02,w*.13,1.95,g.r()>.8?1:0,0,.74);
@@ -141,6 +150,10 @@ function building(g,sign,x,z,w,d,floors,type,front,shop) {
   }
   if(z>0){
     const far=z-d/2;
+    if(venue){
+      threshold(venue,x,far-.66,0,-1);
+      g.panel(x,1.38,far-.24,1.86,2.76,11);
+    }
     for(let j=-1;j<=1;j++){
       const sx=x+j*w*.31;
       g.box(sx,1.59,far-.051,w*.29,2.82,.14,iron);
@@ -287,6 +300,7 @@ function church(g,x,z,h,chapels=false){
   const rod=(a,b,r,c)=>g.rod([x+a[0],a[1],z+a[2]],[x+b[0],b[1],z+b[2]],r,c);
   const light=(u,y,o,c,size,p)=>g.point(x+u,y,z+o,c,size,p);
   const pane=(u,y,o,w,t,id)=>g.panel(x+u,y,z+o,w,t,id);
+  if(g.s.id===1)threshold(address(g,x,z,chapels?'church':'clock'),x,z+2.49,0,1);
   const nave=7.3;
   box(0,4.33,-7.7,nave*2,8.66,15.4,stone);
   g.block(x,z-7.7,14.6,15.4,8.66);
@@ -419,4 +433,45 @@ function church(g,x,z,h,chapels=false){
   box(0,h+.75,-.68,.15,2.13,.14,white,1);
   box(0,h+1.12,-.68,1.25,.13,.14,white,1);
   light(0,h+1.12,-.49,white,.31,1);
+}
+
+// One fixed street entrance per building keeps the same furniture layout for all visitors.
+const shopTypes=['cafe','books','flowers','bakery'];
+const venueNames={home:'高层公寓',cafe:'街角咖啡馆',books:'北星书店',flowers:'冬青花店',bakery:'冬日面包房',
+  gifts:'圣诞礼品店',tea:'雪夜茶室',inn:'雪松旅馆',church:'教堂',clock:'钟塔礼堂',toys:'玩具铺'};
+function address(g,x,z,kind,w=14.6,depth=18){
+  const id=kind==='home'?3:kind==='church'?5:x<0&&Math.abs(z+61.9)<.01&&kind==='cafe'?4:6+g.buildings.length;
+  const building={id,x,z,w,depth,kind,name:venueNames[kind],doors:[]};
+  g.buildings.push(building);
+  return building;
+}
+function threshold(building,x,z,nx,nz){
+  building.doors.push({x,z,nx,nz,angle:Math.atan2(nx,nz),id:building.id,kind:building.kind,name:building.name});
+}
+function streetDoors(g){
+  const clear=(x,z)=>Math.abs(x)<g.s.maxX&&z>g.s.far&&z<g.s.front&&
+    !g.obstacles.some(([l,k,r,f])=>x>l&&x<r&&z>k&&z<f);
+  for(const building of g.buildings){
+    const prefer=d=>d.nx===-Math.sign(building.x)&&building.w>=11?2:d.nz?1:0;
+    building.doors.sort((a,b)=>prefer(b)-prefer(a));
+    for(const d of building.doors){
+      const {x,z,nx,nz}=d;
+      if(![.02,.35,.7,1,1.35].every(v=>clear(x+nx*v,z+nz*v)))continue;
+      const span=nx?building.depth:building.w;
+      const offset=Math.abs(nx?z-building.z:x-building.x);
+      d.width=Math.min(1,(span-2*offset-.58)/10.4);
+      d.depth=nx?building.w:building.depth;
+      d.length=Math.min(1,(d.depth-.45)/12);
+      g.entrances.push(d);
+      g.block(x-nx*.054,z-nz*.054,nx?.052:1.89,nx?1.89:.052,2.62);
+      // Small warm sconces identify usable thresholds at a distance.
+      for(const side of [-1,1]){
+        const u=x+side*nz*1.04,v=z-side*nx*1.04;
+        g.box(u,2.18,v,.119,.39,.119,0x543e32);
+        g.box(u+nx*.063,2.18,v+nz*.063,.112,.27,.112,0xffdf9a,1);
+        g.point(u+nx*.16,2.18,v+nz*.16,0xffbd70,.109,.79);
+      }
+      break;
+    }
+  }
 }

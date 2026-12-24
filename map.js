@@ -36,11 +36,15 @@ function streetMap(camera,company){
     g.fillStyle='#d5e9ef';g.font='11px Georgia';g.textAlign='center';
     g.fillText('↑ N',185,-193);
     g.fillRect(-197,190,50,1);g.fillText('50 m',-172,185);
+    for(const d of world.entrances)dot(g,d.x,d.z,1.22,['home','inn'].includes(d.kind)?'#94dcff':'#ffca78');
     label(-.9,-151,'教堂');
     label(-119,-188,'雾中钟塔');
     label(119,0,'彩灯交叉口');
     label(-27,-36.85,'公寓',-8);
-    label(-27,-61.9,'咖啡馆',-12);
+    label(-27,-63.21,'咖啡馆',-12);
+    label(-27,59.67,'北星书店',-12);
+    label(42,-21,'面包房',17);
+    label(27,-59,'礼品店',14);
     label(-78,-75,'雪灯广场');
     label(-9,-32,'电车热可可',-27);
     label(22,-25.6,'市集敲铃',24);

@@ -1,24 +1,79 @@
+const furniture={
+  home:['sofa','arm','table','book'],cafe:['chair','dining','settee'],church:['arm'],clock:['arm'],
+  books:['book','arm','table','rock'],flowers:['dining','chair','day'],bakery:['dining','chair','book'],
+  gifts:['book','table','settee'],tea:['table','day','arm'],inn:['bed','arm','table','rock'],toys:['book','table','rock']
+};
+
+export async function loadDecor(kind,signal){
+  const atlas=document.createElement('canvas'),items={};
+  atlas.width=atlas.height=1024;
+  const paint=atlas.getContext('2d');
+  await Promise.all(furniture[kind].map(async (name,slot)=>{
+    async function get(ext){
+      const response=await fetch('decor/'+name+'.'+ext,{signal});
+      if(!response.ok)throw Error(name+' '+response.status);
+      return response;
+    }
+    try{
+      const [data,blob]=await Promise.all([get('bin').then(r=>r.arrayBuffer()),get('jpg').then(r=>r.blob())]);
+      const image=new Image(),url=URL.createObjectURL(blob);
+      try{
+        image.src=url;
+        await image.decode();
+        if(signal.aborted)return;
+        paint.drawImage(image,512*(slot%2),512*(slot>>1));
+        items[name]={slot,data};
+      }finally{URL.revokeObjectURL(url)}
+    }catch(e){if(!signal.aborted)console.warn('Using simple furniture',name,e)}
+  }));
+  return {atlas,items};
+}
+
+// Each asset has a vertex count, 14-byte vertices (position, normal,
+// padding, UV), then a triangle list of 16-bit indices.
+function addFurniture(g,item,x,y,z,angle,scale,tint){
+  const {data,slot}=item,view=new DataView(data),count=view.getUint32(0,true);
+  const indices=new Uint16Array(data,4+count*14);
+  const c=Math.cos(angle),s=Math.sin(angle),verts=new Float32Array(count*12);
+  for(let i=0;i<count;i++){
+    const a=4+14*i,u=view.getInt16(a,true)*.0001*scale,v=view.getInt16(a+4,true)*.0001*scale;
+    const nx=view.getInt8(a+6)/127,nz=view.getInt8(a+8)/127;
+    const uv=k=>.002+.496*Math.min(1,Math.max(0,view.getInt16(a+k,true)/8192));
+    verts.set([x+c*u+s*v,y+view.getInt16(a+2,true)*.0001*scale,z-s*u+c*v,
+      c*nx+s*nz,view.getInt8(a+7)/127,c*nz-s*nx,...rgb(tint),uv(10)+.5*(slot%2),uv(12)+.5*(slot>>1),-7],12*i);
+  }
+  for(const index of indices){
+    const off=g.data.reserve(12);
+    g.data.data.set(verts.subarray(index*12,index*12+12),off);
+  }
+}
+
 
 // Geometry is built only for the nearest entrance. Room coordinates are
 // metres from the centre. The panoramic window faces local -Z.
-export function furnishRoom(id){
-  const g=World.movingObjects(),church=id===5,cafe=id===4;
+export function furnishRoom(id,kind=id===5?'church':id===4?'cafe':'home',assets){
+  const g=World.movingObjects(),church=kind==='church'||kind==='clock',cafe=kind==='cafe';
+  g.type=church?5:kind==='home'?3:4;
+  g.decor=assets?.atlas;
+  function place(name,x,y,z,angle=0,scale=1,tint=0xffffff){
+    const item=assets?.items[name];
+    if(!item)return false;
+    addFurniture(g,item,x,y,z,angle,scale,tint);
+    return true;
+  }
   g.obstacles=[];g.seats=[];
   const box=(...args)=>g.box(...args),oak=0x935c3b,brass=0xe7af60,dark=0x402b31;
   const cream=0xffe0af,green=0x244942,red=0x9e3543;
+  const pine=0x1b5144,walnut=0x613b2e,wax=0xfff0cc;
   const h=church?7:3.55;
   for(let i=-10;i<=10;i++){
     box(i*.49,-.064,0,.491,.128,12,i%2?0x915637:0xa66642);
     for(let j=-1;j<=1;j++)box(i*.49,.001,3.6*j+i%2,.483,.003,.012,dark);
   }
   box(0,h+.1,0,10.4,.2,12.4,cream);
-  box(0,h/2,6.1,10.4,h,.2,church?0xdbc4b1:green);
-  box(0,1.28,5.94,1.85,2.56,.11,oak);
-  for(const x of [-.43,.43]){
-    box(x,1.28,5.86,.74,2.34,.05,dark);
-    box(x,1.28,5.82,.65,2.22,.04,oak);
-    box(x*.27,1.19,5.74,.05,.35,.09,brass,1);
-  }
+  const back=church?0xdbc4b1:green;
+  for(const sign of [-1,1])box(sign*3.06,h/2,6.1,4.28,h,.2,back);
+  box(0,(h+2.6)/2,6.1,1.84,h-2.6,.2,back);
   for(const side of [-1,1]){
     box(side*5.15,h/2,0,.3,h,12,church?0xf1dfc5:0x955743);
     for(let i=-5;i<=5;i++){
@@ -42,6 +97,9 @@ export function furnishRoom(id){
       }
     }
   }
+  // Deep window returns shield the rear of a solid city block.
+  for(const side of [-1,1])box(4.96*side,h/2,-10,.14,h,8,walnut);
+  box(0,h+.06,-10,10,.12,8,cream);
   for(let i=-3;i<=3;i++)box(i*1.66,h/2,-5.96,.087,h,.105,dark);
   for(const y of [.12,h-.14,h-.72])box(0,y,-5.96,10,.1,.12,oak);
   function rug(x,z,w,d){
@@ -84,7 +142,7 @@ export function furnishRoom(id){
       g.seats.push({id:g.seats.length,x:x+side*w*.22,z:z-.05,yaw:0});
     }
   }
-  const pine=0x1b5144,walnut=0x613b2e,wax=0xfff0cc;
+
   const rod=(...args)=>g.rod(...args);
   function round(x,y,z,r,height,color,n=12){
     rod([x,y,z],[x,y+height,z],r,color,n);
@@ -142,6 +200,186 @@ export function furnishRoom(id){
     const v=(a,b)=>g.vertex([x+(side?0:w*(a-.5)),y+d*(.5-b),z-side*w*(a-.5)],n,white,a,b*.499,-5);
     v(0,0);v(0,1);v(1,1);v(0,0);v(1,1);v(1,0);
   }
+  function readingSeat(name,x,z,angle=0,size=1){
+    const wide=name==='sofa'||name==='settee'||name==='day';
+    const w=(wide?(name==='settee'?1.58:name==='day'?2:1.8):.82)*size;
+    if(!place(name,x,0,z,Math.PI-angle,size)){
+      box(x,.36,z,w,.27,.73,green);
+      box(x,.68,z+.31,w,.66,.14,green);
+    }
+    const c=Math.cos(angle),s=Math.sin(angle);
+    g.block(x,z,Math.abs(c)*w+Math.abs(s)*.8,Math.abs(s)*w+Math.abs(c)*.8,1);
+    for(const u of wide?[-w*.23,w*.23]:[0]){
+      g.seats.push({id:g.seats.length,x:x+c*u+s*.08,z:z+s*u-c*.08,yaw:angle});
+    }
+  }
+  function coffeeTable(x,z){
+    if(!place('table',x,0,z,0,1.07)){
+      round(x,.44,z,.69,.08,oak,24);
+      round(x,0,z,.12,.44,dark);
+    }
+    g.post(x,z,.69,.53);
+    candle(x-.31,.53,z,.72);
+    mug(x+.31,.53,z+.14);
+    pastry(x+.06,.53,z-.26,0);
+  }
+  function diningTable(x,z){
+    if(!place('dining',x,0,z,0,.83)){
+      round(x,.76,z,.59,.07,oak,24);
+      round(x,0,z,.13,.76,walnut);
+    }
+    g.post(x,z,.59,.84);
+    candle(x,.835,z,.67);
+    for(const s of [-1,1]){
+      mug(x+s*.27,.835,z+.14);
+      pastry(x+s*.27,.835,z-.19,s+1);
+    }
+  }
+  function bouquet(x,y,z,n){
+    const color=[red,0xffcf95,0xec91a6,cream][n%4];
+    rod([x,y,z],[x,y+.24,z],.104,0x548580,12,.145);
+    round(x,y+.224,z,.155,.026,brass);
+    for(let j=0;j<7;j++){
+      const a=j*2.4,u=x+.14*Math.sin(a),v=z+.14*Math.cos(a),h=y+.47+.093*Math.sin(3*j+n);
+      rod([x,y+.2,z],[u,h,v],.012,pine,4);
+      rod([u,h-.12,v],[u+.09*Math.cos(a),h-.05,v+.08],.043,green,5,.005);
+      for(let i=0;i<5;i++){
+        const b=i*tau/5;
+        rod([u,h,v],[u+.067*Math.sin(b),h+.048,v+.067*Math.cos(b)],.024,color,5,.043);
+      }
+      round(u,h+.018,v,.034,.038,brass,6);
+    }
+  }
+  function shelves(x,z,side,index){
+    const books=kind==='books',h=books?2.36:2.04;
+    if(!place('book',x,0,z,side*Math.PI/2,h/2.06)){
+      box(x-side*.22,h*.5,z,.08,h,1.42,walnut);
+      for(const s of [-1,1])box(x,h*.5,z+s*.69,.54,h,.08,oak);
+    }
+    g.block(x,z,.72,1.61,h);
+    for(let j=0;j<4;j++){
+      const y=.22+j*h*.22;
+      box(x+side*.16,y,z,.58,.048,1.43,walnut);
+      box(x+side*.455,y,z,.022,.034,1.44,brass);
+      for(let k=0;k<(books?10:3);k++){
+        const p=z+(books?(k-4.5)*.134:(k-1)*.441),u=x+side*.31;
+        const n=(index*7+j*3+k+id)%6,color=[red,cream,green,0x40658c,0x8e503c,brass][n];
+        if(books){
+          const height=.31+.019*n;
+          box(u,y+.025+height*.5,p,.25,height,.121,color);
+          for(const t of [.084,.117,height-.025])box(u+side*.127,y+t,p,.012,.013,.102,brass);
+        }else if(kind==='bakery'){
+          rod([u,y+.122,p-.129],[u,y+.122,p+.129],.087,0xce7d42,10,.104);
+          for(let m=-1;m<=1;m++)box(u+side*.083,y+.141,p+m*.083,.016,.059,.018,cream);
+        }else if(kind==='toys'){
+          // Painted wooden locomotives.
+          box(u,y+.138,p,.158,.124,.326,color);
+          box(u,y+.238,p-.081,.15,.14,.149,green);
+          box(u,y+.312,p-.081,.19,.023,.184,red);
+          for(const v of [-.104,.104])rod([u,y+.092,p+v],[u+side*.103,y+.092,p+v],.061,brass,9);
+        }else{
+          box(u,y+.174,p,.28,.3,.32,color);
+          box(u,y+.174,p,.287,.303,.043,brass);
+          box(u,y+.174,p,.289,.045,.326,brass);
+        }
+      }
+    }
+  }
+  function shop(){
+    const side=id%2?1:-1,display=-side,offset=(id%3-1)*.38;
+    const theme={books:0x244942,flowers:0x365748,gifts:0x8b2845,toys:0x324668,bakery:0x9b5331,tea:0x324938,inn:0x593648}[kind];
+    const name={books:'北 星 書 店',flowers:'冬 青 花 店',gifts:'聖 夜 の 贈 物',toys:'木 の 玩 具',bakery:'冬 の パ ン',tea:'雪 夜 茶 房',inn:'雪 松 旅 館'}[kind];
+    const subtitle={books:'HOKUSEI   •   BOOKS',flowers:'HOLLY   &   PINE',gifts:'NOËL   •   GIFTS',toys:'TINSEL   TOYS',bakery:'BOULANGERIE',tea:'WINTER   TEA   HOUSE',inn:'CEDAR   LODGE'}[kind];
+    box(display*4.86,2.53,0,.12,1.42,3.67,brass);
+    picture(display*4.78,2.53,0,3.56,1.32,side,c=>{
+      c.fillStyle='#'+theme.toString(16);c.fillRect(0,0,1024,512);
+      c.lineWidth=5;c.strokeStyle='#e4bc79';c.strokeRect(22,22,980,468);
+      c.textAlign='center';c.fillStyle='#ffeccc';c.font='96px serif';c.fillText(name,512,232);
+      c.font='italic 45px Georgia';c.fillText(subtitle,512,353);
+    });
+    if(kind==='inn'){
+      for(const s of [-1,1]){
+        const x=2.58*s;
+        if(!place('bed',x,0,-3.64,0,1.17))box(x,.34,-3.64,1.76,.68,2.4,walnut);
+        g.block(x,-3.64,1.77,2.42,1.3);
+        box(x,.72,-2.96,1.57,.093,.51,theme);
+        box(x,.77,-2.91,1.58,.012,.042,brass);
+        box(x+s*1.31,.34,-4.15,.66,.68,.67,oak);
+        candle(x+s*1.31,.68,-4.15,1.28);
+        g.block(x+s*1.31,-4.15,.66,.67,1);
+      }
+      readingSeat('rock',-2.28,2.03,.62,1.08);
+      readingSeat('arm',-2.57,.27,1.92);
+      coffeeTable(-1.32,1.01);
+      for(let i=0;i<3;i++)parcel(3.4,1+i*.7,.65,theme);
+      return;
+    }
+    if(kind==='tea'){
+      for(const s of [-1,1]){
+        readingSeat('day',2.6*s,1.83,0,1.24);
+        coffeeTable(2.6*s,.36);
+        readingSeat('arm',2.6*s,-1.02,Math.PI);
+        bouquet(2.6*s,.53,.24,id);
+      }
+      readingSeat('day',0,-4.73,Math.PI,1.3);
+      coffeeTable(0,-3.16);
+      return;
+    }
+    if(kind==='flowers'){
+      for(let i=0;i<3;i++){
+        const z=-3.87+i*2.79;
+        for(let j=0;j<2;j++){
+          const x=display*(4.31-j*.64),y=.96-j*.43;
+          box(x,y/2,z,.62,y,2.53,j?walnut:oak);
+          for(let k=0;k<4;k++)bouquet(x,y,z-.9+.6*k,i+j+k);
+        }
+        g.block(display*4,z,1.38,2.55,1.51);
+      }
+      readingSeat('day',side*2.4,2.61,0,1.16);
+      diningTable(side*2.4,1.26);
+      readingSeat('chair',side*2.4,.19,Math.PI);
+      for(let j=0;j<3;j++){
+        const x=side*(1.31+j),z=-3.97+.34*Math.sin(j);
+        round(x,0,z,.3,.53,oak);bouquet(x,.53,z,j);g.post(x,z,.3,1.13);
+      }
+    }else{
+      for(let i=0;i<4;i++)shelves(display*4.28,-3.32+i*1.83,side,i);
+      if(kind==='books'){
+        for(let j=0;j<2;j++)shelves(side*4.32,-3.42+j*1.87,display,j+4);
+        readingSeat('arm',side*2.28,2.49,-.42*side);
+        readingSeat('rock',side*3.36,.73,-1.85*side);
+        coffeeTable(side*1.88,.91);
+      }else if(kind==='bakery'){
+        for(const z of [-2.41,1.23]){
+          diningTable(side*2.45,z);
+          for(const s of [-1,1])readingSeat('chair',side*2.45,z+s*.98,s===1?0:Math.PI);
+        }
+      }else{
+        readingSeat(kind==='toys'?'rock':'settee',side*2.62,2.66,-.24*side,1.22);
+        coffeeTable(side*2.25,1.24);
+        for(let i=0;i<3;i++){
+          const x=side*(1.51+i*.87),z=-2.2+offset+i*.38;
+          parcel(x,z,.76,i%2?green:red);
+          g.block(x,z,.76,.76,.85);
+        }
+      }
+    }
+    // A low sales counter with a ribbed front, a till and a lit display.
+    const x=display*2.17,z=offset;
+    box(x,.49,z,.88,.98,4.09,theme);box(x,1.01,z,1.06,.1,4.21,oak);
+    g.block(x,z,1.06,4.21,1.4);
+    for(let i=-11;i<=11;i++)box(x+side*.45,.49,z+i*.17,.046,.89,.018,brass);
+    box(x,1.14,z+1.53,.44,.16,.53,dark);box(x,1.31,z+1.56,.17,.22,.43,brass);
+    for(let i=0;i<5;i++){
+      const v=z-1.76+i*.64;
+      if(kind==='flowers')bouquet(x,1.06,v,i);
+      else if(kind==='bakery')pastry(x,1.06,v,i%3);
+      else if(kind==='books'){
+        for(let j=0;j<3;j++)box(x,1.105+j*.083,v,.43,.077,.33,[red,green,cream][j]);
+      }else candle(x,1.06,v,.71+.22*(i%3));
+    }
+  }
+
   function lounge(){
     // Coffee bar, two shelves of cakes and a chalkboard painted at load.
     box(-3.32,.53,0,1.13,1.06,7.4,walnut);
@@ -197,7 +435,12 @@ export function furnishRoom(id){
     g.panel(-2.68,.58,2.04,2.05,.54,4,1,.94);
     g.panel(4.83,2.02,.03,1.11,1.59,15,-1);
     for(const z of [-3.6,-.56,2.47]){
-      benchSeat(3,z+1,2.02,green);
+      if(z===-.56){
+        for(const u of [2.53,3.47])readingSeat('chair',u,z+1);
+        diningTable(3,z);
+        continue;
+      }
+      readingSeat('settee',3,z+1,0,1.21);
       box(3,.76,z,1.83,.11,1.1,oak);
       box(3,.38,z,.37,.72,.43,dark);
       g.block(3,z,1.83,1.1,.82);
@@ -247,7 +490,7 @@ export function furnishRoom(id){
     box(-1.96,.78,-4.89,2.53,.115,.84,walnut);
     g.block(-1.96,-4.89,2.53,.84,.85);
     for(const x of [-3.03,-.89])for(const v of [-5.24,-4.58])box(x,.38,v,.077,.77,.077,brass);
-    benchSeat(-1.95,-3.62,1.58,red);
+    for(const u of [-2.43,-1.47])readingSeat('arm',u,-3.62,0,.96);
     round(-2.87,.84,-4.86,.18,.04,brass);
     round(-2.87,.87,-4.86,.026,.59,brass);
     rod([-2.87,1.29,-4.86],[-2.87,1.64,-4.86],.26,0xffce82,16,.136,1);
@@ -276,20 +519,14 @@ export function furnishRoom(id){
       }
       c.fillStyle='#fff';for(let i=0;i<230;i++)c.fillRect(i*449%1024,i*173%409,3,3);
     });
-    benchSeat(-1.35,1.55,3.58,green);
-    for(let j=0;j<3;j++){
-      const x=-2.47+1.12*j;
-      box(x,.72,1.65,.92,.51,.21,j===1?red:0x4d7867);
-      for(let k=-3;k<=3;k++)box(x+.104*k,.76,1.537,.017,.36,.014,j===1?brass:cream);
+    readingSeat('sofa',-1.35,1.55,0,1.32);
+    coffeeTable(-1.35,-.06);
+    for(const z of [-1.72,.15,2.02]){
+      if(!place('book',4.44,0,z,-Math.PI/2,1.22))box(4.53,1.34,z,.83,2.68,1.8,dark);
     }
-    box(-1.35,.48,-.06,2.4,.1,1.1,oak);
-    g.block(-1.35,-.06,2.4,1.1,.54);
-    for(const x of [-2.4,-.3])for(const v of [-.42,.3])box(x,.24,v,.11,.48,.11,dark);
-    mug(-1.18,.54,-.1);pastry(-.64,.54,.13,0);
-    box(-1.91,.56,-.06,.59,.056,.39,red);
-    box(-1.91,.598,-.06,.55,.026,.35,cream);
-    candle(-2.32,.54,-.37,.81);
-    box(4.53,1.34,.15,.83,2.68,4.45,dark);
+    // The shelf contents sit in front of the carved frames.
+    // Remove the continuous backing when an imported shelf is present.
+    if(!assets?.items.book)box(4.53,1.34,.15,.83,2.68,4.45,dark);
     g.block(4.53,.15,.85,4.5,2.7);
     for(let i=0;i<5;i++){
       const y=.17+.51*i;
@@ -358,7 +595,7 @@ export function furnishRoom(id){
   }
 
   // Furnish the entry wall as well as the view from the threshold.
-  wreath(0,1.86,5.7,.35);
+  wreath(0,church?3.02:3.07,5.7,.29);
   if(church){
     g.panel(0,4.69,5.85,2.58,2.58,10,0,1.09);
     for(const side of [-1,1]){
@@ -415,6 +652,8 @@ export function furnishRoom(id){
       g.panel(side*4.38,2.8,-5.79,1.04,4.42,9,0,1.12);
     }
     sanctuary();
+    for(const sign of [-1,1])place('arm',3.46*sign,0,-3.69,sign*-.61,1.14);
+    if(kind==='clock')g.panel(0,5.61,-5.73,1.81,1.81,8,0,1.14);
     box(0,.13,-4.88,6.54,.25,2.1,oak);
     box(0,.74,-4.32,2.8,.96,.71,0xc69257);
     box(0,1.24,-4.32,3,.09,.9,brass);
@@ -428,7 +667,8 @@ export function furnishRoom(id){
   }else{
     rug(0,0,5.42,6.2);
     if(cafe)lounge();
-    else apartment();
+    else if(kind==='home')apartment();
+    else shop();
     for(const sign of [-1,1]){
       for(let j=0;j<9;j++){
         const u=sign*(4.91-j*.116);
@@ -442,7 +682,7 @@ export function furnishRoom(id){
       box(u,(y+3.21)/2,-5.57,.011,3.21-y,.011,brass);
       star(g,u,y,-5.57,.166);
     }
-    const x=cafe?-4:3.61,z=-4.51;
+    const x=cafe?-4:kind==='home'?3.61:kind==='inn'?3.59:kind==='tea'?3.64:0,z=kind==='inn'?3.22:-4.51;
     g.post(x,z,.86,2.96);
     box(x,.33,z,.33,.66,.33,oak);
     for(let i=0;i<6;i++)g.rod([x,.42+i*.36,z],[x,1.51+i*.31,z],.95-i*.125,green,16,.03);

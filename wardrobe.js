@@ -31,7 +31,7 @@ function wardrobe(camera){
   }
   choices('#haircuts','hair',['栗色长发','黛蓝短发','银紫长发','蜜橘短发']);
   choices('#outfits','look',winterStyles.map(s=>s.name));
-  if(!document.documentElement.hasAttribute('data-static')){
+  {
     document.querySelector('#meetOptions').hidden=false;
     const meeting=document.querySelector('#meeting');
     for(const [key,[name]] of Object.entries(meetingPlaces))meeting.add(new Option(name,key));
