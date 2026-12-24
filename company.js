@@ -5,6 +5,41 @@
 function visitors(camera,receive,sync=()=>{},seatTaken=()=>{},notice=()=>{}){
   const solo=typeof soloActivities==='function'?soloActivities(sync):null;
   let ws,scene,timer,sendIn=0;
+  const picker=!solo&&typeof document!=='undefined'&&document.querySelector('#townRoom');
+  const count=picker&&document.querySelector('#roomCount');
+  let room=Number(new URL(location.href).searchParams.get('room'))||0;
+  if(!Number.isInteger(room)||room<0||room>99)room=0;
+  if(picker){
+    if(room){picker.add(new Option(room+' 号房',room));picker.value=room}
+    picker.onchange=()=>{
+      if(!post({type:'room',id:Number(picker.value)}))room=Number(picker.value);
+    };
+  }
+  function rooms({current,capacity,list}){
+    if(room!==current){
+      offline();
+      room=current;
+      move();
+    }
+    if(!picker)return;
+    const counts=new Map(list);
+    let empty=1;
+    while(counts.has(empty))empty++;
+    picker.replaceChildren(new Option('自动分配',0));
+    for(const [id,n] of list){
+      const option=new Option(id+' 号房 · '+n+'/'+capacity,id);
+      option.disabled=id!==current&&n>=capacity;
+      picker.add(option);
+    }
+    picker.add(new Option('新开 '+empty+' 号房',empty));
+    picker.value=current;
+    count.textContent='房内 '+counts.get(current)+' / '+capacity+' 人';
+    const url=new URL(location.href);
+    if(url.searchParams.get('room')!==String(current)){
+      url.searchParams.set('room',current);
+      history.replaceState(null,'',url);
+    }
+  }
   const present=new Map();
   const self={id:0,walk:0,phase:0,throwTime:0,marks:[]};
   function post(message){
@@ -54,11 +89,16 @@ function visitors(camera,receive,sync=()=>{},seatTaken=()=>{},notice=()=>{}){
     if(!window.WebSocket||!/^https?:$/.test(location.protocol))return;
     const url=new URL('/visitors',location.href);
     url.protocol=location.protocol==='https:'?'wss:':'ws:';
+    if(room)url.searchParams.set('room',room);
+    if(count)count.textContent='连接中…';
     const socket=ws=new WebSocket(url);
     socket.onopen=()=>{if(socket===ws)move()};
     socket.onmessage=({data})=>{
       if(socket!==ws)return;
       const msg=JSON.parse(data);
+      if(msg.type==='rooms')rooms(msg);
+      if(msg.type==='full')notice(msg.id+' 号房已满');
+      if(msg.scene!==undefined&&msg.scene!==scene)return;
       if(msg.type==='guests'){
         snapshot(msg.guests);
         if(msg.self)Object.assign(self,msg.self);
@@ -74,6 +114,7 @@ function visitors(camera,receive,sync=()=>{},seatTaken=()=>{},notice=()=>{}){
     socket.onclose=()=>{
       if(socket===ws){
         offline();
+        if(count)count.textContent='断线重连中…';
         timer=setTimeout(connect,4500);
       }
     };
@@ -83,12 +124,20 @@ function visitors(camera,receive,sync=()=>{},seatTaken=()=>{},notice=()=>{}){
     clearTimeout(timer);
     ws?.close();ws=null;
     scene=undefined;
+    if(count)count.textContent='开始漫步后联机';
     offline();
   }
   function enter(id){
-    clear();scene=id;
+    // Keep the same slot and identity while walking through doors.
+    if(!solo&&ws?.readyState===1){
+      offline();
+      scene=id;
+      move();
+    }else{
+      clear();scene=id;
+      connect();
+    }
     Object.assign(self,{x:camera.x,z:camera.z,walk:0,phase:0,throwTime:0});
-    connect();
   }
   function wave(){
     if(self.wave>0)return;

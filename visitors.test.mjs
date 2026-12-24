@@ -18,11 +18,11 @@ async function until(check){
 
 // Real WebSockets and network ticks, with the wall clock advanced explicitly
 // for note cues, recipe timing and melting snow.
-async function town(t){
+async function town(t,options){
   let now=Date.now();
   t.mock.method(Date,'now',()=>now);
   const server=http.createServer();
-  const hub=shareTown(server);
+  const hub=shareTown(server,options);
   server.listen(0,'127.0.0.1');
   await once(server,'listening');
   const origin='http://127.0.0.1:'+server.address().port;
@@ -34,8 +34,8 @@ async function town(t){
   class BrowserSocket extends WebSocket{
     constructor(url){super(url,{origin})}
   }
-  async function player(x,z,scene=1){
-    const socket=new BrowserSocket(origin.replace('http:','ws:')+'/visitors');
+  async function player(x,z,scene=1,room=0){
+    const socket=new BrowserSocket(origin.replace('http:','ws:')+'/visitors?room='+room);
     const peer={};
     socket.on('message',data=>{
       const msg=JSON.parse(data);
@@ -213,4 +213,36 @@ test('24 visitors see the same invitation and wave, and rooms isolate guests',as
   others[0].move(1,0,3);
   await until(()=>host.guests.guests.length===1);
   assert.equal(host.guests.guests[0].id,others[0].id);
+});
+
+test('public rooms cap entry, isolate games, seats and snow, and keep the room through doors',async t=>{
+  const {player,advance}=await town(t,{roomSize:2});
+  const a=await player(18,-25),b=await player(19,-25),c=await player(18,-25,1,1);
+  await until(()=>a.rooms?.list.length===2);
+  assert.deepEqual(a.rooms.list,[[1,2],[2,1]]);
+  assert.equal(c.full.id,1);
+  assert.equal(c.rooms.current,2);
+  assert.deepEqual(c.guests.guests,[]);
+  for(const p of [a,b,c])p.action('bells','join');
+  await until(()=>a.bells?.players.length===2&&c.bells?.joined);
+  assert.deepEqual(c.bells.players,[c.id]);
+  const sit={type:'move',scene:1,x:18,y:1.33,z:-25,yaw:0,seat:5,seatYaw:0};
+  a.post(sit);c.post(sit);
+  a.post({type:'snow',x:18,y:1.3,z:-25,vx:10,vy:1,vz:1});
+  await until(()=>b.snow&&b.guests.guests[0]?.seat===5);
+  assert.equal(c.snow,undefined);
+  assert.equal(c.seatTaken,undefined);
+  b.post({type:'room',id:2});
+  await until(()=>b.rooms.current===2&&a.bells?.players.length===1);
+  assert.equal(b.bells,null);
+  b.move(1,1,4);
+  c.move(0,0,4);
+  await until(()=>b.guests.guests[0]?.id===c.id);
+  assert.equal(b.rooms.current,2);
+  advance(800);
+  c.post({type:'room',id:7});
+  await until(()=>b.rooms.list.length===3&&!b.guests.guests.length);
+  c.close();
+  await until(()=>a.rooms.list.length===2);
+  assert.deepEqual(a.rooms.list,[[1,1],[2,1]]);
 });

@@ -70,7 +70,7 @@ const server=http.createServer(async (request, response) => {
     response.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' }).end('Not found');
   }
 });
-shareTown(server);
+shareTown(server,{roomSize:Number(process.env.ROOM_SIZE||24)});
 const host=process.env.HOST||'127.0.0.1';
 server.listen(port,host,()=>{
   process.stdout.write(`Snowfall Eve: http://${host}:${server.address().port}\n`);

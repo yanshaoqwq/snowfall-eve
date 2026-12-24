@@ -39,7 +39,9 @@ function soundtrack(flash){
   for(const event of ['keydown','pointerdown','touchend']){
     document.addEventListener(event,unlockAudio,{capture:true,passive:true});
   }
-  const tracks=[['silent','平安夜'],['midnight','午夜报佳音'],['bells','铃儿响叮当 · 慢板']];
+  // Match typical one-second levels while preserving each track's dynamics.
+  const tracks=[['silent','平安夜',1],['midnight','午夜报佳音',1.36],['bells','铃儿响叮当 · 慢板',2]];
+  const trim=()=>special ? .4 : tracks[index][2];
   const player=new Audio();
   const gift=document.querySelector('#gift'),giftFile='music/gift.mp3';
   let special=false;
@@ -96,10 +98,11 @@ function soundtrack(flash){
           path.delayTime.value=time;side.pan.value=pan;gain.gain.value=level;
           high.connect(path).connect(side).connect(gain).connect(wet);
         }
-        const source=context.createMediaElementSource(player);
-        source.connect(dry);
-        source.connect(low);
-        room={context,dry,wet};
+        const input=context.createGain();
+        context.createMediaElementSource(player).connect(input);
+        input.connect(dry);
+        input.connect(low);
+        room={context,dry,wet,input};
         mix();
       }catch{
         reverb.disabled=true;mix();
@@ -113,7 +116,7 @@ function soundtrack(flash){
     toggle.setAttribute('aria-pressed',String(on));
     toggle.setAttribute('aria-label',on?'暂停音乐':'播放音乐');
     toggle.querySelector('span').textContent=on?'暂停':'音乐';
-    toggle.title=(on?title():'音乐')+' · M';
+    toggle.title=(on?(player.readyState<3?'加载中 · ':'')+title():'音乐')+' · M';
     gift.setAttribute('aria-pressed',String(special));
     gift.querySelector('span').textContent=special?'单曲循环 · 返回歌单':'拆开听听';
     gift.title=special?'SMEE, SONO MAKERS - 星座の見分け方は':'作者的礼物';
@@ -123,6 +126,7 @@ function soundtrack(flash){
     }catch{}
   }
   function ramp(target,ms){
+    if(!room)target=Math.min(1,target*trim());
     cancelAnimationFrame(animation);
     const start=performance.now(),from=player.volume;
     function tick(now){
@@ -137,6 +141,7 @@ function soundtrack(flash){
     if(!enabled||started||document.hidden)return;
     enableRoom();
     started=true;
+    if(room)room.input.gain.value=trim();
     if(!player.src)player.src='music/'+tracks[index][0]+'.mp3';
     player.volume=0;
     sync();
@@ -184,6 +189,7 @@ function soundtrack(flash){
   slider.oninput=()=>level(Number(slider.value));
   toggle.onclick=pauseOrPlay;
   gift.onclick=()=>switchTrack(!special,true);
+  player.onwaiting=player.onplaying=()=>{if(started)sync()};
   player.onended=()=>{if(!special)next(false)};
   document.addEventListener('visibilitychange',()=>{
     if(!started)return;
