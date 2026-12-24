@@ -13,7 +13,8 @@
   <main id="app">
     <canvas id="world" tabindex="-1" aria-label="第一人称三维雪镇"></canvas>
     <div class="lens"></div>
-    <section id="intro" aria-label="选择雪夜场景">
+    <section id="intro" aria-label="雪落之夜">
+      <canvas id="snowEdge" aria-hidden="true"></canvas>
       <header>
         <div class="logo">
           <img src="snow.svg" alt="">
@@ -29,25 +30,10 @@
           </button>
         </nav>
       </header>
-      <div class="dock">
-        <div class="picker" role="group" aria-label="选择场景">
-          <button data-scene="0" aria-pressed="false" type="button">
-            <img src="clock.jpg" alt=""><span>雾中钟塔</span>
-          </button>
-          <button data-scene="1" aria-pressed="true" type="button">
-            <img src="glass.jpg" alt=""><span>玻璃街区</span>
-          </button>
-          <button data-scene="2" aria-pressed="false" type="button">
-            <img src="square.jpg" alt=""><span>彩灯交叉口</span>
-          </button>
-        </div>
-        <div class="launch">
-          <p><span id="locationName" aria-live="polite">玻璃街区</span> <span class="line"></span> <span id="counter">02 / 03</span></p>
-          <button id="enterButton" type="button">开始漫步
-            <svg viewBox="0 0 28 24" aria-hidden="true"><path d="M2 12h23m-8-7 8 7-8 7"/></svg>
-          </button>
-        </div>
-      </div>
+      <button id="enterButton" type="button" aria-label="开始漫步">
+        <span>开始漫步<small aria-hidden="true">BEGIN YOUR WALK</small></span>
+        <svg viewBox="0 0 54 24" aria-hidden="true"><path d="M2 12h48m-11-8 11 8-11 8M29 8l5 4-5 4"/></svg>
+      </button>
     </section>
     <dialog id="settings" aria-labelledby="guide">
       <div class="settings-body">
@@ -72,7 +58,7 @@
               <label>约见地点<select id="meeting"><option value="">不约地点</option></select></label>
               <label>公共房间<select id="townRoom"><option value="0">自动分配</option></select></label>
               <span id="roomCount" role="status">开始漫步后联机</span>
-              <small>同场景可见 · 按 H 招手 · 地图上看约见点</small>
+              <small>同区域可见 · 按 H 招手 · 地图上看约见点</small>
             </div>
             <h3>发型与瞳色</h3>
             <div class="looks" id="haircuts" role="group" aria-label="发型与瞳色"></div>
@@ -156,7 +142,7 @@
               <div><dt>按住捧雪</dt><dd><kbd>E</kbd> 或鼠标右键</dd></div>
               <div><dt>蓄力抛雪</dt><dd>按住左键或 <kbd>Q</kbd> 后松开</dd></div>
               <div><dt>地图 / 回到起点</dt><dd>按住 <kbd>Tab</kbd> / <kbd>R</kbd></dd></div>
-              <div><dt>换景 / 设置</dt><dd><kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> / <kbd>Esc</kbd></dd></div>
+              <div><dt>设置</dt><dd><kbd>Esc</kbd></dd></div>
               <div><dt>播放暂停 / 换曲</dt><dd><kbd>M</kbd> / <kbd>N</kbd></dd></div>
             </dl>
             <h3>街区小游戏</h3>
@@ -170,7 +156,7 @@
         </div>
       </div>
       <div class="settings-footer">
-        <button id="backToScenes" type="button" hidden>返回选景</button>
+        <button id="backToTitle" type="button" hidden>返回首页</button>
         <button id="resume" type="button" autofocus>完成</button>
       </div>
     </dialog>

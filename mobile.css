@@ -31,7 +31,7 @@
 #touchPad.seated [data-input=ShiftLeft],#touchPad[data-game=cocoa] .touch-move,
 #touchPad[data-game=cocoa] .touch-actions {display:none}
 #touchPad button.pressed,#touchPad button[aria-pressed=true] {
-  background:#ffebc8e6;border-color:#fff6e4;color:#102743;text-shadow:none;
+  background:#e3f9fff2;border-color:#fff;color:#102743;text-shadow:none;
 }
 #touchPad button svg {width:19px;height:19px;stroke-width:1.7;filter:drop-shadow(0 1px 2px #00182c42)}
 #touchPad>button {
@@ -58,12 +58,12 @@
   box-shadow:0 3px 14px #051d3959,inset 0 1px 4px #fff4;
   background:linear-gradient(#e9f4ffba,#b8d7f984);
 }
-#touchPad .pressed i {background:#fff4d4da}
+#touchPad .pressed i {background:#ebfcffeb}
 .touch-actions {grid-template-columns:repeat(2,var(--key))}
 #touchPad .touch-actions button {
   width:var(--key);height:var(--key);display:flex;flex-direction:column;
 }
-#touchPad .touch-actions [data-input=KeyQ]:not(.pressed) {background:#1b3f60bb;border-color:#fff4caab;color:#fff3d5}
+#touchPad .touch-actions [data-input=KeyQ]:not(.pressed) {background:#1b3f60bb;border-color:#c1edffce;color:#ebfaff}
 #touchPad.seated .touch-actions {grid-template-columns:auto}
 .touch-orders,.touch-brew {display:none}
 #touchPad[data-game=cocoa] :is(.touch-orders,.touch-brew) {display:grid}
@@ -97,13 +97,10 @@
   width:min(98vw,600px)!important;
 }
 .touch-layout[data-touch-game=bells] #toast {top:auto;bottom:calc(var(--bottom) + var(--stick) + var(--edge) + 58px)}
-.touch-layout header,.touch-layout .dock {
+.touch-layout header {
   left:calc(var(--left) + var(--edge));right:calc(var(--right) + var(--edge));
 }
 .touch-layout header {top:calc(var(--top) + var(--edge))}
-.touch-layout .dock {bottom:calc(var(--bottom) + var(--edge) + 6px)}
-.touch-layout .picker {gap:13px}
-.touch-layout .picker button:hover {transform:none}
 .touch-layout #settings {
   max-height:calc(100dvh - var(--top) - var(--bottom) - 24px);
   max-width:calc(100vw - var(--left) - var(--right) - 24px);
@@ -120,20 +117,7 @@
 .touch-layout #nowPlaying {overflow-wrap:anywhere}
 .touch-layout #settings #guide {gap:8px}
 .touch-layout #changeLook {margin-left:0;padding:8px 10px;white-space:nowrap}
-@media (orientation:portrait) and (max-width:620px) {
-  .touch-layout .picker {width:100%;display:grid;grid-template-columns:repeat(3,1fr)}
-  .touch-layout .picker button {width:100%;aspect-ratio:1.36}
-  .touch-layout .launch {width:min(100%,340px)}
-  .touch-layout #enterButton {height:50px;font-size:16px}
-  .touch-layout .dock {gap:24px}
-}
 @media (orientation:landscape) {
-  .touch-layout .dock {flex-direction:row;align-items:flex-end;gap:16px}
-  .touch-layout .picker {flex:1 1 66%;max-width:calc(3 * var(--thumb) + 26px)}
-  .touch-layout .picker button {width:100%;min-width:0}
-  .touch-layout .launch {min-width:132px;flex:0 0 28%;max-width:234px}
-  .touch-layout #enterButton {padding-inline:10%;letter-spacing:.06em}
-  .touch-layout #enterButton svg {width:22px}
   .touch-layout .activity-card {bottom:calc(var(--bottom) + var(--edge))!important}
   .touch-layout[data-touch-game=bells] .bells-hud {
     top:calc(var(--top) + 6px);width:min(412px,60vw,122dvh)!important;
@@ -157,7 +141,6 @@
 }
 @media (max-width:365px),(max-height:335px) {
   .touch-layout {--edge:10px;--key:48px;--stick:98px;--gap:6px}
-  .touch-layout .picker span {font-size:11px;letter-spacing:0}
   .touch-layout .settings-footer button:not([hidden]) {padding-inline:10px;min-width:96px}
   .touch-layout .option,.touch-layout #settings dl div {font-size:12px}
   .touch-layout #settings h2 small {display:none}
@@ -168,3 +151,7 @@
 }
 #touchPad.indoors .touch-actions button:not([data-input=KeyF]){display:none}
 #touchPad.indoors .touch-actions{grid-template-columns:auto}
+#touchPad button:not(.pressed):not([aria-pressed=true]){box-shadow:inset 0 2px 1px #eeffff87,0 3px 12px #12385430}
+#touchPad .touch-actions button:nth-child(odd){border-radius:52% 48% 39% 61% / 61% 45% 55% 39%}
+#touchPad .touch-actions button:nth-child(even){border-radius:65% 35% 52% 48% / 45% 58% 42% 55%}
+#touchPad>button{border-radius:32px 19px 26px 20px / 25px 29px 19px 27px}

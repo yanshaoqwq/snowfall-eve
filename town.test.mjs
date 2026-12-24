@@ -27,6 +27,8 @@ function checkAvenuePaths(scene,world) {
     [[-119,park[1]],park],
     [[119,arcade[1]],arcade],
     [[0,108],cottages],
+    [[0,0],[-119,0],scene.views.clock],
+    [[0,0],[119,0],scene.views.crossing],
   ];
   for (const route of walks) {
     for(let i=1;i<route.length;i++){

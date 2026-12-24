@@ -4,7 +4,8 @@
   const canvas=$('#world');
   const params=new URLSearchParams(location.search);
   const app=$('#app');
-  const cards=[...document.querySelectorAll('[data-scene]')];
+  drawSnowEdge($('#snowEdge'));
+  const avenueMap=scenes[1];
   const keys=new Set();
   const camera={x:0,y:1.62,z:0,yaw:0,pitch:0,sway:0,bob:0};
   let pendingYaw=0,pendingPitch=0;
@@ -22,7 +23,7 @@
     camera.breath=-Math.cos(cycle+.31*(1-Math.cos(cycle)))*breathStrength*
       (seated?.022:.017)*settings.motion()/.4;
   }
-  let index=0, walking=false, slide, device, elapsed=0, dragging=false;
+  let walking=false, slide, device, elapsed=0, dragging=false;
   let previous=0, tipTimer;
   const music=soundtrack(flash);
   const studio=wardrobe(camera);
@@ -36,7 +37,7 @@
   const map=streetMap(camera,company);
   const snow=createSnowplay({
     camera,canvas,flash,onThrow:company.throwBall,
-    targets:()=>index===1?[...activities.targets(),...company.targets()]:company.targets(),
+    targets:()=>[...activities.targets(),...company.targets()],
     onImpact(id,hit){
       if(id==='self'){frostOnLens();company.mark(hit);flash('啪，接到一个雪球')}
       else if(!activities.hit(id))flash('雪球落在了朋友身上');
@@ -91,7 +92,6 @@
   }
   function doorway(){
     if(camera.inside)return Math.hypot(camera.x,camera.z-5.9)<2.25?camera.inside:null;
-    if(index!==1)return null;
     const door=entrances.find(d=>Math.hypot(d.x-camera.x,d.z-camera.z)<(d===request?10:8));
     preload(door||null);
     return door&&Math.hypot(camera.x-door.x,camera.z-door.z)<2.32?door:null;
@@ -103,7 +103,7 @@
     delete camera.inside;
     home(pose);
     // Keep the same buffers for immediate re-entry. Walking away releases them.
-    if(reconnect)company.enter(index);
+    if(reconnect)company.enter(avenueMap.id);
   }
   function openDoor(door){
     if(camera.inside){exitRoom();flash('回到玻璃街区');return}
@@ -177,7 +177,7 @@
     }
     if(p.leaving&&t===0)rest=null;
   }
-  function home(pose=scenes[index].start){
+  function home(pose=avenueMap.start){
     releaseControls();
     snow.clear();activities.clear();
     rest=null;seatHint.hidden=true;
@@ -191,21 +191,16 @@
     still=breathTime=breathStrength=camera.breath=0;
     device.stamp(camera.x,camera.z,0,0);
   }
-  function select(i,view){
-    exitRoom(false);releaseRoom();
-    const style=scenes[i];
-    const town=makeTown(style);
-    device.load(town,style,touch);
-    slide=walkingSurface(style,town.obstacles);
+  function loadTown(){
+    const town=makeTown(avenueMap);
+    device.load(town,avenueMap,touch);
+    slide=walkingSurface(avenueMap,town.obstacles);
     seats=town.seats;
-    index=i;
     snow.reset(town);
     map.load(town);
-    home(style.views && Object.hasOwn(style.views,view) ? style.views[view] : style.start);
-    if(walking)company.enter(index);
-    for(let j=0;j<cards.length;j++) cards[j].setAttribute('aria-pressed',String(i===j));
-    $('#locationName').textContent=style.name;
-    $('#counter').textContent='0'+(i+1)+' / 03';
+    // Old bookmarks now lead to landmarks on the same street network.
+    const view=params.get('view')||({'0':'clock','2':'crossing'})[params.get('scene')];
+    home(Object.hasOwn(avenueMap.views,view)?avenueMap.views[view]:avenueMap.start);
     device.render(camera,elapsed);
   }
   function flash(message){
@@ -222,7 +217,7 @@
   function enter(preview=false){
     if(walking)return;
     walking=true;
-    company.enter(index);
+    company.enter(avenueMap.id);
     app.classList.add('walking');
     $('#intro').hidden=true;
     canvas.focus();
@@ -315,14 +310,14 @@
           seatHint.dataset.action=action;
           seatHint.lastChild.textContent=' '+action;
         }
-        if(index===1&&!camera.inside)activities.update(dt,actors);
+        if(!camera.inside)activities.update(dt,actors);
         company.update(dt,actors);
         if(!camera.inside)snow.update(dt,actors);
         map.draw();
       }
       camera.quality=settings.quality();
       camera.visibility=settings.visibility();
-      pad.update({walking,scene:camera.inside?.id??index,menu:settings.isOpen(),seated:!!rest&&!rest.leaving,game:activities.active()});
+      pad.update({walking,scene:camera.inside?.id??avenueMap.id,menu:settings.isOpen(),seated:!!rest&&!rest.leaving,game:activities.active()});
       studio.update(elapsed,settings.isOpen());
       device.render(camera,elapsed,actors);
     }
@@ -335,12 +330,11 @@
   }
   try{
     device=renderer(canvas);
-    select(['0','1','2'].includes(params.get('scene'))?Number(params.get('scene')):1,params.get('view'));
+    loadTown();
     if(params.get('walk')==='1')enter(true);
     requestAnimationFrame(frame);
   }catch(e){console.error(e);error(e.message);return}
   $('#help').onclick=openSettings;
-  cards.forEach((card,i)=>card.addEventListener('click',()=>{if(i!==index)select(i)}));
   $('#enterButton').onclick=()=>enter();
   function keyDown(e){
     if(settings.isOpen())return;
@@ -348,10 +342,9 @@
     if(music.key(e))return;
     if(!walking){
       if(e.repeat)return;
-      if(e.code==='ArrowRight'||e.code==='ArrowLeft')select((index+(e.code==='ArrowRight'?1:2))%3);
       if(e.code==='Enter'&&document.activeElement.tagName!=='BUTTON')enter();
     }else{
-      if(index===1&&!camera.inside&&e.code==='Tab'){e.preventDefault();map.show(true);return}
+      if(!camera.inside&&e.code==='Tab'){e.preventDefault();map.show(true);return}
       if(['KeyW','KeyA','KeyS','KeyD','ControlLeft','ControlRight','Space','KeyE','KeyQ','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.code))e.preventDefault();
       if(e.repeat)return;
       if(rest&&['KeyF','Space','KeyW','KeyA','KeyS','KeyD','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.code)){
@@ -365,7 +358,7 @@
         const seat=closestSeat();
         if(seat){sit(seat);return}
       }
-      if(index===1&&!camera.inside&&activities.key(e.code,true)){
+      if(!camera.inside&&activities.key(e.code,true)){
         e.preventDefault();
         if(e.code==='KeyF')snow.releaseControls();
         return;
@@ -387,23 +380,19 @@
       if(e.code==='KeyR'){if(camera.inside)exitRoom();else home()}
       keys.add(e.code);
     }
-    if(!e.repeat&&/^Digit[123]$/.test(e.code)){
-      select(+e.code.slice(-1)-1);
-      if(walking)flash(scenes[index].name);
-    }
   }
   function keyUp(e){
     keys.delete(e.code);
     if(!walking)return;
     if(e.code==='Tab')map.show(false);
-    if(index===1&&activities.key(e.code,false))return;
+    if(activities.key(e.code,false))return;
     if(e.code==='KeyE'||e.code==='KeyQ')snow.input(e.code==='KeyE'?'gather':'throw',false);
   }
   window.addEventListener('keydown',keyDown);
   window.addEventListener('keyup',keyUp);
   window.addEventListener('blur',releaseControls);
   window.addEventListener('pagehide',()=>company.clear());
-  window.addEventListener('pageshow',e=>{if(e.persisted&&walking)company.enter(camera.inside?.id??index)});
+  window.addEventListener('pageshow',e=>{if(e.persisted&&walking)company.enter(camera.inside?.id??avenueMap.id)});
   document.addEventListener('pointerlockchange',()=>{
     if(!document.pointerLockElement&&walking&&!settings.isOpen())openSettings();
   });

@@ -37,6 +37,8 @@ function streetMap(camera,company){
     g.fillText('↑ N',185,-193);
     g.fillRect(-197,190,50,1);g.fillText('50 m',-172,185);
     label(-.9,-151,'教堂');
+    label(-119,-188,'雾中钟塔');
+    label(119,0,'彩灯交叉口');
     label(-27,-36.85,'公寓',-8);
     label(-27,-61.9,'咖啡馆',-12);
     label(-78,-75,'雪灯广场');
