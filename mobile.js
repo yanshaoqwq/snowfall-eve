@@ -38,6 +38,7 @@ function mobileControls({canvas,look,press,release,settings}){
   const sensitivity=app.querySelector('label[for="sensitivity"]');
   if(sensitivity)sensitivity.firstChild.nodeValue='环视灵敏度 ';
   const guide=app.querySelector('.settings-columns section:last-child');
+  const voiceOptions=document.getElementById('voiceOptions');
   const note=app.querySelector('#meetOptions small');
   if(note)note.textContent='同区域可见 · 点招手打招呼 · 地图上看约见点';
   if(guide)guide.innerHTML='<h3>触控操作</h3><dl>'+
@@ -55,6 +56,7 @@ function mobileControls({canvas,look,press,release,settings}){
     '<div><dt>热可可</dt><dd>左侧换单，右侧选料，光点进金区制作</dd></div>'+
     '<div><dt>再来一局</dt><dd>点重听或制作</dd></div></dl>';
 
+  if(guide&&voiceOptions)guide.prepend(voiceOptions);
   // One pointer owns each control until it lifts, even if it slides off the button.
   const fingers=new Map();
   let running=false,mode='',seated=false,rising=false;

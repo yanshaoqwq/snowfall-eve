@@ -261,6 +261,17 @@ kbd { font:12px system-ui; display:inline-block;padding:2px 6px; min-width:23px;
 #chat button{padding:7px 12px;border-radius:17px 11px 18px 12px;background:#def5ff;color:#163c5c;font-size:13px}
 #chat #chatButton{background:#0d243eaa;border:1px solid #d6efff75;color:#f0fbff}
 #chatButton[aria-expanded=true]{display:none}
+#voiceOptions small{display:block;color:#355977;font:12px/1.65 system-ui}
+#voiceMode{font:13px system-ui;color:#154565;background:#f7fcff;border:1px solid #95c1da;border-radius:13px 8px;padding:6px}
+#voicePeers{max-height:144px;overflow:auto;scrollbar-width:thin}
+#voicePeers span{overflow-wrap:anywhere}
+#voicePeers button{flex:none}
+#chat #talk{touch-action:none;user-select:none;-webkit-touch-callout:none;margin-left:3px;color:#ebf8ff;background:#0d243eaa;border:1px solid #d6efff75;min-height:37px}
+#chat #talk[aria-pressed=true]{background:#fff2c8;color:#68421a;border-color:#fff}
+#chat:has(form:not([hidden])) #talk{display:none}
+#speaking:not([hidden]){display:block;width:fit-content;max-width:100%;margin-top:5px;background:#0d243edb;color:#a9f2e3;padding:4px 10px;border-radius:10px 16px;overflow-wrap:anywhere}
+.touch-layout #chat #talk{min-height:40px;padding-inline:9px}
+.touch-layout #starWalk{max-width:calc(100vw - 180px)}
 #messages{display:none;overflow:auto;max-height:min(260px,30dvh);overscroll-behavior:contain;scrollbar-width:thin}
 #chat.recent #messages,#chat:has(form:not([hidden])) #messages{display:block}
 #chat:has(form:not([hidden])){background:#0c2139eb;border:1px solid #d6efff75;padding:12px;border-radius:15px 23px 16px 21px;pointer-events:auto}

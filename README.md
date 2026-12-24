@@ -8,6 +8,12 @@ GitHub Pages 点击「开始漫步」即加入同一个公共街区，最多同�
 
 [港湾圣诞树](https://yanshaoqwq.github.io/snowfall-eve/?walk=1&view=harbour) · [雪中教堂](https://yanshaoqwq.github.io/snowfall-eve/?walk=1&view=chapel) · [市集摊位](https://yanshaoqwq.github.io/snowfall-eve/?walk=1&view=stalls)
 
+## 附近语音
+
+进入街区后，电脑按住 V 或在手机上按住「说话」，首次使用需要允许麦克风。松开就关麦。设置里的「附近语音」可改为按一次持续开麦，再按一次关闭。打开聊天、设置，切出窗口或断开连接都会关麦。刷新后不会自动开麦。
+
+声音通过街区服务器实时转发，同房间 12 米内的人可以听到，随距离衰减并有左右方向。游戏服务器不保存录音。可在设置里单独静音附近的人，或把接收音量调到零。接收语音无需授权麦克风。发送语音需要 HTTPS 或本机回环地址。
+
 ## 进屋取暖
 
 [高层公寓](https://yanshaoqwq.github.io/snowfall-eve/?walk=1&view=apartment) · [街角咖啡馆](https://yanshaoqwq.github.io/snowfall-eve/?walk=1&view=lounge) · [教堂](https://yanshaoqwq.github.io/snowfall-eve/?walk=1&view=nave)

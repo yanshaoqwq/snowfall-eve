@@ -38,7 +38,7 @@ export function createTown(clients,{roomSize=24,publicSquare=false}={}){
     const list=Array.from(rooms.values(),r=>[r.id,r.members.size]).sort((a,b)=>a[0]-b[0]);
     for(const s of recipients){
       if(s.room&&s.readyState===1)
-        s.send(JSON.stringify({type:'rooms',current:s.room.id,capacity:roomSize,list}));
+        s.send(JSON.stringify({type:'rooms',current:s.room.id,capacity:roomSize,list,voice:1}));
     }
   }
   function depart(s){
@@ -68,7 +68,7 @@ export function createTown(clients,{roomSize=24,publicSquare=false}={}){
     s.room=room;
     s.room.members.add(s);
     s.pose=null;s.active=null;s.waveUntil=0;s.marks=[];
-    s.shot=null;
+    s.shot=null;s.listen=false;s.voiceUntil=0;
     publishRooms();
     // Wait for the client to finish its WebSocket handshake before the first snapshot.
   }
@@ -123,6 +123,31 @@ export function createTown(clients,{roomSize=24,publicSquare=false}={}){
       games[name].action(socket.id,payload);
     }
   }
+  // One 40 ms mono frame. Only the server assigns the four-byte sender ID.
+  // Route immediately without retaining any samples or replaying late frames.
+  function voice(s,raw){
+    if(!s.pose||raw.byteLength!==480)return;
+    const now=Date.now();
+    s.voiceBudget=Math.min(6,(s.voiceBudget??6)+(now-(s.voiceAt??now))*.026);
+    s.voiceAt=now;
+    if(s.voiceBudget<1)return;
+    s.voiceBudget--;
+    s.voiceUntil=now+200;
+    let frame;
+    for(const other of s.room.members){
+      if(other===s||!other.listen||other.pose?.scene!==s.pose.scene||
+         other.readyState!==1||other.bufferedAmount>4096)continue;
+      const a=s.pose,b=other.pose;
+      if((a.x-b.x)**2+(a.y-b.y)**2+(a.z-b.z)**2>=144)continue;
+      if(other.audible&&!other.audible.has(s.id))continue;
+      if(!frame){
+        frame=new ArrayBuffer(484);
+        new DataView(frame).setUint32(0,s.id);
+        new Uint8Array(frame,4).set(raw instanceof ArrayBuffer?new Uint8Array(raw):raw);
+      }
+      other.send(frame);
+    }
+  }
   let next=0;
   function connect(socket,requested=0){
     if(clients.size>40)return socket.close(1013);
@@ -132,7 +157,8 @@ export function createTown(clients,{roomSize=24,publicSquare=false}={}){
     assign(socket,Number.isInteger(requested)&&requested>0&&requested<=99?requested:0);
     socket.depart=()=>{depart(socket);publishRooms()};
     socket.receive=(raw,binary)=>{
-      if(binary||!socket.room)return;
+      if(!socket.room)return;
+      if(binary)return voice(socket,raw);
       let p;
       try{p=JSON.parse(raw.toString())}catch{return}
       if(!p||typeof p!=='object')return;
@@ -167,6 +193,7 @@ export function createTown(clients,{roomSize=24,publicSquare=false}={}){
       if(!position(p))return;
       if(p.type==='move'){
         if((publicSquare?p.scene!==1:![0,1,2,3,4,5].includes(p.scene))||!Number.isFinite(p.yaw))return;
+        socket.listen=p.listen===true;
         if(!pose)sendRelay(socket.room,[socket]);
         if(socket.game&&venue(p)!==socket.game)leave(socket);
         if(pose&&pose.scene!==p.scene){socket.marks.length=0;socket.waveUntil=0;socket.active=null}
@@ -225,12 +252,20 @@ export function createTown(clients,{roomSize=24,publicSquare=false}={}){
     for(const game of Object.values(games))game.tick(dt);
     const states={};
     const people=[...members].filter(s=>s.pose&&s.readyState===1);
+    const speakers=people.filter(s=>s.voiceUntil>now);
     const rows=people.map(s=>{
       s.marks=s.marks.filter(m=>now-m.at<12000);
       const marks=s.marks.map(m=>({angle:m.angle,y:m.y,age:(now-m.at)/1000}));
       return {...s.pose,marks,wave:Math.max(0,((s.waveUntil||0)-now)/1000)};
     });
     for(const [i,s] of people.entries()){
+      s.audible=null;
+      if(s.listen&&speakers.length>4){
+        const distance=p=>Math.hypot(s.pose.x-p.x,s.pose.y-p.y,s.pose.z-p.z);
+        const nearby=speakers.filter(o=>o!==s&&o.pose.scene===s.pose.scene);
+        nearby.sort((a,b)=>distance(a.pose)-distance(b.pose));
+        s.audible=new Set(nearby.slice(0,4).map(o=>o.id));
+      }
       if(s.bufferedAmount>32768)continue;
       const guests=rows.filter(p=>p.id!==s.id&&p.scene===s.pose.scene);
       const self={id:s.id,marks:rows[i].marks};

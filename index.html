@@ -143,6 +143,20 @@
             </details>
           </section>
           <section>
+            <div id="voiceOptions">
+              <h3>附近语音</h3>
+              <label class="option">麦克风
+                <select id="voiceMode">
+                  <option value="hold">按住说话</option>
+                  <option value="toggle">按一次持续开麦</option>
+                  <option value="off">关闭麦克风</option>
+                </select>
+              </label>
+              <small id="voiceHelp">按住 V 说话，松开关麦。12 米内的玩家可以听到。</small>
+              <label class="option" for="voiceVolume">接收音量 · 调到零静音 <output id="voiceValue"></output></label>
+              <input id="voiceVolume" type="range" min="0" max="100" step="5" value="65">
+              <div id="voicePeers"></div>
+            </div>
             <h3>操作说明</h3>
             <dl>
               <div><dt>移动与环视</dt><dd><kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> · 鼠标</dd></div>
@@ -180,6 +194,8 @@
     <aside id="starWalk" hidden><strong></strong><span></span></aside>
     <aside id="chat" aria-label="街区聊天">
       <button type="button" id="chatButton" aria-expanded="false" aria-controls="composer">聊天 <kbd>Enter</kbd></button>
+      <button type="button" id="talk" aria-pressed="false" hidden></button>
+      <small id="speaking" hidden></small>
       <div id="messages" role="log" aria-live="polite" aria-relevant="additions"></div>
       <form id="composer" hidden autocomplete="off">
         <label for="chatInput">公共聊天</label>
@@ -211,6 +227,7 @@
   <script src="portraits.js"></script>
   <script src="character.js"></script>
   <script src="company.js"></script>
+  <script src="voice.js"></script>
   <script src="map.js"></script>
   <script src="music.js"></script>
   <script src="settings.js"></script>

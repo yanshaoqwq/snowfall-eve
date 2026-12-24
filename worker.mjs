@@ -20,6 +20,7 @@ export class SnowTown extends DurableObject{
   fetch(){
     if(this.clients.size>=40)return new Response('Full',{status:503});
     const [client,ws]=Object.values(new WebSocketPair());
+    ws.binaryType='arraybuffer';
     ws.accept();
     const player={
       get readyState(){return ws.readyState},
@@ -41,6 +42,12 @@ export class SnowTown extends DurableObject{
     let last=Date.now(),tokens=50;
     ws.addEventListener('message',({data})=>{
       const now=Date.now();
+      // Voice has its own rate budget in createTown. Never charge game
+      // inputs for audio frames, or decode arbitrary binary as game JSON.
+      if(data instanceof ArrayBuffer){
+        if(data.byteLength!==480)return close();
+        return player.receive(data,true);
+      }
       tokens=Math.min(50,tokens+(now-last)*.032);
       last=now;
       if(typeof data!=='string'||data.length>512||--tokens<0)return close();
