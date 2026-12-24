@@ -17,7 +17,7 @@ function setup(x,z,media={}){
   const panels=[];
   const document={createElement:()=>({style:{},getContext:()=>pen,
     getAttribute(k){return this[k]},setAttribute(k,v){this[k]=v}}),
-    querySelector:q=>q==='#bellVolume'?media.slider:q==='#tryBell'&&media.preview?media.preview:{append:h=>panels.push(h)}};
+    querySelector:q=>q==='#bellVolume'?media.slider:{append:h=>panels.push(h)}};
   const {createActivities,createSnowplay}=runInNewContext(src+'\n;({createActivities,createSnowplay})',{document,...media});
   const camera={x,y:1.62,z,yaw:1.571,pitch:.115};
   const messages=[],sent=[];
@@ -106,14 +106,14 @@ test('The seven bells remain audible with music paused and have independent live
 });
 
 test('Bells synthesize missing cues, reuse one download and stop on mute',async()=>{
-  const slider={addEventListener(event,fn){this.input=fn}},preview={};
+  const slider={addEventListener(event,fn){this.input=fn}};
   let downloads=0,played=0,tones=0,stops=0;
   const env={setValueAtTime:noop,linearRampToValueAtTime:noop,exponentialRampToValueAtTime:noop};
   const context={state:'running',currentTime:0,createGain:()=>({context,gain:{...env},connect:noop}),
     createBufferSource:()=>({playbackRate:{},connect:noop,start(){played++},stop(){stops++}}),
     createOscillator:()=>({frequency:{},connect:noop,start(){tones++},stop(){}})};
   class OfflineAudioContext{decodeAudioData(){return Promise.resolve({})}}
-  const media={slider,preview,unlockAudio:()=>context,OfflineAudioContext,
+  const media={slider,unlockAudio:()=>context,OfflineAudioContext,
     localStorage:{getItem:()=>null},fetch:async()=>{downloads++;return {ok:true,arrayBuffer:async()=>new ArrayBuffer(1)}}};
   const {game,camera,tick}=setup(0,0,media);
   tick(.3);
@@ -122,12 +122,11 @@ test('Bells synthesize missing cues, reuse one download and stop on mute',async(
   tick(.3);game.hit('bell:1');
   assert.equal(tones,3);
   await new Promise(resolve=>setImmediate(resolve));
-  preview.onclick();
+  game.hit('bell:4');
   game.hit('bell:1');game.hit('bell:1');
   assert.equal(played,3);
   assert.equal(downloads,1);
   slider.value='0';slider.input();
-  assert.equal(preview.disabled,true);
   assert.equal(stops,3);
   game.hit('bell:1');
   assert.equal(played,3);
