@@ -56,11 +56,11 @@ function snowBlock(g,x,z,w,d,levels,shop,roof=false){
     for(let i=0;i<cols;i++){
       const u=bay*(i+.5)-length/2;
       const entry=i===Math.floor(cols/2);
-      panel(u,entry?1.42:1.72,.043,entry?1.65:bay*(store?.91:.61),
-        entry?2.82:store?2.61:1.68,entry?11:store?(i%2===0?3:14):(i%3===1?1:0),.91);
+      if(!entry)panel(u,1.72,.043,bay*(store?.91:.61),
+        store?2.61:1.68,store?(i%2===0?3:14):(i%3===1?1:0),.91);
       if(entry){
         const [dx,,dz]=at(u,0,.44);
-        threshold(venue,dx,dz,side,side?0:dir);
+        timberDoor(g,venue,dx,dz,side,side?0:dir,.397,1.42,1.65,2.82);
         box(u,.09,.37,2.04,.18,.87,slate);
         box(u,2.93,.43,2.34,.13,.93,iron);
         g.point(...at(u,2.84,.81),0xffcc86,.163,1.09);
@@ -299,7 +299,7 @@ function neighbourhoods(g){
 function outskirts(g){
   for(let edge=0;edge<4;edge++){
     const across=edge%2===0,sign=edge<2?-1:1;
-    const at=(u,y,v)=>across?[u,y,v*sign]:[v*sign,y,u];
+    const at=(u,y,v)=>across?[u,y,(v+(edge===0?70:0))*sign]:[v*sign,y,u];
     const box=(u,y,v,w,h,d,c)=>g.box(...at(u,y,v),across?w:d,h,across?d:w,c);
     for(let j=-11;j<=11;j++){
       const u=j*20+g.r()*3,near=214+g.r()*7;
@@ -347,12 +347,78 @@ function outskirts(g){
   }
 }
 
+function northLane(x){
+  return -226+6*Math.sin(x*.038)+3*Math.sin(x*.076);
+}
+
+function northernWalk(g){
+  // Both rows follow the bend, with a break for each through road.
+  for(const [i,x] of [-185,-158,-137,-98,-72,-45,-22,23,49,75,98,139,164,188].entries()){
+    const z=northLane(x),width=15+(i%3)*1.65;
+    snowBlock(g,x,z-20-i%3,width,16,1+i%3,4+i%4,true);
+    if(Math.abs(x)>32&&Math.abs(x+119)>25)
+      snowBlock(g,x+2,z+19,width-2,14,1+i%2,4+(i+1)%4,true);
+    const side=i%2?1:-1;
+    bench(g,x-5,z+side*7,side);
+  }
+  const ctx=g.ground;
+  for(let x=-202;x<=202;x+=1.5){
+    const z=northLane(x);
+    ctx.save();ctx.translate(x,z);ctx.rotate(Math.atan(northLane(x+.5)-northLane(x-.5)));
+    ctx.fillStyle='#8499b5';ctx.fillRect(-1.12,-4.86,2.24,9.72);
+    ctx.fillStyle='#adbdd0';ctx.fillRect(-1.12,-4.44,2.24,8.88);
+    ctx.fillStyle='#c9d6e4';ctx.fillRect(-1.12,-3.17,2.24,6.34);
+    ctx.restore();
+  }
+  for(let i=-16;i<=16;i++){
+    const x=i*12,z=northLane(x);
+    if(Math.abs(Math.abs(x)-119)<8||Math.abs(x)<14)continue;
+    for(const s of [-1,1]){
+      laneLight(g,x,z+s*5.6,i%3===0);
+      snowLantern(g,x+3,northLane(x+3)+s*5.33,.53);
+      if((i+s)%3===0)fir(g,x+6,northLane(x+6)+s*8.2,5.4,1);
+    }
+    if(i%2===0){
+      cable(g,[x,4.42,z-5.6],[x,4.42,z+5.6],.76,29,i,true,true);
+      star(g,x,3.28,z,.36);
+    }
+  }
+  for(const s of [-1,1]){
+    for(let j=0;j<9;j++){
+      const x=s*(15+2.45*Math.sin(j*.66)),z=-152-j*7.8;
+      if(j%2)laneLight(g,x,z);
+      else snowLantern(g,x,z,.78);
+      g.pool(x-s*2,z,3.2,6,'#95a8c9',.48);
+    }
+    for(let j=0;j<7;j++){
+      const x=s*(5.3+2.01*j),z=-127-j*2.49;
+      snowLantern(g,x,z,.48+j*.045);
+      g.pool(x,z,1.6,2.3,'#ffc583',.58);
+    }
+    for(let i=0;i<7;i++){
+      const a=i*Math.PI/6,x=s*(10+4*Math.sin(a)),z=-226-15*Math.cos(a);
+      if(i===3)continue;
+      if(i%2)bench(g,x,z,s);
+      else fir(g,x,z,7.4+i*.53,1);
+    }
+    for(let j=0;j<6;j++)laneLight(g,s*6.7,-242-5.6*j,j%2);
+  }
+  fir(g,0,-251,17.4,3);
+  for(let i=0;i<18;i++){
+    const a=i*tau/18;
+    snowLantern(g,6.7*Math.cos(a),-251+6.7*Math.sin(a),.62);
+  }
+  cable(g,[-10,6.5,-211],[10,6.5,-211],1.28,55,4,true,true);
+  star(g,0,4.62,-211,.8);
+}
+
 function outerDistricts(g){
   illuminationWalk(g);
   lanternSquare(g);
   neighbourhoods(g);
   streetside(g);
   outskirts(g);
+  northernWalk(Object.assign(Object.create(g),{r:randomSource(790)}));
   harbour(Object.assign(Object.create(g),{r:randomSource(429)}));
 }
 

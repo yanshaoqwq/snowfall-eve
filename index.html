@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#14233b">
   <title>雪落之夜 · Snowfall Eve</title>
-  <link rel="stylesheet" href="style.css?v=3e5170903036">
+  <link rel="stylesheet" href="style.css?v=d01118b4f01d">
   <link rel="stylesheet" href="mobile.css?v=e1faaef1d2cf">
   <link rel="icon" href="snow.svg">
 </head>
@@ -76,6 +76,7 @@
                 <span>进入全屏</span>
               </button>
             </div>
+            <label class="option">星灯接力 · 显示路线和星靶<input type="checkbox" id="showRelay" checked></label>
             <div class="option"><span id="quality-label">画质</span>
               <div class="choices" role="radiogroup" aria-labelledby="quality-label">
                 <label><input type="radio" name="quality" value="0.72"><span>流畅</span></label>
@@ -175,6 +176,7 @@
       <canvas id="atlas" width="920" height="920" aria-label="街区地图，北方在上"></canvas>
       <p>金色箭头是你　·　蓝点是朋友　·　松开 Tab 收起</p>
     </aside>
+    <aside id="starWalk" hidden><strong></strong><span></span></aside>
     <aside id="chat" aria-label="街区聊天">
       <button type="button" id="chatButton" aria-expanded="false" aria-controls="composer">聊天 <kbd>Enter</kbd></button>
       <div id="messages" role="log" aria-live="polite" aria-relevant="additions"></div>
@@ -192,27 +194,29 @@
     <div id="failure" role="alert" hidden></div>
   </main>
   <script src="textures.js?v=637bc4769527"></script>
-  <script src="renderer.js?v=914e289449d5"></script>
-  <script src="geometry.js?v=4a2eb2430c15"></script>
-  <script src="architecture.js?v=c4002231530b"></script>
-  <script src="town.js?v=7aa0e11fbff7"></script>
+  <script src="renderer.js?v=dbb1165d8d48"></script>
+  <script src="geometry.js?v=4bc8b4916b41"></script>
+  <script src="architecture.js?v=5f510dc2817c"></script>
+  <script src="town.js?v=065fccfd2bb5"></script>
   <script src="festival.js?v=1fa11462e875"></script>
-  <script src="districts.js?v=b52fce655632"></script>
-  <script src="collision.js?v=d612ce06a4e3"></script>
+  <script src="districts.js?v=39c56824d54a"></script>
+  <script src="collision.js?v=f1cc9b7d221d"></script>
   <script src="snowplay.js?v=30da3e4910f5"></script>
   <script src="bells.js?v=fc2f0e0d62cb"></script>
   <script src="cocoa.js?v=7dac869d9d7f"></script>
   <script src="activities.js?v=bbef8b2862cd"></script>
+  <script src="relay.js?v=204d70d230e2"></script>
+  <script src="starwalk.js?v=4169f0f012c0"></script>
   <script src="portraits.js?v=f710b96b24e3"></script>
   <script src="character.js?v=38bac97825c8"></script>
   <script src="solo.js?v=5cb50d072f93"></script>
-  <script src="company.js?v=28b8799dd3a8"></script>
-  <script src="map.js?v=c3eb69d855a5"></script>
+  <script src="company.js?v=fb4556f84553"></script>
+  <script src="map.js?v=d172ddd81537"></script>
   <script src="music.js?v=28d74f0472b1"></script>
   <script src="settings.js?v=98bd760c9ec0"></script>
   <script src="wardrobe.js?v=a186e67819fd"></script>
   <script src="frost.js?v=61aa377ab217"></script>
   <script src="mobile.js?v=e3afe6ab78fa"></script>
-  <script src="main.js?v=4b46baf5bd94"></script>
+  <script src="main.js?v=4da9c9bfc404"></script>
 </body>
 </html>

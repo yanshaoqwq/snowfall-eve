@@ -4,13 +4,13 @@ const meetingPlaces={
   bells:['市集敲铃',22,-25.6],cocoa:['电车热可可',-9,-32],harbour:['港湾圣诞树',0,190],
   park:['雪灯广场',-78,-75]
 };
-function streetMap(camera,company){
+function streetMap(camera,company,relay){
   const card=document.querySelector('#mapCard'),map=document.querySelector('#atlas');
   const pen=map.getContext('2d');
   const city=document.createElement('canvas');
   city.width=city.height=920;
   const g=city.getContext('2d');
-  function setup(t){t.setTransform(2.12,0,0,2.12,460,470)}
+  function setup(t){t.setTransform(1.88,0,0,1.88,460,535)}
   function dot(ctx,x,z,r,color){
     ctx.beginPath();ctx.arc(x,z,r,0,tau);ctx.fillStyle=color;ctx.fill();
   }
@@ -25,7 +25,7 @@ function streetMap(camera,company){
     if(world.s.id!==1)return;
     setup(g);
     g.fillStyle='#263e56';
-    g.fillRect(-217,-222,435,436);
+    g.fillRect(-250,-288,500,500);
     g.fillStyle='#50677a';
     for(const [l,k,r,f] of world.obstacles){
       if(Math.min(r-l,f-k)>4)g.fillRect(l,k,r-l,f-k);
@@ -34,9 +34,16 @@ function streetMap(camera,company){
     for(const x of [-119,0,119])g.fillRect(x-4,x?-202:-134,8,x?394:326);
     for(const z of [-104,0,108])g.fillRect(-206,z-4,412,8);
     g.fillStyle='#d5e9ef';g.font='11px Georgia';g.textAlign='center';
-    g.fillText('↑ N',185,-193);
+    g.fillText('↑ N',213,-255);
     g.fillRect(-197,190,50,1);g.fillText('50 m',-172,185);
     for(const d of world.entrances)dot(g,d.x,d.z,1.22,['home','inn'].includes(d.kind)?'#94dcff':'#ffca78');
+    g.beginPath();g.lineWidth=6;g.strokeStyle='#98b5c8';
+    for(let x=-202;x<=202;x+=2)g.lineTo(x,northLane(x));
+    g.stroke();
+    for(const x of [-119,119])g.fillRect(x-3,-272,6,70);
+    label(0,-222,'星桥广场');
+    label(-153,-239,'松针巷');
+    label(146,-242,'北坡街');
     label(-.9,-151,'教堂');
     label(-119,-188,'雾中钟塔');
     label(119,0,'彩灯交叉口');
@@ -71,6 +78,7 @@ function streetMap(camera,company){
       pen.setLineDash([3,3]);pen.beginPath();pen.moveTo(p.x,p.z);pen.lineTo(x,z);pen.stroke();
       pen.restore();
     }
+    relay.drawMap(pen);
     meeting(camera);
     for(const p of company.people()){
       meeting(p);

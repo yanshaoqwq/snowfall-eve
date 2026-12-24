@@ -35,15 +35,16 @@
   }});
   const actors=World.movingObjects();
   const activities=createActivities({camera,flash,send:(name,payload)=>company.send(name,payload)});
-  const company=visitors(camera,(shot,id)=>snow.receive(shot,id),activities.sync,seatTaken,flash,displayMessage,clearChat);
+  const relay=starWalk(camera,id=>company.relay(id),flash);
+  const company=visitors(camera,(shot,id)=>snow.receive(shot,id),activities.sync,seatTaken,flash,displayMessage,clearChat,relay.sync);
   actors.paintSelf=g=>company.paintSelf(g);
-  const map=streetMap(camera,company);
+  const map=streetMap(camera,company,relay);
   const snow=createSnowplay({
     camera,canvas,flash,onThrow:company.throwBall,
-    targets:()=>[...activities.targets(),...company.targets()],
+    targets:()=>[...relay.targets(),...activities.targets(),...company.targets()],
     onImpact(id,hit){
       if(id==='self'){frostOnLens();company.mark(hit);flash('啪，接到一个雪球')}
-      else if(!activities.hit(id))flash('雪球落在了朋友身上');
+      else if(!relay.hit(id)&&!activities.hit(id))flash('雪球落在了朋友身上');
     }
   });
   const pad=mobileControls({canvas,settings:openSettings,
@@ -140,12 +141,12 @@
     request=door;
     loading=new AbortController();
     const {signal}=loading;
-    import('./interiors.js?v=1861fada78c1').then(async ({furnishRoom,loadDecor})=>{
+    import('./interiors.js?v=add70985cf1a').then(async ({furnishRoom,loadDecor})=>{
       if(signal.aborted)return;
       const assets=await loadDecor(door.kind,signal);
       if(signal.aborted)return;
-      const model=furnishRoom(door.id,door.kind,assets);
-      device.prepareRoom(model);
+      const model=furnishRoom(door.id,door.kind,assets,door);
+      device.prepareRoom(model,door);
       prepared=roomSurface(door,model);
       if(pendingEntry===door){
         pendingEntry=null;
@@ -161,15 +162,22 @@
   }
   function doorway(){
     if(camera.inside)return Math.hypot(camera.x-camera.inside.x,camera.z-camera.inside.z)<2.25?camera.inside:null;
-    let distance=8,door=null;
+    let distance=8,door=null,preview=null,nearest=8;
     for(const d of entrances){
       const x=camera.x-d.x,z=camera.z-d.z;
-      if(Math.abs(x)>10||Math.abs(z)>10||d.nx*x+d.nz*z<-.08)continue;
+      const v=d.nx*x+d.nz*z;
+      if(v<-.08){
+        if(!d.hall&&v<=-d.back+.05){
+          const gap=Math.hypot(Math.max(0,Math.abs(d.nz*x-d.nx*z)-4*d.width),v+d.back);
+          if(gap<nearest){nearest=gap;preview=d}
+        }
+        continue;
+      }
       const r=Math.hypot(x,z);
       if(r<distance){door=d;distance=r}
     }
     if(!door&&request&&Math.hypot(camera.x-request.x,camera.z-request.z)<10)door=request;
-    preload(door);
+    preload(door||preview);
     if(door&&distance<2.32)return door;
     pendingEntry=null;
     return null;
@@ -183,34 +191,17 @@
     }
     if(opened){
       const p=roomPoint(door,camera);
-      if(Math.abs(p.z-6)*door.length<.24){flash('往旁边退一步再关门');return}
+      if(p.z<6 && (6-p.z)*door.length<door.recess+.27){flash('往旁边退一步再关门');return}
     }
     opened=!opened;
   }
   function drawDoor(dt){
     if(!request)return;
     opening=Math.max(0,Math.min(1,opening+(opened?1:-1)*dt*2.4));
-    const d=request,inside=!!camera.inside;
+    const d=request;
     const t=opening*opening*(3-2*opening);
-    camera.building=t>0||inside?d:null;
-    const {nx,nz,x,z}=d;
-    const box=(u,y,v,w,h,depth,c,m)=>actors.box(x+nz*u+nx*v,y,z-nx*u+nz*v,nx?depth:w,h,nx?w:depth,c,m);
-    const brass=0xe2b36e,wood=0x57392f,trim=0x2c2628;
-    for(const s of [-1,1]){
-      box(s*.975,1.32,0,.129,2.64,.14,trim);
-      const u=s*(.456+.923*t);
-      box(u,1.31,0,.914,2.62,.074,wood);
-      for(const v of [-1,1]){
-        box(u,1.62,v*.04,.758,1.64,.02,trim);
-        box(u,1.62,v*.052,.676,1.55,.013,v<0?0x668098:0xd39c60,1);
-        box(u,.49,v*.041,.74,.44,.018,0x84523c);
-        box(u,1.62,v*.062,.032,1.56,.018,brass);
-        for(const y of [1.39,2.02])box(u,y,v*.062,.68,.03,.018,brass);
-        box(u-s*.338,1.14,v*.085,.044,.45,.066,brass,1);
-      }
-    }
-    box(0,2.66,0,2.13,.13,.18,wood);
-    box(0,2.72,0,2.19,.034,.19,brass,1);
+    camera.building=prepared?.door===d?d:null;
+    camera.doorSlide=t*(d.span*.5+.035);
   }
 
   const seatHint=$('#seatHint');
@@ -333,6 +324,7 @@
     toggleChat(false,false);clearChat();
     ambient.stop();
     company.clear();
+    relay.clear();
     if(document.pointerLockElement)document.exitPointerLock();
     app.classList.remove('walking');
     $('#intro').hidden=false;
@@ -417,6 +409,7 @@
           seatHint.lastChild.textContent=' '+action;
         }
         if(!camera.inside)activities.update(dt,actors);
+        relay.update(actors,!camera.inside&&!settings.isOpen()&&composer.hidden&&!activities.active()&&!rest);
         company.update(dt,actors);
         if(!camera.inside)snow.update(dt,actors);
         map.draw();

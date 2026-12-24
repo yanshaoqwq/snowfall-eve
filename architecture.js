@@ -18,13 +18,21 @@ function facade(g,x,z,side,width,floors,type,sign,shop,venue) {
     pane(u,1.65,.108,bay-.24,2.82,kind,tower?1.17:kind?.87:.72);
     if(entry){
       const door=bay*.69;
-      if(venue)threshold(venue,x+(side?side*.66:u),z+(side?-side*u:.66),side,side?0:1);
       block(u,.106,door,.212,2.6);
       block(u,.265,.26,.13,1.4);
-      box(u,1.31,.148,door,2.58,.11,iron);
-      pane(u,1.32,.211,door-.12,2.38,kind===3?14:2,.92);
-      box(u,1.32,.24,.072,2.48,.091,iron);
-      for(const dir of [-1,1])box(u+dir*.11,1.14,.306,.037,.52,.048,0x9f8865);
+      const dx=x+(side?side*.66:u),dz=z+(side?-side*u:.66);
+      const entryDoor=venue&&threshold(venue,dx,dz,side,side?0:1,door);
+      if(entryDoor)Object.assign(entryDoor,{glass:true,recess:.449,top:2.61});
+      for(const dir of [-1,1]){
+        const start=g.data.n;
+        // A single two-sided pane and its metal rails, with no opaque core.
+        for(const y of [.075,2.56])box(u+dir*door/4,y,.148,door/2,.116,.11,iron);
+        box(u+dir*(door*.5-.029),1.32,.148,.058,2.58,.11,iron);
+        g.panel(x+(side?side*.211:u),1.32,z+(side?-side*u:.211),door-.12,2.38,kind===3?14:2,side,.92,dir);
+        box(u+dir*.018,1.32,.24,.036,2.48,.091,iron);
+        box(u+dir*.11,1.14,.306,.037,.52,.048,0x9f8865);
+        entryDoor?.leaves.push({start,end:g.data.n,dir});
+      }
       box(u,.049,.33,door+.18,.1,.63,slate);
     }
     if(tower||kind===3||kind===2) {
@@ -151,8 +159,7 @@ function building(g,sign,x,z,w,d,floors,type,front,shop) {
   if(z>0){
     const far=z-d/2;
     if(venue){
-      threshold(venue,x,far-.66,0,-1);
-      g.panel(x,1.38,far-.24,1.86,2.76,11);
+      timberDoor(g,venue,x,far-.66,0,-1,.42,1.38,1.86,2.76);
     }
     for(let j=-1;j<=1;j++){
       const sx=x+j*w*.31;
@@ -300,16 +307,16 @@ function church(g,x,z,h,chapels=false){
   const rod=(a,b,r,c)=>g.rod([x+a[0],a[1],z+a[2]],[x+b[0],b[1],z+b[2]],r,c);
   const light=(u,y,o,c,size,p)=>g.point(x+u,y,z+o,c,size,p);
   const pane=(u,y,o,w,t,id)=>g.panel(x+u,y,z+o,w,t,id);
-  if(g.s.id===1)threshold(address(g,x,z,chapels?'church':'clock'),x,z+2.49,0,1);
-  const nave=7.3;
-  box(0,4.33,-7.7,nave*2,8.66,15.4,stone);
-  g.block(x,z-7.7,14.6,15.4,8.66);
+  const venue=g.s.id===1&&address(g,x,z,chapels?'church':'clock',chapels?20:14.6,chapels?34:18);
+  const nave=chapels?10:7.3,depth=chapels?31.5:15.4;
+  box(0,4.33,-depth/2,nave*2,8.66,depth,stone);
+  g.block(x,z-depth/2,nave*2,depth,8.66);
   g.block(x,z-.64,5.10,5.47,h*.684);
   g.shadow(x,z,12,5);
   for(const side of [-1,1]){
     const a=side*nave;
     if(chapels){
-      const u=side*8.38;
+      const u=side*10.58;
       box(u,4.85,-3.11,3.92,9.7,6.32,stone);
       g.block(x+u,z-3.1,4.24,6.81,9.7);
       cupola(g,x+u,9.77,z-2.01,1.96);
@@ -328,9 +335,14 @@ function church(g,x,z,h,chapels=false){
     }
     // Sloped snow-covered roof, buttresses and stained-glass side aisles.
     g.face([x+a,8.6,z],[x,13.5,z],[x,8.6,z],null,stone);
-    g.face([x+a*1.05,8.78,z+.48],[x,13.92,z+.48],[x,13.92,z-15.8],[x+a*1.05,8.78,z-15.8],ice,0,[side*.62,.81,0]);
+    g.face([x+a*1.05,8.78,z+.48],[x,13.92,z+.48],[x,13.92,z-depth-.4],[x+a*1.05,8.78,z-depth-.4],ice,0,[side*.62,.81,0]);
     rod([a*1.05,8.64,.48],[0,13.78,.48],.21,trim);
-    for(let j=0;j<4;j++){
+    g.face([x+a,8.6,z-depth],[x,13.5,z-depth],[x,8.6,z-depth],null,stone);
+    if(chapels){
+      for(let j=0;j<3;j++)g.panel(x+side*(1.8+2.8*j),4.58,z-depth-.04,1.94,5.62,9);
+      box(side*7.94,4.12,.04,1.8,8.24,.24,slate);
+    }
+    for(let j=0;j<(chapels?8:4);j++){
       const o=-1.7-3.9*j;
       g.panel(x+a+side*.04,5,z+o,1.72,4.77,9,side);
       box(a,3.65,o-1.66,.75,7.3,.71,slate);
@@ -354,7 +366,7 @@ function church(g,x,z,h,chapels=false){
   }
   if(chapels){
     const trees=Object.assign(Object.create(g),{r:randomSource(269)});
-    cupola(g,x,13.74,z-9.2,2.32);
+    cupola(g,x,13.74,z-19,3.78);
     for(const side of [-1,1]){
       // Snow over the arched stone surrounds, above a fan of lit tracery.
       for(const u of [3.55,4.95,6.35]){
@@ -407,7 +419,8 @@ function church(g,x,z,h,chapels=false){
       box(side*(2.36+.03*j),3.66+j*.42,2.53,.84,.059,.34,trim);
     }
   }
-  pane(0,1.98,2.094,3.15,3.35,11);
+  if(venue)timberDoor(g,venue,x,z+2.49,0,1,.396,1.98,3.15,3.35,1);
+  else pane(0,1.98,2.094,3.15,3.35,11);
   pane(0,7.08,2.09,3.45,3.45,10);
   light(0,7.08,2.19,white,.6,.40);
   for(let j=0;j<32;j++){
@@ -445,8 +458,19 @@ function address(g,x,z,kind,w=14.6,depth=18){
   g.buildings.push(building);
   return building;
 }
-function threshold(building,x,z,nx,nz){
-  building.doors.push({x,z,nx,nz,angle:Math.atan2(nx,nz),id:building.id,kind:building.kind,name:building.name});
+function threshold(building,x,z,nx,nz,span){
+  const d={x,z,nx,nz,span,leaves:[],angle:Math.atan2(nx,nz),id:building.id,kind:building.kind,name:building.name};
+  building.doors.push(d);
+  return d;
+}
+function timberDoor(g,venue,x,z,nx,nz,recess,y,w,h,brightness=.91){
+  const door=threshold(venue,x,z,nx,nz,w);
+  Object.assign(door,{recess,top:y+h/2,height:h});
+  for(const dir of [-1,1]){
+    const start=g.data.n;
+    g.panel(x-nx*recess,y,z-nz*recess,nz<0?-w:w,h,11,nx,brightness,dir);
+    door.leaves.push({start,end:g.data.n,dir});
+  }
 }
 function streetDoors(g){
   const clear=(x,z)=>Math.abs(x)<g.s.maxX&&z>g.s.far&&z<g.s.front&&
@@ -461,15 +485,34 @@ function streetDoors(g){
       const offset=Math.abs(nx?z-building.z:x-building.x);
       d.width=Math.min(1,(span-2*offset-.58)/10.4);
       d.depth=nx?building.w:building.depth;
-      d.length=Math.min(1,(d.depth-.45)/12);
+      // The threshold is on the pavement, in front of the building footprint.
+      d.back=d.depth+Math.abs((x-building.x)*nx+(z-building.z)*nz)-d.depth*.5;
+      d.hall=building.kind==='church'||building.kind==='clock';
+      d.length=d.hall?1:Math.min(1,d.back/12);
+      // Mark the two original facade leaves in the unused range of the UV
+      // channel. Non-entrance panels remain part of the fixed facade.
+      for(const {start,end,dir} of d.leaves){
+        for(let j=start+9;j<end;j+=12)g.data.data[j]+=dir*2;
+      }
+      // Match the original ground-floor panes on this face, in door coordinates.
+      // Only the part backed by the furnished room can transmit light.
+      d.windows=[];
+      for(const pane of g.windows){
+        if(pane.leaf||pane.y>2.1||pane.alongX!==!!nx)continue;
+        const dx=pane.x-x,dz=pane.z-z,v=dx*nx+dz*nz,u=dx*nz-dz*nx;
+        if(v<-.69||v>-.29||Math.abs(u)<.2)continue;
+        const l=Math.max(-4.95*d.width,u-pane.width/2),r=Math.min(4.95*d.width,u+pane.width/2);
+        if(r-l>.08)d.windows.push([l,r,pane.y-pane.height/2,pane.y+pane.height/2,v]);
+      }
       g.entrances.push(d);
       g.block(x-nx*.054,z-nz*.054,nx?.052:1.89,nx?1.89:.052,2.62);
       // Small warm sconces identify usable thresholds at a distance.
       for(const side of [-1,1]){
-        const u=x+side*nz*1.04,v=z-side*nx*1.04;
-        g.box(u,2.18,v,.119,.39,.119,0x543e32);
-        g.box(u+nx*.063,2.18,v+nz*.063,.112,.27,.112,0xffdf9a,1);
-        g.point(u+nx*.16,2.18,v+nz*.16,0xffbd70,.109,.79);
+        const offset=d.span*.5+.135;
+        const u=x+side*nz*offset,v=z-side*nx*offset;
+        g.box(u-nx*.24,2.18,v-nz*.24,.119,.39,.119,0x543e32);
+        g.box(u-nx*.177,2.18,v-nz*.177,.112,.27,.112,0xffdf9a,1);
+        g.point(u-nx*.08,2.18,v-nz*.08,0xffbd70,.109,.79);
       }
       break;
     }

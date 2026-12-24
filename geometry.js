@@ -23,10 +23,10 @@ class World {
     this.ground=surface(2048);
     const g=this.ground;
     const size=g.canvas.width;
-    const span=style.id===1?512:320;
-    g.scale(size/span,size/span);g.translate(span*.5,style.id===1?256:320*.69);
+    const span=style.id===1?576:320;
+    g.scale(size/span,size/span);g.translate(span*.5,style.id===1?288:320*.69);
     g.fillStyle=style.snow;
-    g.fillRect(-256,-256,512,512);
+    g.fillRect(-288,-288,576,576);
     const weatherRandom=randomSource(style.seed+10883);
     for(let i=0;i<style.count;i++) {
       this.flakes.push(weatherRandom()*30,weatherRandom()*18,weatherRandom()*30,weatherRandom(),weatherRandom());
@@ -87,13 +87,16 @@ class World {
     this.face(a1,e1,p1,q1,c,mode,[0,1,0]);
     if(b>.01) this.face(q,p,e,a,c,mode,[0,-1,0]);
   }
-  panel(x,y,z,width,height,index,side=0,brightness=1) {
+  panel(x,y,z,width,height,index,side=0,brightness=1,leaf=0) {
     const u=(index%4)*.25,v=Math.floor(index/4)*.25;
     const mode=[0,1,2,3,14].includes(index)?3:2;
-    if(mode===3&&this.windows)this.windows.push({x,y,z,alongX:!!side,area:Math.abs(width*height)});
+    if(mode===3&&this.windows)this.windows.push({x,y,z,width:Math.abs(width),height,leaf,alongX:!!side,area:Math.abs(width*height)});
     const tint=[brightness,brightness,brightness];
     const dx=side?0:width,dz=-side*width;
-    const corner=(a,b)=>this.vertex([x+dx*(a-.5),y+height*(.5-b),z+dz*(a-.5)],[side,0,side?0:1],tint,u+.002+.246*a,v+.002+.246*b,mode);
+    const corner=(a,b)=>{
+      const t=leaf?(a+(leaf>0?1:0))*.5:a;
+      this.vertex([x+dx*(t-.5),y+height*(.5-b),z+dz*(t-.5)],[side,0,side?0:1],tint,u+.002+.246*t,v+.002+.246*b,mode);
+    };
     corner(0,0);corner(0,1);corner(1,1);corner(0,0);corner(1,1);corner(1,0);
   }
   rod(a,b,r,c,segments=6,end=r,mode=0){
