@@ -18,9 +18,10 @@ self.onmessage=async ({data:{scripts,source,door,job}})=>{
     if(signal.aborted)return;
     const g=furnishRoom(door.id,door.kind,assets,door);
     const {seats,beds,obstacles,bounds,type,tower}=g;
+    const groups=roomGroups(g.data.array(),door);
     const mesh=packVertices(g.data.array()),lights=g.lights.array();
     const art=g.art.transferToImageBitmap(),decor=g.decor.transferToImageBitmap();
-    self.postMessage({job,model:{seats,beds,obstacles,bounds,type,tower,mesh,lights,art,decor}},
+    self.postMessage({job,model:{seats,beds,obstacles,bounds,type,tower,mesh,groups,lights,art,decor}},
       [mesh.buffer,lights.buffer,art,decor]);
   }catch(error){
     if(!signal.aborted)self.postMessage({job,error:String(error)});

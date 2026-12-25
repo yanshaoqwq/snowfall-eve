@@ -130,10 +130,17 @@ function bench(g,x,z,side){
   g.block(x+side*.052,z,.9,2.72,1.215,.065);
   g.shadow(x,z,1.18,2.3);
   for(const v of [-1.22,1.22]){
-    for(const u of [-.27,.27])g.rod([x+u,0,z+v],[x+u,.53,z+v],.053,iron);
+    for(const u of [-.27,.27]){
+      g.rod([x+u,.045,z+v],[x+u*.86,.473,z+v],.052,iron,6,.043);
+      g.box(x+u,.045,z+v,.158,.09,.155,slate);
+    }
+    g.box(x,.426,z+v,.768,.074,.095,iron);
     g.rod([x+side*.27,.12,z+v],[x+side*.48,1.16,z+v],.048,iron);
-    g.box(x,.684,z+v,.78,.063,.085,iron);
-    g.box(x,.724,z+v,.79,.034,.09,ice);
+    const support=t=>[x+side*(.31-.62*Math.cos(t)),.475+.214*Math.sin(t),z+v];
+    for(let k=0;k<5;k++)g.rod(support(k*.21),support((k+1)*.21),.027,iron);
+    g.box(x,.684,z+v,.765,.052,.11,0x814327);
+    g.box(x,.724,z+v,.775,.031,.114,ice);
+    for(let j=0;j<3;j++)g.box(x+side*(.287+j*.037),.739+j*.169,z+v,.016,.029,.029,0xd69d53);
     g.drift(x,.0,z+v,.58,.213,.32);
   }
   for(let i=0;i<5;i++){
@@ -271,53 +278,6 @@ function cafeBoard(g,x,z){
   g.pool(x,z+.25,1.15,1.45,'#ffc67c',.54);
 }
 
-// A double-faced street clock on the existing banner post, visible from
-// the tram and the market. The bottom of the sign clears the footpath.
-const marketClock={x:13.4,y:3.96,z:-34.48};
-function clockBracket(g){
-  const {x,y,z}=marketClock,brass=0xd79d4e,green=0x194345;
-  const post=z-1.32;
-  for(const h of [.1,.48,2.92,4.96,5.43]){
-    g.rod([x,h-.056,post],[x,h+.056,post],.14,green,10);
-    g.rod([x,h+.056,post],[x,h+.085,post],.143,brass,10);
-  }
-  g.box(x,4.97,z-.16,.16,.14,2.57,green);
-  g.box(x,5.065,z-.16,.186,.062,2.62,ice);
-  g.rod([x,5.43,post],[x,5.073,z-.45],.044,green);
-  g.rod([x,4.995,z],[x,4.56,z],.09,brass,10);
-  g.rod([x-.135,y,z],[x+.135,y,z],.742,green,40);
-  g.drift(x,y+.687,z,.172,.131,.384,ice,12);
-  g.box(x,2.71,z,.137,.691,2.19,green);
-  g.box(x,3.069,z,.201,.072,2.26,brass);
-  g.box(x,3.128,z,.225,.056,2.29,ice);
-  for(const s of [-1,1]){
-    g.rod([x,3.096,z+s*.446],[x,3.54,z+s*.446],.027,brass);
-    g.panel(x+s*.077,2.71,z,2.09,.604,13,s,1.15,0,6);
-    const at=(d,a=0,r=0)=>[x+s*d,y+Math.cos(a)*r,z-s*Math.sin(a)*r];
-    g.rod(at(.13),at(.168),.744,brass,40,.689);
-    g.rod(at(.168),at(.169),.69,green,40,.637);
-    g.rod(at(.17),at(.171),.638,0xffe4ab,40,0,1);
-    for(let j=0;j<12;j++){
-      const a=j*tau/12;
-      g.rod(at(.18,a,.587),at(.18,a,j%3?.517:.446),j%3?.017:.028,iron,5);
-    }
-    g.glow(...at(.206),0xffbc58,3.62,.18);
-  }
-  g.pool(x,z,2.55,2.01,'#ffc675',.36);
-}
-
-function marketHands(g,camera){
-  const {x,y,z}=marketClock;
-  if(camera.inside||Math.abs(camera.x-x)>70||Math.abs(camera.z-z)>70)return;
-  const time=new Date(),minute=time.getMinutes()/60,hour=(time.getHours()%12+minute)/12;
-  for(const s of [-1,1]){
-    const at=(a,r,d)=>[x+s*d,y+Math.cos(a*tau)*r,z-s*Math.sin(a*tau)*r];
-    g.rod(at(hour,-.097,.207),at(hour,.353,.207),.044,iron,6,.024);
-    g.rod(at(minute,-.123,.234),at(minute,.512,.234),.03,0x8d2625,6,.015);
-    g.rod(at(0,0,.255),at(0,0,.275),.066,iron,10,0);
-  }
-}
-
 function festival(g){
   coffeeTram(g,-10.9,-33);
   snowFriend(g,-11.86,-18.6,.24);
@@ -407,7 +367,6 @@ function festival(g){
       if(j<4)cable(g,[x,7.56,z],[x,7.56,z-(j===3?32.7:22.7)],1.36,54,0,true,true);
     }
   }
-  clockBracket(g);
   cafeBoard(g,-7.48,-25.89);
   for(const side of [-1,1]){
     for(const z of [-43.4,-76.1,-87.35,-122.6,-134.4]){

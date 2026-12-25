@@ -189,7 +189,7 @@ function mouseLook(turn){
     };
     if(!background)return fallback();
     return new Promise((resolve,reject)=>{
-      builder??=new Worker('./room-worker.js?v=a5c637df85c5');
+      builder??=new Worker('./room-worker.js?v=35f43da9a111');
       const id=++job;
       builder.onerror=e=>reject(Error(e.message));
       builder.onmessage=({data})=>{

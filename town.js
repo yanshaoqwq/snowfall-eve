@@ -418,9 +418,9 @@ function marketGoods(g,variant,at,box,cloth){
 // either end of the lane. The bracket bolts into the gable, above the lamps.
 function marketEmblem(g,x,z,kind){
   const gold=0xe4a451,cream=0xffe3a5,red=0xa53036,green=0x116453;
-  const y=3.03,at=(u,v,d=0)=>[x+u,y+v,z+d];
-  const box=(u,v,w,h,c,d=.15)=>g.box(x+u,y+v,z,w,h,d,c);
-  const bar=(a,b,r,c)=>g.rod(at(...a),at(...b),r,c,7);
+  const y=3.03,scale=.66,at=(u,v,d=0)=>[x+u*scale,y+v*scale,z+d*scale];
+  const box=(u,v,w,h,c,d=.15)=>g.box(...at(u,v),w*scale,h*scale,d*scale,c);
+  const bar=(a,b,r,c)=>g.rod(at(...a),at(...b),r*scale,c,7);
   const curve=(ox,oy,w,h,lo,hi,r,c)=>{
     const p=t=>[ox+w*Math.cos(t),oy+h*Math.sin(t)];
     for(let i=0;i<12;i++)bar(p(lo+(hi-lo)*i/12),p(lo+(hi-lo)*(i+1)/12),r,c);
@@ -434,11 +434,11 @@ function marketEmblem(g,x,z,kind){
   for(const s of hook?[-1,1]:[1])bar([s*hook,.475],[s*hook,hook?.115:.31],.016,iron);
   if(kind===0){
     const base=v=>at(0,v);
-    g.rod(base(.3),base(.16),.04,gold,16,.188);
-    g.rod(base(.16),base(-.081),.188,gold,16,.24);
-    g.rod(base(-.081),base(-.175),.24,cream,16,.315);
-    g.rod(base(-.175),base(-.176),.315,iron,16,0);
-    g.rod(base(-.17),base(-.254),.054,gold,8,.074);
+    g.rod(base(.3),base(.16),.04*scale,gold,16,.188*scale);
+    g.rod(base(.16),base(-.081),.188*scale,gold,16,.24*scale);
+    g.rod(base(-.081),base(-.175),.24*scale,cream,16,.315*scale);
+    g.rod(base(-.175),base(-.176),.315*scale,iron,16,0);
+    g.rod(base(-.17),base(-.254),.054*scale,gold,8,.074*scale);
     box(0,.302,.128,.078,red);
   }else if(kind===1){
     box(0,-.032,.502,.418,red);
@@ -465,17 +465,42 @@ function marketEmblem(g,x,z,kind){
   }else{
     box(0,-.226,.111,.183,0x995322);
     for(let j=0;j<3;j++){
-      g.rod(at(0,-.191+j*.136),at(0,.143+j*.094),.296-j*.062,j===1?0x368357:green,9,0);
+      g.rod(at(0,-.191+j*.136),at(0,.143+j*.094),(.296-j*.062)*scale,j===1?0x368357:green,9,0);
     }
-    star(g,x,y+.31,z,.093);
+    star(g,...at(0,.31),.093*scale);
   }
-  for(const s of [-1,1])g.point(x,y+.405,z+s*.08,0xffb245,.07,.75);
+  for(const s of [-1,1])g.point(...at(0,.405,s*.08),0xffb245,.046,.64);
 }
 
 const marketSetbacks=[0,.23,-.24,.14,-.16];
+// Inset into the bakery gable, above its fascia. All dimensions are in metres.
+const bakeryDial={x:25+marketSetbacks[2]-2.74,y:3.66,z:-25.6-2*6.15};
+function dialPoint(depth,r=0,turn=0){
+  const {x,y,z}=bakeryDial;
+  return [x-depth,y+Math.cos(turn*tau)*r,z+Math.sin(turn*tau)*r];
+}
+function bakeryClock(g){
+  const at=dialPoint,brass=0xcc9146;
+  g.rod(at(-.073),at(.012),.317,iron,32,.312);
+  g.rod(at(.012),at(.033),.312,brass,32,.285);
+  g.rod(at(.033),at(.034),.285,0xffda99,32,0,1);
+  for(let i=0;i<12;i++){
+    g.rod(at(.039,.259,i/12),at(.039,i%3?.225:.193,i/12),i%3?.007:.012,iron,5);
+    g.rod(at(.038,.275,(i+.5)/12),at(.038,.27,(i+.5)/12),.006,brass,4);
+  }
+}
+function marketHands(g,camera){
+  const {x,z}=bakeryDial;
+  if(camera.inside||camera.x>x||Math.hypot(camera.x-x,camera.z-z)>45)return;
+  const time=new Date(),minute=time.getMinutes()/60,hour=(time.getHours()%12+minute)/12;
+  g.rod(dialPoint(.05,-.04,hour),dialPoint(.05,.16,hour),.019,iron,6,.009);
+  g.rod(dialPoint(.071,-.05,minute),dialPoint(.071,.226,minute),.013,0x85261c,6,.006);
+  g.rod(dialPoint(.081),dialPoint(.095),.026,iron,10,0);
+}
 function marketRow(g){
   // Preserve the seven bell positions and the unobstructed path along x=20.32.
   marketSetbacks.forEach((dx,j)=>marketChalet(g,25+dx,-25.6-j*6.15,j));
+  bakeryClock(g);
 }
 function cupSteam(g,camera,time){
   const x=25+marketSetbacks[3]-1.738,z=-25.6-3*6.15;
@@ -546,7 +571,7 @@ function marketChalet(g,x,z,variant){
   // Projecting gables face the shoppers. Vary the peak, fascia, merchandise
   // and trim along the row so the stalls have distinct silhouettes.
   const peak=[4.06,3.67,4.31,3.79,4.19][variant],eave=2.59;
-  marketEmblem(g,x-3.62,z+(variant===2?1.13:-1.13),variant);
+  marketEmblem(g,x-3.33,z+(variant===2?1.13:-1.13),variant);
   for(const side of [-1,1]){
     const edge=side*2.74;
     const a=at(0,peak,-2.66),b=at(edge,eave,-2.66);

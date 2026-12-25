@@ -4,12 +4,14 @@ function starWalk(camera,send,flash){
   const rules=starRelay(),card=document.querySelector('#starWalk');
   const title=card.querySelector('strong'),hint=card.querySelector('span');
   let state=rules.initial(),goals=rules.next(state),online=false,offset=0,nextSend=0;
-  let lastTime=0,hidden=false,best=0,burst=null,tracked=null;
+  let lastTime=0,hidden=false,best=0,burst=null,tracked=null,attempt=null;
   const toggle=document.querySelector('#showRelay');
   try{toggle.checked=localStorage.getItem('eve.relay')!=='off'}catch{}
   hidden=!toggle.checked;
   toggle.onchange=()=>{
     hidden=!toggle.checked;
+    tracked=attempt=burst=null;
+    lastTime=0;
     try{localStorage.setItem('eve.relay',hidden?'off':'on')}catch{}
   };
   try{best=Number(localStorage.getItem('eve.relayBest'))||0}catch{}
@@ -21,7 +23,7 @@ function starWalk(camera,send,flash){
       online=false;return;
     }
     const joining=!online;
-    if(joining){tracked=burst=null;lastTime=0}
+    if(joining){tracked=attempt=burst=null;lastTime=0}
     online=true;offset=serverTime-Date.now();
     state=value;
     changed(joining);
@@ -30,14 +32,15 @@ function starWalk(camera,send,flash){
     const old=goals;
     goals=rules.next(state);
     nextSend=0;
-    if(!state.last){tracked=null;burst=null;return}
+    if(!state.last){tracked=attempt=burst=null;return}
     const previous=old.find(g=>g.id===state.last.id);
     if(!silent&&!hidden&&previous){
       burst={...previous,at:now()};
-      if(Math.hypot(previous.x-camera.x,previous.z-camera.z)<22){
-        tracked=previous.i;
+      // A neighbour reaching a checkpoint shouldn't pin a route for bystanders.
+      if(attempt?.id===previous.id&&now()-attempt.at<3000){
+        tracked=previous.i;attempt=null;
       }
-      if(state.finish===null)flash(state.last.who+' 点亮了'+previous.name+' · '+(previous.j+1));
+      if(state.finish===null&&tracked===previous.i)flash(state.last.who+' 点亮了'+previous.name+' · '+(previous.j+1));
     }
     if(state.finish!==null&&!silent&&!hidden){
       const elapsed=state.finish-state.start;
@@ -50,6 +53,7 @@ function starWalk(camera,send,flash){
     const time=now();
     if(time<nextSend)return;
     nextSend=time+600;
+    attempt={id,at:time};
     if(online){send(id);return}
     if(rules.advance(state,{...camera,id:0,nickname:camera.nickname||'我',scene:1},id,time))changed();
   }
@@ -62,39 +66,33 @@ function starWalk(camera,send,flash){
     if(!goals.some(g=>g.hit&&g.id===id))return false;
     reach(id);return true;
   }
+  // Flat enamel inlays replace the floating gates. Only throwable targets
+  // need a star at eye height. The original collection radii still apply.
   function marker(g,goal,t,lit=false){
     const {x,z,color}=goal,dist=Math.hypot(x-camera.x,z-camera.z);
-    if(dist>120)return;
-    const y=goal.hit?1.72:1.54+.11*Math.sin(t*2.6),r=goal.hit?.73:.96;
-    const active=goal.active!==false,c=active?color:0x586077;
-    const a=Math.atan2(camera.x-x,camera.z-z),dx=Math.cos(a),dz=-Math.sin(a);
-    const p=(angle,radius)=>[x+dx*radius*Math.sin(angle),y+radius*Math.cos(angle),z+dz*radius*Math.sin(angle)];
-    if(lit){
-      g.point(x,2.85,z,c,.38,1.6);
-      if(dist<44)star(g,x,2.85,z,.31);
-      for(let i=0;i<16;i++)g.point(x+Math.cos(i*tau/16)*1.6,.07,z+Math.sin(i*tau/16)*1.6,c,.086,1.3);
-      return;
+    if(dist>(lit?14:goal.hit?44:28))return;
+    const active=goal.active!==false,c=active?color:0x66718a;
+    const r=lit?.155:.38,center=[x,.053,z];
+    const tip=(i,scale)=>{
+      const a=i*tau/8,d=r*scale*(i%2?.32:1);
+      return [x+d*Math.sin(a),.046,z+d*Math.cos(a)];
+    };
+    for(let i=0;i<8;i++){
+      const a=tip(i,.82),b=tip(i+1,.82);
+      g.face(center,a,b,null,i%2?c:0xffedc4,1);
+      if(!lit)g.face(a,b,tip(i+1,1),tip(i,1),0x996837,0,[0,1,0]);
     }
-    if(active){
-      for(let i=0;i<9;i++)g.point(x,3.2+i*.72+(t*.6)%1,z,c,.19,1-i*.087);
-      g.glow(x,y,z,c,3.24,.51);
-    }
-    const n=dist>32?12:32;
-    for(let i=0;i<n;i++){
-      const u=tau*i/n,b=tau*(i+1)/n;
-      g.face(p(u,r),p(b,r),p(b,r+.057),p(u,r+.057),c,1);
-      if(i%2===0&&active)g.point(...p(u+t*.53,r+.089),c,.083,1.43);
-    }
-    if(goal.hit){
-      for(let i=0;i<10;i++)g.face([x,y,z],p(i*tau/10,i%2?.28:.65),p((i+1)*tau/10,i%2?.65:.28),null,c,1);
-    }else{
-      for(let i=-1;i<=1;i++)for(const s of [-1,1])
-        g.rod([x+s*.34*dx,y+i*.29+.11,z+s*.34*dz],[x,y+i*.29-.08,z],.038,c,5,.038,1);
-    }
-    for(let i=0;i<24;i++){
-      const u=i*tau/24;
-      g.point(x+Math.cos(u)*1.52,.07,z+Math.sin(u)*1.52,c,.084,active?1.24:.21);
-    }
+    if(lit)return;
+    const pulse=active&&!reduced.matches?.12*Math.sin(t*2.6):0;
+    g.point(x,.082,z,c,.095,.78+pulse);
+    if(!goal.hit)return;
+    const angle=Math.atan2(camera.x-x,camera.z-z),dx=Math.cos(angle),dz=-Math.sin(angle);
+    const p=i=>{
+      const a=i*tau/10,u=(i%2?.126:.286)*Math.sin(a);
+      return [x+dx*u,1.72+(i%2?.126:.286)*Math.cos(a),z+dz*u];
+    };
+    for(let i=0;i<10;i++)g.face([x,1.72,z],p(i),p(i+1),null,i%2&&active?0xffedc4:c,1);
+    if(active)g.point(x,1.72,z,c,.133,.82+pulse);
   }
   function celebrate(g,age){
     const palette=[0xffbc57,0x75ddff,0xff6387,0xd296ff,0x83ffc1];
@@ -121,7 +119,8 @@ function starWalk(camera,send,flash){
     const time=now(),t=time*.001;
     if(!online&&rules.reset(state,time))changed();
     const localTask=request&&(hidden||state.finish===null);
-    card.hidden=!show||hidden&&!localTask;
+    if(localTask||hidden||camera.inside||state.finish!==null)card.hidden=!show||hidden&&!localTask;
+    card.classList.toggle('compact',!localTask&&state.finish===null);
     if(localTask){
       title.textContent=request[0];hint.textContent=request[1];
       lastTime=0;
@@ -136,10 +135,10 @@ function starWalk(camera,send,flash){
       }
     }
     for(let i=0;i<3;i++)for(let j=0;j<state.progress[i];j++)marker(g,rules.step(state,i,j),t,true);
-    if(burst&&time-burst.at<1080){
+    if(!reduced.matches&&burst&&time-burst.at<1080){
       const f=(time-burst.at)*.001;
-      for(let i=0;i<43;i++)g.point(burst.x+Math.cos(i*2.4)*f*3,1.6+f*(i%7)-3*f*f,
-        burst.z+Math.sin(i*2.4)*f*3,burst.color,.086,(1.08-f)*1.42);
+      for(let i=0;i<12;i++)g.point(burst.x+Math.cos(i*2.4)*f*.69,.1+f*(1.2+i%4*.4)-1.5*f*f,
+        burst.z+Math.sin(i*2.4)*f*.69,burst.color,.054,1.08-f);
     }
     if(!goals.length)return;
     let nearest=Infinity,guide;
@@ -151,15 +150,17 @@ function starWalk(camera,send,flash){
       const cost=d<5?d:d+(tracked!==null&&tracked!==goal.i?500:0);
       if(cost<nearest){nearest=cost;guide=goal}
     }
-    if(localTask||!guide||time<lastTime)return;
+    if(localTask||!guide)return;
+    // When exploring, show just a nearby hint. Full progress lives on the map.
+    card.hidden=!show||tracked===null&&nearest>(guide.hit?14:5);
+    if(card.hidden||time<lastTime)return;
     lastTime=time+100;
     const dx=guide.x-camera.x,dz=guide.z-camera.z,dist=Math.hypot(dx,dz);
     const a=Math.atan2(dx,-dz)-camera.yaw;
     const arrow='↑↗→↘↓↙←↖'[(Math.round(a*4/Math.PI)%8+8)%8];
     const count=state.progress.reduce((a,b)=>a+b,0)+state.chord;
-    title.textContent='星灯接力  '+count+'/18  ·  '+(state.start===null?'穿过光环出发':clock(time-state.start));
-    const task=guide.hit?(dist>15?'靠近星靶':'用雪球击中亮星'):'穿过光环';
-    hint.textContent=arrow+' '+guide.name+'  '+Math.round(dist)+' m  ·  '+task;
+    title.textContent='✦ '+count+'/18';
+    hint.textContent=guide.hit&&dist<=15?'雪球击星 '+arrow:!guide.hit&&dist<5?'踩亮地星 '+arrow:arrow+' '+guide.name+' '+Math.round(dist)+'m';
   }
   const reduced=matchMedia('(prefers-reduced-motion: reduce)');
   function drawMap(pen){
@@ -174,9 +175,14 @@ function starWalk(camera,send,flash){
     }
     pen.restore();
   }
+  function progress(){
+    if(hidden)return '';
+    const count=state.progress.reduce((a,b)=>a+b,0)+state.chord;
+    return '星灯 '+count+'/18'+(state.start===null?'  踩亮地星出发':'  '+clock((state.finish??now())-state.start));
+  }
   function clear(){
-    state=rules.initial();goals=rules.next(state);tracked=burst=null;
+    state=rules.initial();goals=rules.next(state);tracked=attempt=burst=null;
     offset=lastTime=nextSend=0;online=false;card.hidden=true;
   }
-  return {sync,update,hit,targets,drawMap,clear,now};
+  return {sync,update,hit,targets,drawMap,progress,clear,now};
 }

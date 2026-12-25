@@ -296,14 +296,19 @@ function snowBuddies(camera,company,flash){
       if(progress[i]===3||d>36)continue;
       const goal=target(i);
       animal(g,i,s.x,s.z,progress[i],.91);
-      star(g,goal.x,goal.y,goal.z,goal.r*.64);
-      g.glow(goal.x,goal.y,goal.z,0xffbd61,2.25,.57);
-      for(let j=0;j<18;j++){
-        const a=tau*j/18;
-        g.point(goal.x+goal.r*.76*Math.sin(a),goal.y+goal.r*.76*Math.cos(a),goal.z,0xffdf91,.057,1.4);
-      }
       const facing=(s.x-camera.x)*Math.sin(camera.yaw)-(s.z-camera.z)*Math.cos(camera.yaw);
-      if(show&&d<13&&facing>d*.54){
+      // Keep the forgiving hit radius, but leave the skyline clear. The
+      // little gold pin faces the player from either side of the crossing.
+      if(d<20){
+        const r=ready?.17:.115,angle=Math.atan2(camera.x-goal.x,camera.z-goal.z);
+        const point=i=>{
+          const a=i*tau/10,l=i%2?r*.46:r,u=l*Math.sin(a);
+          return [goal.x+u*Math.cos(angle),goal.y+l*Math.cos(a),goal.z-u*Math.sin(angle)];
+        };
+        for(let k=0;k<10;k++)g.face([goal.x,goal.y,goal.z],point(k),point(k+1),null,k%2?0xffb234:0xffe38c,1);
+        g.point(goal.x,goal.y,goal.z,0xffc875,.048,.8);
+      }
+      if(show&&d<(ready?13:4.6)&&facing>d*.54){
         const hint=ready?(camera.touch?'对准金星，点抛雪':'对准金星，左键抛出'):(camera.touch?'点捧雪，再抛向金星':'按 E 捧雪，抛向金星');
         task=['堆一只'+s.name+'陪你走  '+progress[i]+'/3',hint];
       }
