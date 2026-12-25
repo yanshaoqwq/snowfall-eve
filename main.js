@@ -317,9 +317,13 @@ function mouseLook(turn){
     releaseControls();
     const {x,z,yaw}=camera;
     const turn=Math.atan2(Math.sin(seat.yaw-yaw),Math.cos(seat.yaw-yaw));
-    // Keep the existing view when it fits the seated head range.
-    const correction=Math.sign(turn)*Math.max(0,Math.abs(turn)-1.35);
-    rest={seat,x,z,yaw,turn:correction,progress:0,leaving:false,
+    // Side approaches to a dining seat otherwise leave the place setting
+    // outside the view. Keep the player's framing if the table is in sight.
+    const table=motion()>0&&['cafe','tea','bakery'].includes(camera.inside?.kind);
+    const correction=Math.sign(turn)*Math.max(0,Math.abs(turn)-(table?.28:1.35));
+    const pitch=camera.pitch;
+    const tilt=table?Math.min(-.24,Math.max(-.64,pitch))-pitch:0;
+    rest={seat,x,z,yaw,pitch,tilt,turn:correction,progress:0,leaving:false,
       duration:Math.max(.64,Math.abs(correction)*.6,Math.hypot(seat.x-x,seat.z-z)*.43)};
     camera.seat=seat.id;
     camera.seatYaw=seat.yaw;
@@ -422,6 +426,7 @@ function mouseLook(turn){
     camera.y=(camera.base||0)+1.62-.29*t;
     if(!p.leaving&&p.turn!==null){
       camera.yaw=p.yaw+p.turn*t;
+      if(p.tilt)camera.pitch=p.pitch+p.tilt*t;
       if(t===1)p.turn=null;
     }
     if(p.leaving&&t===0){clearSeat();rest=null}

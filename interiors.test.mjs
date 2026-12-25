@@ -101,6 +101,69 @@ test('bookshops have wall shelves, low displays and a return route from every wi
   }
 });
 
+function visitShop(kind,id,left,right,back,width=1){
+  const d={id,kind,left,right,back,width,length:1,depth:back-.66,x:0,z:0,nx:0,nz:1,angle:0};
+  const model=furnish(id,kind,models(kind),d);
+  const {roomSurface,streetPoint}=runInNewContext(source+'\n'+readFileSync('collision.js','utf8')+'\n({roomSurface,streetPoint})',{document});
+  const room=roomSurface(d,model),p={x:0,z:3.6};
+  const go=(x,z)=>{
+    room.solve(p,x-p.x,z-p.z);
+    assert.ok(Math.hypot(x-p.x,z-p.z)<.01,JSON.stringify({kind,id,x,z,p}));
+  };
+  const reach=(x,z,seat)=>room.canReach(streetPoint(d,x,z),seat);
+  assert.ok(room.seats.length<=30);
+  for(const seat of model.seats){
+    const approach=Array.from({length:32},(_,i)=>i*Math.PI/16).some(a=>{
+      const x=seat.x+1.24*Math.cos(a),z=seat.z+1.24*Math.sin(a);
+      return x>model.bounds.minX&&x<model.bounds.maxX&&z>model.bounds.far&&z<5.02&&
+        !model.obstacles.some(([l,k,r,f])=>x>l&&x<r&&z>k&&z<f)&&reach(x,z,room.seats[seat.id]);
+    });
+    assert.ok(approach,kind+' '+id+' no clear approach to seat '+seat.id);
+  }
+  return {room,model,reach,go};
+}
+
+test('staff can work behind the counter while customers pass the till and approach a table',()=>{
+  for(const args of [['cafe',4,-11.49,8.87,27.66],['cafe',45,-4.18,4.18,16.44,.836],
+                     ['bakery',17,-14.53,11.83,26.66],['bakery',64,-7.8,4.55,24.44,.91]]){
+    const {room,go,reach}=visitShop(...args);
+    const cafe=args[0]==='cafe',side=cafe||args[1]%2?1:-1;
+    const line=side*(cafe?-1.36:-1.15),staff=side*(cafe?-3.91:-3.42);
+    go(0,4.36);go(staff,4.36);go(staff,-4.31);go(staff,4.36);
+    go(line,4.36);go(line,1.8);go(line,-.45);go(line,-2.59);go(0,-2.59);
+    const z=cafe?-2.39:-1.4;
+    go(0,z);go(side*1.36,z);
+    assert.ok(reach(side*1.36,z,room.seats[cafe?0:1]));
+    assert.ok(!reach(side*(cafe?2.56:2.45),cafe?-4.75:-3.61,room.seats[cafe?0:1]));
+    go(0,z);go(0,3.6);
+  }
+});
+
+test('tea screens block seat selection and benches support paired reclining',()=>{
+  const {model,room,reach,go}=visitShop('tea',19,-9.18,9.18,27.66);
+  const bench=room.seats[0];
+  assert.equal(room.seats.find(s=>s.id===bench.bed.other).bed.other,bench.id);
+  assert.equal(bench.bed.support,.51);
+  const chair=model.seats[2];
+  assert.equal(reach(chair.x,-2.63,room.seats[2]),false);
+  go(0,-.87);go(-1.38,-.87);
+  assert.ok(reach(-1.38,-.87,room.seats[3]));
+  go(0,-.87);go(0,-18.1);go(0,3.6);
+});
+
+test('both inn rooms have a clear foot aisle, reachable bed and a screened approach',()=>{
+  const {room,reach,go}=visitShop('inn',9,-9.18,9.18,27.66);
+  for(const bed of room.beds){
+    const s=bed.roomSide;
+    assert.ok(!reach(s*2.58,.05,bed));
+    assert.ok(!reach(0,-4.21,bed));
+    go(0,-1.8);go(s*3.42,-1.8);go(s*1.29,-1.8);go(s*1.29,-4.26);
+    assert.ok(reach(s*1.29,-4.26,bed));
+    go(s*1.29,-1.8);go(0,-1.8);
+  }
+  go(0,-19.6);go(0,3.6);
+});
+
 test('a wide off-centre shop meets both walls without exposing wood beyond the storefront',()=>{
   const door={back:21.66,depth:21,length:1,width:1,left:-10.81,right:8.18};
   const room=furnish(8,'toys',models('toys'),door);

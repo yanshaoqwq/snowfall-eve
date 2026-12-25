@@ -252,7 +252,7 @@ function roomSurface(d,model){
   const beds=(model.beds||[]).map((bed,i)=>({...streetPoint(d,bed.x,bed.z),
     yaw:bed.yaw-d.angle,id:1024+d.id*32+30+i,roomSide:bed.roomSide}));
   const result={door:d,seats,beds,solve};
-  if(model.tower||d.kind==='books'){
+  if(model.tower||['books','cafe','bakery','inn','tea'].includes(d.kind)){
     // Interaction distance alone can select a chair through a partition or
     // carry the player across a desk. Trace the approach in room coordinates.
     result.canReach=(camera,target)=>{

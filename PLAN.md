@@ -23,8 +23,10 @@
 - [x] [花店](https://yanshaoqwq.github.io/snowfall-eve/?walk=1&view=flowers)、[礼物店](https://yanshaoqwq.github.io/snowfall-eve/?walk=1&view=gifts)和[玩具店](https://yanshaoqwq.github.io/snowfall-eve/?walk=1&view=toys)的侧厅改用阶梯花台、礼盒台和木制小火车展台。保留通往后窗的中间通道。修正入口礼物位置和简化座椅靠背朝向。
 - [x] [北星书店](https://yanshaoqwq.github.io/snowfall-eve/?walk=1&view=books) 按店宽排书架、新书低展台和窗前书桌。用四种平面检查每张椅子的往返路线和桌面遮挡，在 33 号窄店与 65 号宽店实走，落座后沿原路回到柜台。
 - [x] 手机摇杆、奔跑和右侧动作键向中间移动屏宽的 4%，最多 34 像素。保留安全区和按键尺寸。触屏模拟覆盖 7 种横竖屏尺寸，其中 390 × 844 和 844 × 390 测试同时移动和跳跃。
-- [ ] **咖啡馆和面包店** 从排队、点单、取餐到落座走一遍。给柜台后方留出操作通道，甜点夹、托盘和收款机分区，检查餐具与桌面高度、椅背与邻桌的间距。
-- [ ] **旅馆和茶室** 先查大堂到客房的视线、床尾过道和行李位置，再调茶桌与坐垫高度。重点看靠近隔墙时会不会选中另一侧的座位。
+- [x] [街角咖啡馆](https://yanshaoqwq.github.io/snowfall-eve/?walk=1&view=lounge) 与[面包店](https://yanshaoqwq.github.io/snowfall-eve/?walk=1&view=bakery) 分开陈列、结账和取餐位置。咖啡机朝向店员，面包按品种分层，留出柜后通道。实走柜台两侧到餐位，检查桌椅间距和落座方向。
+- [x] [雪松旅馆](https://yanshaoqwq.github.io/snowfall-eve/?walk=1&view=inn) 的床垫对齐躺姿，行李架放在床侧，走廊直通后厅和窗前双人阅读区。[雪夜茶房](https://yanshaoqwq.github.io/snowfall-eve/?walk=1&view=tea) 用木格屏风分隔四人席，窗边设双人席。沿过道走时不能隔着屏风、隔墙或桌子坐下。
+- [x] 用地图里 18 家咖啡馆、16 家面包店、10 家茶室和 4 家旅馆的实际门和外墙尺寸，逐座检查入口可达性和落座路径。保留窄店、宽店、镜像柜台和两侧客房的自动测试。
+- [ ] 录制小屏竖屏下从侧面入座、起身、转身离店的过程。对照减少动态效果开关，检查餐具是否被互动按钮遮挡。多人坐在同排时核对相邻手臂和桌沿的位置。
 
 ## 12 月 25 日 · 四处街景和捧果动作
 
