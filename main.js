@@ -31,6 +31,38 @@ function mouseLook(turn){
   }
   return {move,reset};
 }
+
+// One entrance controls movement, while several shop windows can share the view.
+function nearbyInteriors(entrances,camera,touch,request,limit){
+  let door=null,distance=2.32;
+  const nearby=[],range=touch?32:42,fx=Math.sin(camera.yaw),fz=-Math.cos(camera.yaw);
+  for(const d of entrances){
+    const x=camera.x-d.x,z=camera.z-d.z;
+    const v=d.nx*x+d.nz*z,u=d.nz*x-d.nx*z;
+    if(v>=-.08){
+      const r=Math.hypot(x,z);
+      if(r<distance){door=d;distance=r}
+    }else if(d.hall||v> -d.back+.05)continue;
+    // Use the closest point on the whole facade, including the back window.
+    const lateral=d.hall?u:Math.max(0,d.left-u,u-d.right);
+    const gap=Math.hypot(lateral,v<-.08?v+d.back:v);
+    if(gap>range+(camera.fronts?.includes(d)?4:0))continue;
+    const facing=-(x*fx+z*fz)/Math.max(.1,Math.hypot(x,z));
+    const score=gap+(1-facing)*9-(camera.fronts?.includes(d)?2:0)-(d===request?2:0);
+    nearby.push({d,gap,score});
+  }
+  nearby.sort((a,b)=>a.score-b.score);
+  const focus=door||nearby[0]?.d;
+  const fronts=focus?[focus]:[];
+  for(const {d} of nearby){
+    if(d!==focus&&!d.hall)fronts.push(d);
+    if(fronts.length===limit)break;
+  }
+  const detailRange=(touch?12:17)+(focus===request?5:0);
+  const needsDetail=focus&&(door||focus.hall||nearby[0].gap<detailRange);
+  return {fronts,door,detail:needsDetail?focus:null};
+}
+
 (function(){
   const $=q=>document.querySelector(q);
   const canvas=$('#world');
@@ -179,60 +211,88 @@ function mouseLook(turn){
   }
   let entrances=[],prepared,request,failedDoor,pendingEntry,loading;
   let opened=false,opening=0;
-  let builder,job=0;
+  // A first view through the glass must not queue behind a furniture download.
+  const builders=[null,null];
+  let job=0,previewJob,previewDoor;
+  const skippedPreviews=new Set();
   let background=typeof Worker==='function'&&typeof OffscreenCanvas==='function';
-  function buildRoom(door,signal){
+  function buildRoom(door,signal,preview=false){
+    const lane=preview?1:0;
     const fallback=async()=>{
+      if(signal.aborted)return;
       const {loadDecor,furnishRoom}=await import('./interiors.js');
-      const assets=await loadDecor(door.kind,signal);
-      if(!signal.aborted)return furnishRoom(door.id,door.kind,assets,door);
+      const assets=preview?null:await loadDecor(door.kind,signal);
+      if(!signal.aborted)return furnishRoom(door.id,door.kind,assets,door,preview);
     };
     if(!background)return fallback();
     return new Promise((resolve,reject)=>{
-      builder??=new Worker('./room-worker.js');
+      const builder=builders[lane]??=new Worker('./room-worker.js');
       const id=++job;
       builder.onerror=e=>reject(Error(e.message));
       builder.onmessage=({data})=>{
         if(data.job!==id||signal.aborted){
-          data.model?.art.close();data.model?.decor.close();return;
+          data.model?.art.close();data.model?.decor?.close();return;
         }
         if(data.error)reject(Error(data.error));
         else resolve(data.model);
       };
       signal.addEventListener('abort',()=>{builder?.postMessage({});resolve()},{once:true});
       const scripts=Array.from(document.scripts,s=>s.src).filter(s=>/\/(renderer|geometry|town)\.js(\?|$)/.test(s));
-      builder.postMessage({job:id,door,scripts,source:new URL('./interiors.js',location.href).href});
+      builder.postMessage({job:id,door,preview,scripts,source:new URL('./interiors.js',location.href).href});
     }).catch(error=>{
       if(signal.aborted)return;
       console.warn('Room worker unavailable',error);
-      builder?.terminate();builder=null;background=false;
+      builders[lane]?.terminate();builders[lane]=null;background=false;
       return fallback();
     });
   }
+  function previewFronts(list){
+    if(previewJob){
+      if(list.includes(previewDoor))return;
+      previewJob.abort();previewJob=null;
+    }
+    const d=list.find(d=>!d.hall&&!device.hasPreview(d)&&!skippedPreviews.has(d));
+    if(!d)return;
+    previewDoor=d;
+    previewJob=new AbortController();
+    const {signal}=previewJob;
+    buildRoom(d,signal,true).then(async model=>{
+      if(signal.aborted)return;
+      await device.stageRoom(model,signal,d);
+      if(!signal.aborted)device.prepareRoom(model,d,null);
+    }).catch(error=>{
+      if(!signal.aborted){skippedPreviews.add(d);console.warn('Window preview unavailable',error)}
+    }).finally(()=>{if(!signal.aborted)previewJob=null});
+  }
   function releaseRoom(){
+    previewJob?.abort();previewJob=null;skippedPreviews.clear();
+    camera.fronts=[];
     loading?.abort();
     request=null;failedDoor=null;pendingEntry=null;
     opened=false;opening=0;
     delete camera.building;
-    if(prepared)device.prepareRoom(null);
+    device.prepareRoom(null);
     prepared=null;
   }
   function preload(door){
     if(door===request)return;
-    if(!door){releaseRoom();return}
     loading?.abort();
+    prepared=null;camera.building=null;camera.doorSlide=0;
     failedDoor=pendingEntry=null;
     opened=false;opening=0;
     request=door;
+    if(!door)return;
     const ready=device.recallRoom(door);
     if(ready){prepared=ready;return}
     loading=new AbortController();
     const {signal}=loading;
     buildRoom(door,signal).then(async model=>{
       if(signal.aborted)return;
-      await device.stageRoom(model,signal);
+      await device.stageRoom(model,signal,door);
       if(signal.aborted)return;
-      prepared=roomSurface(door,model);
+      // Collision checks keep their input alive. Leave the large upload buffers out.
+      const {obstacles,bounds,tower,seats,beds}=model;
+      prepared=roomSurface(door,{obstacles,bounds,tower,seats,beds});
       device.prepareRoom(model,door,prepared);
       if(pendingEntry===door){
         pendingEntry=null;
@@ -248,29 +308,17 @@ function mouseLook(turn){
   }
   function doorway(){
     if(camera.inside)return !camera.base&&Math.hypot(camera.x-camera.inside.x,camera.z-camera.inside.z)<2.25?camera.inside:null;
-    let door=null,nearest=Infinity,preview=null,distance=2.32;
-    const range=touch?19:28,fx=Math.sin(camera.yaw),fz=-Math.cos(camera.yaw);
-    for(const d of entrances){
-      const x=camera.x-d.x,z=camera.z-d.z;
-      const v=d.nx*x+d.nz*z,u=d.nz*x-d.nx*z;
-      if(v>=-.08){
-        const r=Math.hypot(x,z);
-        if(r<distance){door=d;distance=r}
-      }else if(d.hall||v> -d.back+.05)continue;
-      const gap=Math.hypot(d.hall?u:Math.max(0,d.left-u,u-d.right),v<-.08?v+d.back:v);
-      if(gap>range+(d===request?5:0))continue;
-      const facing=-(x*fx+z*fz)/Math.max(.1,Math.hypot(x,z));
-      const score=gap+(1-facing)*6-(d===request?3:0);
-      if(score<nearest){nearest=score;preview=d}
-    }
-    preload(door||preview);
+    const {fronts,door,detail}=nearbyInteriors(entrances,camera,touch,request,device.frontLimit);
+    camera.fronts=fronts;
+    previewFronts(fronts);
+    preload(detail);
     if(door)return door;
     pendingEntry=null;
     return null;
   }
   function openDoor(door){
     if(prepared?.door!==door){
-      if(failedDoor===door){releaseRoom();preload(door)}
+      if(failedDoor===door){preload(null);preload(door)}
       pendingEntry=pendingEntry===door?null:door;
       flash(pendingEntry?'正在准备室内…':'已取消开门');
       return;
@@ -452,6 +500,10 @@ function mouseLook(turn){
   function loadTown(){
     const town=makeTown(avenueMap);
     entrances=town.entrances;
+    // Old bookmarks now lead to landmarks on the same street network.
+    const view=params.get('view')||({'0':'clock','2':'crossing'})[params.get('scene')];
+    home(Object.hasOwn(avenueMap.views,view)?avenueMap.views[view]:avenueMap.start);
+    doorway();
     device.load(town,avenueMap,touch);
     slide=walkingSurface(avenueMap,town.obstacles);
     album.load(avenueMap,town.obstacles,slide);
@@ -459,9 +511,6 @@ function mouseLook(turn){
     festival.load(town.lamps);
     snow.reset(town);
     map.load(town);
-    // Old bookmarks now lead to landmarks on the same street network.
-    const view=params.get('view')||({'0':'clock','2':'crossing'})[params.get('scene')];
-    home(Object.hasOwn(avenueMap.views,view)?avenueMap.views[view]:avenueMap.start);
     device.render(camera,elapsed);
   }
   function flash(message){

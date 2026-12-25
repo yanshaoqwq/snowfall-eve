@@ -25,6 +25,51 @@ function models(kind){
   return {items};
 }
 
+test('both storefronts stay selected through a turn and only the nearby door is interactive',()=>{
+  const pick=runInNewContext(readFileSync('main.js','utf8').split('(function(){')[0]+'\nnearbyInteriors');
+  const doors=[-18,0,18,36].map(x=>({x,z:0,nx:0,nz:1,left:-8,right:8,back:20}));
+  for(const touch of [false,true]){
+    const camera={x:9,z:7,yaw:0};
+    let detail;
+    for(const yaw of [-.5,.5,0,-.23]){
+      camera.yaw=yaw;
+      const result=pick(doors,camera,touch,detail,2);
+      assert.equal(result.door,null);
+      assert.equal(result.fronts.length,2);
+      assert.ok(result.fronts.includes(doors[1])&&result.fronts.includes(doors[2]));
+      camera.fronts=result.fronts;
+      detail=result.detail;
+    }
+    Object.assign(camera,{x:18,z:1,yaw:-Math.PI/2});
+    const near=pick(doors,camera,touch,detail,3);
+    assert.equal(near.door,doors[2]);
+    assert.equal(near.detail,near.door);
+    assert.equal(near.fronts[0],near.door);
+    Object.assign(camera,{x:9,z:-26,yaw:Math.PI});
+    const rear=pick(doors,camera,touch,detail,2);
+    assert.equal(rear.door,null);
+    assert.ok(rear.fronts.includes(doors[1])&&rear.fronts.includes(doors[2]));
+    camera.z=28;
+    const distant=pick(doors,camera,touch,null,3);
+    assert.ok(distant.fronts.length);
+    assert.equal(distant.detail,null);
+    camera.z=62;
+    assert.equal(pick(doors,camera,touch,null,3).fronts.length,0);
+  }
+});
+
+test('street previews need no downloads and retain the positions of detailed seating and counters',()=>{
+  for(const [id,kind] of [[4,'cafe'],[15,'books'],[16,'books'],[17,'bakery'],[31,'flowers'],[19,'tea']]){
+    const door={left:-9,right:8,back:21,depth:20.34,width:1,length:1};
+    const quick=furnish(id,kind,null,door,true),full=furnish(id,kind,models(kind),door);
+    assert.ok(quick.preview&&!quick.decor&&quick.art.width===256);
+    assert.ok(quick.data.array().every(Number.isFinite)&&quick.lights.array().every(Number.isFinite));
+    assert.ok(quick.data.n<full.data.n/2,kind);
+    assert.deepEqual(quick.seats.map(s=>[s.id,s.x,s.z,s.yaw]),full.seats.map(s=>[s.id,s.x,s.z,s.yaw]));
+    assert.deepEqual(quick.obstacles,full.obstacles);
+  }
+});
+
 for(const [id,name,seats,depth] of [[4,'cafe',18,27.66],[15,'books',2,20.66],[3,'home',4],[4,'cafe',6],[5,'church',32],[100,'clock',16],[10,'books',2],[8,'toys',1],[9,'inn',2],[11,'tea',8],[18,'gifts',2],[17,'bakery',4],[31,'flowers',3]]){
   test(name+(depth?' at depth '+depth:'')+' has usable seats, a walkable entrance, and finite geometry',()=>{
     const door=depth?{length:1,back:depth}:null;

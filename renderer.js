@@ -245,6 +245,7 @@ function renderer(canvas) {
         world.xz+=vec2(1.-tile.x,tile.x)*sign(tile.y)*gap;
       }
       if(abs(tile.x)>1.01 && tile.z>=0. && tile.z<3.5){
+        doorLeaf=-1.;
         float dir=sign(tile.x);
         tile.x-=dir*2.;
         vec2 p=fromDoor(pos.xz);
@@ -300,7 +301,50 @@ function renderer(canvas) {
       gl_FragColor=vec4(snowAir(c,normalize(d),length(d),1.),backdropAlpha);
     }
   `);
-  const mesh = program(meshVertex,globals+weather+winterMaterial+snowMark+`
+  // Reserve the remaining uniforms for sky, material and lighting.
+  const frontLimit=gl.getParameter(gl.MAX_FRAGMENT_UNIFORM_VECTORS)>=80?3:2;
+  const shopPlanes=new Float32Array(frontLimit*4),shopBounds=shopPlanes.slice(),shopDoors=shopPlanes.slice();
+  const shopPanes=new Float32Array(frontLimit*48);
+  let shopCount=0;
+  const shopUniforms=`
+    uniform int shopCount;
+    uniform vec4 shopPlanes[${frontLimit}],shopBounds[${frontLimit}];
+    vec2 shopPoint(vec2 pos,vec4 plane){
+      vec2 v=pos-plane.xy;
+      return vec2(dot(v,vec2(plane.w,-plane.z)),dot(v,plane.zw));
+    }
+  `;
+  // Constant offsets keep the pane array compilable on WebGL 1 / D3D11.
+  const cutFront=k=>`
+    if(shopCount>${k}){
+      vec4 bounds=shopBounds[${k}];
+      vec2 q=shopPoint(world.xz,shopPlanes[${k}]);
+      if(q.y<.04 && q.y> -bounds.z-.68 && q.x>bounds.x && q.x<bounds.y){
+        vec4 entry=shopDoors[${k}];
+        if(doorLeaf<-.5){
+          // Neighbouring leaves stay closed. Keep handles and rails.
+          if(kind>2.5 || (kind>1.5 && tile.y<.621 && texture2D(signs,tile.xy).g>.46))discard;
+        }else if(kind>=0. || q.y<-.42*bounds.w){
+          if(q.y> -1.28 && abs(q.x)<entry.x && world.y<entry.y)discard;
+          if(entry.z>0. && world.y>4.05 && world.y<32.1 && q.y> -1.28 &&
+              abs(world.y-eye.y)<3.1 && (kind==3. || q.y<-.54)){
+            float height=mod(world.y-4.05,3.12);
+            if(height>.58 && height<2.67)discard;
+          }
+          if(world.y<3.55){
+            if(q.y< -bounds.z+.26){
+              if(q.x>bounds.x+.06 && q.x<bounds.y-.06 && world.y>.55 && world.y<3.19)discard;
+              if(q.y> -bounds.z && world.y<.015)discard;
+            }else if(q.y< -1.28 || world.y<.015)discard;
+            if(q.y> -1.28 && (q.y<-.398 || kind==3.)){
+              for(int i=0;i<12;i++)if(windowAt(panes[${k*12}+i],vec2(q.x,world.y)))discard;
+            }
+          }
+        }
+      }
+    }
+  `;
+  const mesh = program(meshVertex,globals+weather+winterMaterial+snowMark+shopUniforms+`
     uniform sampler2D signs;
     uniform sampler2D firLeaf;
     uniform sampler2D bounce;
@@ -316,7 +360,7 @@ function renderer(canvas) {
     uniform float shellDepth;
     uniform float highRise;
     uniform vec2 opening;
-    uniform vec4 panes[12];
+    uniform vec4 panes[${frontLimit*12}],shopDoors[${frontLimit}];
     bool windowAt(vec4 bounds,vec2 p){
       return p.x>bounds.x && p.x<bounds.y && p.y>bounds.z && p.y<bounds.w;
     }
@@ -485,24 +529,9 @@ function renderer(canvas) {
               if(p.y< -2.51 && u<4.94+4.18*cathedral)discard;
               if(u<2.53 && (p.y<-.65 || world.y<.015))discard;
             }
-          }else if((kind>=0. || p.y<-.42*roomScale.y) && p.y<.04 && p.y> -shellDepth && p.x>roomSides.x && p.x<roomSides.y){
-            if(p.y> -1.28 && u<opening.x && world.y<opening.y)discard;
-            if(highRise>0. && world.y>4.05 && world.y<32.1 && p.y> -1.28 &&
-                abs(world.y-eye.y)<3.1 && (kind==3. || p.y<-.54)){
-              float height=mod(world.y-4.05,3.12);
-              if(height>.58 && height<2.67)discard;
-            }
-            if(world.y<3.55){
-              if(p.y< -floorDepth+.26){
-                if(p.x>roomSides.x+.06 && p.x<roomSides.y-.06 && world.y>.55 && world.y<3.19)discard;
-                if(p.y> -floorDepth && world.y<.015)discard;
-              }else if(p.y< -1.28 || world.y<.015)discard;
-              vec2 h=vec2(p.x,world.y);
-              // Only remove the flat backing. Preserve projecting trim.
-              if(p.y> -1.28 && (p.y<-.398 || kind==3.)){
-                for(int i=0;i<12;i++)if(windowAt(panes[i],h))discard;
-              }
-            }
+          }
+          if(world.y<3.55 || highRise>0.){
+            ${Array.from({length:frontLimit},(_,k)=>cutFront(k)).join('\n')}
           }
         }
       }
@@ -771,7 +800,7 @@ function renderer(canvas) {
       gl_FragColor=vec4(c,1.);
     }
   `);
-  const snow = program(globals+`
+  const snow = program(globals+shopUniforms+`
     attribute vec3 pos;
     attribute vec2 random;
     uniform vec2 breeze;
@@ -792,6 +821,14 @@ function renderer(canvas) {
       vec3 offset=vec3(radius,2.,radius);
       p=mod(p-eye+offset,vec3(2.*radius,18.,2.*radius))-offset;
       vec3 q=view*p;
+      for(int k=0;k<${frontLimit};k++){
+        if(k>=shopCount)break;
+        vec2 q=shopPoint(eye.xz+p.xz,shopPlanes[k]);
+        vec4 bounds=shopBounds[k];
+        if(q.x>bounds.x && q.x<bounds.y && q.y<0. && q.y> -bounds.z){
+          gl_Position=vec4(0.,0.,2.,1.);gl_PointSize=1.;return;
+        }
+      }
       if(roomScale.x<0.){
         vec2 local=fromDoor(eye.xz+p.xz);
         if(local.x>roomSides.x&&local.x<roomSides.y&&local.y<0.&&local.y> -12.*roomScale.y){
@@ -1148,7 +1185,7 @@ function renderer(canvas) {
     }
     return buffer(new Float32Array(data),{pos:4});
   }
-  let previousRoom;
+  const rooms=new Map(),previews=new Map();
   function freeRoom(r){
     if(!r)return;
     for(const buf of [r.mesh,r.glass,r.lights])gl.deleteBuffer(buf.b);
@@ -1156,53 +1193,110 @@ function renderer(canvas) {
     if(r.decor)gl.deleteTexture(r.decor);
   }
   function recallRoom(door){
-    if(room?.door===door)return room.surface;
-    if(previousRoom?.door!==door)return;
-    [room,previousRoom]=[previousRoom,room];
-    oldEye=null;
-    return room.surface;
+    const item=rooms.get(door);
+    if(!item)return;
+    rooms.delete(door);rooms.set(door,item);
+    return item.surface;
   }
-  async function stageRoom(model,signal){
-    if(!model.mesh)return;
-    // A large shop can exceed 25 MB even after packing. Stage the mesh in
-    // slices and keep the existing storefront visible until the last upload.
-    const mesh=model.mesh,b=gl.createBuffer(),slice=3*1024*1024;
+  function hasPreview(door){return previews.has(door)}
+  function visibleRooms(camera){
+    const list=[];
+    shopCount=0;
+    for(const d of camera.inside?[camera.inside]:camera.fronts||[]){
+      const item=rooms.get(d)||previews.get(d);
+      if(!item||d.hall&&d!==camera.building)continue;
+      if(previews.has(d)){
+        const p=previews.get(d);
+        previews.delete(d);previews.set(d,p);
+      }
+      if(!d.hall){
+        // Keep the cache warm while turning, but skip geometry, bulbs and
+        // glass for neighbouring interiors completely outside the frustum.
+        const box=item.bounds;
+        if(!camera.inside&&d!==camera.building&&
+            !inView(box,box.x-camera.x,2-camera.y,box.z-camera.z,zoomX,zoomY))continue;
+        const i=shopCount++;
+        shopPlanes.set([d.x,d.z,d.nx,d.nz],i*4);
+        shopBounds.set([d.left,d.right,d.back,d.length],i*4);
+        shopDoors.set([d.span*.5,d.top,d.levels&&camera.inside?1:0,0],i*4);
+        shopPanes.set(item.panes,i*48);
+      }
+      list.push(item);
+      if(list.length===frontLimit)break;
+    }
+    return list;
+  }
+  async function stageRoom(model,signal,door){
+    // Worker geometry is already packed. On the main thread pack one batch
+    // at a time, aligned to the 1024-triangle furniture visibility groups.
+    const mesh=model.mesh,raw=mesh?null:model.data.array();
+    const count=mesh?mesh.byteLength/28:raw.length/12;
+    const batch=3*1024*(mesh?36:16),b=gl.createBuffer();
     const frame=()=>new Promise(resolve=>requestAnimationFrame(resolve));
     const cancel=()=>{
       gl.deleteBuffer(b);
-      model.art.close();model.decor.close();
+      model.art?.close?.();model.decor?.close?.();
     };
-    gl.bindBuffer(gl.ARRAY_BUFFER,b);
-    gl.bufferData(gl.ARRAY_BUFFER,mesh.byteLength,gl.STATIC_DRAW);
-    for(let i=0;i<mesh.byteLength;i+=slice){
+    if(raw){
+      model.groups=[];
       await frame();
       if(signal.aborted){cancel();return}
-      gl.bindBuffer(gl.ARRAY_BUFFER,b);
-      gl.bufferSubData(gl.ARRAY_BUFFER,i,mesh.subarray(i,i+slice));
     }
-    await frame();
+    gl.bindBuffer(gl.ARRAY_BUFFER,b);
+    gl.bufferData(gl.ARRAY_BUFFER,count*28,gl.STATIC_DRAW);
+    const scratch=raw&&new Float32Array(batch*7);
+    for(let i=0;i<count;i+=batch){
+      if(i)await frame();
+      if(signal.aborted){cancel();return}
+      let bytes;
+      if(raw){
+        const data=raw.subarray(i*12,(i+batch)*12);
+        for(const group of roomGroups(data,door)){
+          group.first+=i;group.end+=i;
+          model.groups.push(group);
+        }
+        bytes=packVertices(data,scratch);
+      }else bytes=mesh.subarray(i*28,(i+batch)*28);
+      gl.bindBuffer(gl.ARRAY_BUFFER,b);
+      gl.bufferSubData(gl.ARRAY_BUFFER,i*28,bytes);
+    }
+    if(!model.preview)await frame();
     if(signal.aborted){cancel();return}
-    model.readyMesh={b,layout:moving.layout,count:mesh.byteLength/28,stride:7,packed:true};
+    model.readyMesh={b,layout:moving.layout,count,stride:7,packed:true};
   }
   function prepareRoom(model,door,surface){
-    freeRoom(previousRoom);
-    previousRoom=model?room:null;
-    if(!model)freeRoom(room);
-    room=null;
-    if(model){
+    if(!model){
+      for(const cache of [rooms,previews]){
+        for(const entry of cache.values())freeRoom(entry);
+        cache.clear();
+      }
+      room=null;
+    }else{
+      const cache=model.preview?previews:rooms;
+      freeRoom(cache.get(door));
+      cache.delete(door);
+      // Keep the last two detailed interiors and a short ring of street views.
+      if(cache.size>=(model.preview?frontLimit+2:2)){
+        const oldest=cache.keys().next().value;
+        freeRoom(cache.get(oldest));cache.delete(oldest);
+      }
       const panes=new Float32Array(12*4);
       door.windows.forEach((w,i)=>panes.set(w.slice(0,4),4*i));
-      room={panes,door,surface,tower:model.tower,
+      const {x,z,nx,nz,back,left,right}=door;
+      const u=(left+right)*.5,w=(right-left)*.5+.5,v=back*.5;
+      const bounds={x:x+nz*u-nx*v,z:z-nx*u-nz*v,w:nx?v+1:w,h:2.5,d:nx?w:v+1};
+      const item={panes,door,surface,bounds,tower:model.tower,
         glass:glazing(door),
         decor:model.decor?texture(model.decor,5):null,
         type:model.type,
-        mesh:model.readyMesh||buffer(model.data.array(),moving.layout),
+        mesh:model.readyMesh,
         lights:buffer(model.mesh?model.lights:model.lights.array(),movingLights.layout),
         art:model.art?texture(model.art,2):null
       };
-      room.mesh.furniture=model.groups||roomGroups(model.data.array(),door);
+      item.mesh.furniture=model.groups;
+      cache.set(door,item);
       model.art?.close?.();model.decor?.close?.();
-      if(room.art)gl.bindTexture(gl.TEXTURE_2D,ground);
+      if(item.art)gl.bindTexture(gl.TEXTURE_2D,ground);
       gl.activeTexture(gl.TEXTURE5);gl.bindTexture(gl.TEXTURE_2D,image);
     }
     oldEye=null;
@@ -1256,6 +1350,11 @@ function renderer(canvas) {
     }
     if(s.mirror)gl.uniform4fv(s.mirror,mirror);
     if(s.hinge)gl.uniform2f(s.hinge,d?.hall?d.span*.5:0,d?.recess||0);
+    if(s===snow||s===mesh&&buf===world){
+      gl.uniform1i(s.shopCount,shopCount);
+      gl.uniform4fv(s['shopPlanes[0]'],shopPlanes);
+      gl.uniform4fv(s['shopBounds[0]'],shopBounds);
+    }
     if(s===glass){
       gl.uniform1i(s.currentFrame,filter?6:0);
       gl.uniform1i(s.sceneDepth,filter?8:0);
@@ -1270,13 +1369,14 @@ function renderer(canvas) {
       gl.uniform1f(s.cathedral,d?.kind==='church'?1:0);
       gl.uniform1f(s.porch,d?.kind==='church'?32.5:d?.kind==='clock'?19:0);
       gl.uniform1f(s.shellDepth,d&&buf===world?d.back+.68:0);
-      gl.uniform1f(s.highRise,d?.levels&&(camera.inside||buf===room?.mesh)?1:0);
+      gl.uniform1f(s.highRise,d?.levels&&(camera.inside||buf===room?.mesh&&room.tower)?1:0);
       if(storey)gl.uniform3fv(s.roomSlides,room.surface.tower.doors.floors[d.levels.indexOf(storey)].slide);
       const length=d?.hall?(d.kind==='church'?32:12):d?.back||12;
       gl.uniform1f(s.floorDepth,buf===room?.mesh?length/d.length:length);
       if(d&&buf===world){
         gl.uniform2f(s.opening,d.span*.5,d.top);
-        gl.uniform4fv(s['panes[0]'],room.panes);
+        gl.uniform4fv(s['panes[0]'],shopPanes);
+        gl.uniform4fv(s['shopDoors[0]'],shopDoors);
       }
       gl.uniform1f(s.slideDoor,d&&buf===world?Math.max(.00001,camera.doorSlide):0);
     }
@@ -1355,6 +1455,10 @@ function renderer(canvas) {
     const rise=(camera.bob||0)+(camera.breath||0)+chin*.255;
     if(Math.abs(rise)>.00001)camera={...camera,y:camera.y+rise};
     view.set([cy,-sy*sp,sy*cp, 0,cp,sp, sy,cy*sp,-cy*cp]);
+    const fronts=visibleRooms(camera);
+    room=fronts[0];
+    if(camera.building!==room?.door)camera={...camera,building:room?.door,doorSlide:0};
+    const eyes=fronts.map((r,i)=>i?{...camera,building:r.door,doorSlide:0}:camera);
     upload(moving,actors?.data);
     upload(movingLights,actors?.lights);
     // The history pass and the character material share texture unit 7.
@@ -1409,10 +1513,16 @@ function renderer(canvas) {
       upload(selfMesh,self.data);
       draw(mesh,selfMesh,gl.TRIANGLES,camera,time);
     }
-    if(camera.building&&room){
-      drawRoom(camera);
+    for(const [i,item] of fronts.entries()){
+      room=item;
+      drawRoom(eyes[i]);
+    }
+    if(fronts.length){
       gl.enable(gl.BLEND);gl.depthMask(false);gl.blendFunc(gl.ONE,gl.ONE);
-      drawFloors(sparks,room.lights,gl.POINTS,camera);
+      for(const [i,item] of fronts.entries()){
+        room=item;
+        drawFloors(sparks,room.lights,gl.POINTS,eyes[i]);
+      }
       gl.depthMask(true);gl.disable(gl.BLEND);
     }
     if(filter){
@@ -1429,7 +1539,7 @@ function renderer(canvas) {
     gl.enable(gl.BLEND);
     gl.depthMask(false);
     gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);
-    if(camera.building&&room)draw(glass,room.glass,gl.TRIANGLES,camera,time);
+    for(const [i,item] of fronts.entries())draw(glass,item.glass,gl.TRIANGLES,eyes[i],time);
     draw(snow,flakes,gl.POINTS,camera,time);
     gl.depthMask(true);
     gl.disable(gl.BLEND);
@@ -1453,5 +1563,5 @@ function renderer(canvas) {
     gl.depthMask(true);
     gl.disable(gl.BLEND);
   }
-  return {load,render,stamp,prepareRoom,recallRoom,stageRoom};
+  return {load,render,stamp,prepareRoom,recallRoom,stageRoom,hasPreview,frontLimit};
 }
