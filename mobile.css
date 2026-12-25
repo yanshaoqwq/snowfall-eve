@@ -101,6 +101,22 @@
   bottom:calc(var(--bottom) + var(--stick) + var(--gap) + var(--edge) + 52px)!important;
 }
 .touch-layout .cocoa-hud {width:min(564px,144vw)!important}
+.touch-layout:is([data-touch-game=bells],[data-touch-game=cocoa]) #chat:not(:has(form:not([hidden]))) :is(#albumButton,#mailButton):not([hidden]) {display:none}
+@media (orientation:portrait) {
+  .touch-layout:is([data-touch-game=bells],[data-touch-game=cocoa]) #chat {
+    top:calc(var(--top) + 12px);
+  }
+  .touch-layout:is([data-touch-game=bells],[data-touch-game=cocoa]) #touchPad [data-input=KeyH] {display:none}
+  .touch-layout[data-touch-game=bells] #messages {margin-top:calc(min(27.5vw,118px) + 16px)}
+  .touch-layout.walking #chat:not(:has(form:not([hidden]))) {
+    display:grid;grid-template-columns:52px 100px;justify-items:start;column-gap:4px;
+  }
+  .touch-layout #chat:not(:has(form:not([hidden]))) #mailButton:not([hidden]) {grid-column:1}
+  .touch-layout #chat #talk,.touch-layout #chat #albumButton {grid-column:2;margin-left:0}
+  .touch-layout #chat #appleStatus,.touch-layout #chat #messages,.touch-layout #chat #speaking {grid-column:1/-1}
+  .touch-layout #chat:not(:has(form:not([hidden]))) #messages {width:min(348px,90vw)}
+  .touch-layout #chat #appleStatus {max-width:158px;padding-inline:7px}
+}
 .touch-layout[data-touch-game=bells] .bells-hud {
   top:calc(var(--top) + 64px);bottom:auto!important;width:min(96vw,412px)!important;
 }
@@ -130,6 +146,7 @@
 .touch-layout #settings #guide {gap:8px}
 .touch-layout #changeLook {margin-left:0;padding:8px 10px;white-space:nowrap}
 @media (orientation:landscape) {
+  .touch-layout[data-touch-game=bells] #chat:not(:has(form:not([hidden]))) {max-width:18vw}
   .touch-layout .activity-card {bottom:calc(var(--bottom) + var(--edge))!important}
   .touch-layout[data-touch-game=bells] .bells-hud {
     top:calc(var(--top) + 6px);width:min(412px,60vw,122dvh)!important;

@@ -242,6 +242,20 @@ for (const id of [0, 1, 2]) {
       await t.test('all glass district views, six streets and the north promenade are clear',()=>checkStreetNetwork(scene,world));
       await t.test('landmarks and activities connect to the street network',()=>checkAvenuePaths(scene,world));
       await t.test('the cedar street reaches both seaward benches and the harbour railing',()=>checkWaterfront(scene,world));
+      await t.test('the market clock leaves a through route from Glass Street to all five counters',()=>{
+        const walk=runInContext('walkingSurface',context)(scene,world.obstacles);
+        const [x,z]=scene.views.glass,cam={x,z};
+        const go=(x,z)=>{
+          walk(cam,x-cam.x,z-cam.z);
+          assert.ok(Math.hypot(cam.x-x,cam.z-z)<.001,'blocked at '+x+','+z);
+        };
+        go(10,-34.74);go(20.32,-34.74);go(...scene.views.market);
+        for(const [i,dx] of runInContext('marketSetbacks.entries()',context)){
+          const z=-25.6-i*6.15;
+          go(20.32,z);go(22+dx,z);go(20.32,z);
+        }
+        go(20.32,-54);
+      });
     }
   });
 }
@@ -249,18 +263,39 @@ for (const id of [0, 1, 2]) {
 test('the five counters stop walkers and all seven bells have a clear throw from the street',()=>{
   const {world,surfaces,slide}=runInContext(`(()=>{
     const world=new World(scenes[1]);
-    for(let j=0;j<5;j++)marketChalet(world,25,-25.6-j*6.15,j);
+    marketRow(world);
     return {world,surfaces:streetSurfaces(world.data),slide:walkingSurface(scenes[1],world.obstacles)};
   })()`,context);
   assert.ok(world.data.array().every(Number.isFinite));
   for(let j=0;j<5;j++){
     const camera={x:20.6,z:-25.6-j*6.15};slide(camera,4,0);
-    assert.ok(camera.x>22.7&&camera.x<23,'counter '+j);
+    const edge=25+runInContext('marketSetbacks',context)[j]-1.37-1.05/2;
+    assert.ok(Math.abs(camera.x+.235-edge)<.001,'counter '+j);
   }
   for(let k=-3;k<=3;k++){
     const start=[18.46,1.532,-25.6],travel=[3.64,.508-.068*Math.abs(k),k*.9];
     assert.equal(surfaces.sweep(start,travel,.094,1),undefined,'blocked bell '+k);
   }
+});
+
+test('light groups cover the original buffer in order, including full sprites and moving embers',()=>{
+  const {lightGroups}=runInContext('({lightGroups})',context);
+  assert.equal(lightGroups([]).length,0);
+  const lights=[[0,1,0,.1,1],[2,2,2,-4,.2],[-62,0,0,.05,-3],[-62,5,-12,.05,1],[10,12,-81,.25,1]];
+  const groups=lightGroups(lights.flatMap(([x,y,z,size,power])=>[x,y,z,1,1,1,size,power]));
+  let offset=0;
+  assert.ok(groups.length>1);
+  for(const c of groups){
+    assert.equal(c.first,offset);
+    assert.ok(c.end>c.first);
+    for(;offset<c.end;offset++){
+      const [x,y,z,size,power]=lights[offset],r=size<0?-size*.5:size*6.5;
+      assert.ok(Math.abs(x-c.x)+r+(power<0?.63:0)<=c.w+1e-6);
+      assert.ok(Math.abs(z-c.z)+r<=c.d+1e-6);
+      assert.ok(y-r>=c.y-c.h-1e-6&&y+r+(power<0?2.34:0)<=c.y+c.h+1e-6);
+    }
+  }
+  assert.equal(offset,lights.length);
 });
 
 test('lying down checks both the head and the feet without moving the player',()=>{

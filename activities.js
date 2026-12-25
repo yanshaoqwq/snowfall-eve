@@ -51,12 +51,12 @@ function createActivities({camera,flash,send}){
     held.add(code);
     return true;
   }
-  function update(dt,mesh){
+  function update(dt,mesh,busy=false){
     if(requested&&!active()&&(waiting+=dt)>=2.4){
       clear();
       flash('暂未连上小镇，按 F 重试');
     }
-    games.bells.update(dt,mesh);
+    games.bells.update(dt,mesh,busy);
     games.cocoa.update(dt,mesh);
   }
   return {key,update,active,clear,targets:games.bells.targets,hit:games.bells.hit,sync};

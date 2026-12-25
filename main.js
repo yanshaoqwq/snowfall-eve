@@ -591,7 +591,7 @@ function mouseLook(turn){
           seatHint.dataset.action=action;
           seatHint.lastChild.textContent=' '+action;
         }
-        if(!camera.inside)activities.update(dt,actors);
+        if(!camera.inside)activities.update(dt,actors,!!action||!!rest);
         const guide=!camera.inside&&!panelsOpen()&&!activities.active()&&!rest;
         const chase=apples.update(dt,actors,guide,buddies.animal);
         const task=buddies.update(dt,actors,slide,guide,snow.ready());
@@ -601,6 +601,8 @@ function mouseLook(turn){
         if(!camera.inside)snow.update(dt,actors);
         map.draw();
       }
+      marketHands(actors,camera);
+      if(motion()>0)cupSteam(actors,camera,elapsed);
       festival.update(actors,walking,!panelsOpen()&&!activities.active());
       camera.quality=settings.quality();
       camera.visibility=settings.visibility();

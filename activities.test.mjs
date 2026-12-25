@@ -57,6 +57,28 @@ function setup(x,z,media={}){
   return {game,camera,hud:panels[0],counter:panels[1],press,tick,messages,createSnowplay,server,sent,link};
 }
 
+test('facing the bells at the tree fence joins the game, turning back offers the basket',()=>{
+  const {game,camera,hud,press,sent}=setup(18.46,-25.6);
+  const create=runInNewContext(readFileSync(new URL('./buddies.js',import.meta.url),'utf8')+';peaceApples',{
+    document:{querySelector:()=>({})},starRelay:()=>({}),matchMedia:()=>({}),performance
+  });
+  const apples=create(camera,{people:()=>[]},noop);
+  for(const held of [false,true]){
+    apples.sync({held,now:Date.now()});
+    camera.yaw=-Math.PI/2;
+    assert.match(apples.prompt(),held?/寄存/:/摘苹果/);
+    game.update(.02,mesh,!!apples.prompt());
+    assert.ok(hud.hidden);
+    camera.yaw=Math.PI/2;
+    assert.equal(apples.prompt(),undefined);
+    assert.equal(apples.act(),false);
+    game.update(.02,mesh,!!apples.prompt());
+    assert.equal(hud.hidden,false);
+  }
+  assert.equal(press('KeyF'),true);
+  assert.deepEqual(sent,[['bells','join']]);
+});
+
 test('Walkers can opt out and leave at any point',()=>{
   const {game,camera,hud,tick,press}=setup(0,0);
   assert.equal(press('KeyF'),false);

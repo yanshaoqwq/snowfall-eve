@@ -23,7 +23,7 @@ const districts=[
       glass:[0,-32,0,.27],harbour:[2,191.35,3.435,.166],chapel:[34,-139.2,-.918,.327],stalls:[20.6,-42.5,2.56,.055],
       spire:[-119,-186,0,0],books:[-24.6,59.6667,-Math.PI/2,0],flowers:[-93.8,79,-Math.PI/2,0],bakery:[41.85,-19.62,0,0],
       gifts:[25,-58.733,Math.PI/2,0],inn:[-25.4,-125.5,-Math.PI/2,0],toys:[-24.6,-83.3,-Math.PI/2,0],tea:[24,-82.3,Math.PI/2,0],
-      market:[20.32,-22,.53,-.083],church:[0,-99,0,.204],cafe:[-5,-17,-.37,.02],fire:[-5,-58,-.49,-.07],
+      market:[20.32,-22,.53,-.083],marketClock:[3.2,-33.6,1.56,.124],church:[0,-99,0,.204],cafe:[-5,-17,-.37,.02],fire:[-5,-58,-.49,-.07],
       bench:[-6.25,-62.5,Math.PI/2,-.48],
       bells:[18.46,-25.6,Math.PI/2,.115],cocoa:[-5.82,-32.7,-1.62,-.08],
       park:[-78,-55,0,.08],arcade:[123,98.4,Math.PI/2,.135],cottages:[0,131,Math.PI-.3,.073]},
@@ -315,9 +315,8 @@ function marketGoods(g,variant,at,box,cloth){
         g.drift(...at(a,base,v),depth,.104,.12,round?0xf1a641:0xdf8c37,10);
         if(round){
           for(let t=-1;t<=1;t++){
-            const b=v+t*.051,h=base+.107-.01*Math.abs(t);
-            rod([a-.052,h-.011,b-.018],[a,h,b],.009,0xffdfa0,5);
-            rod([a,h,b],[a+.052,h-.011,b+.018],.009,0xffdfa0,5);
+            const cut=i=>[a+i*.033,base+.104*Math.sqrt(1-(t*.051/.119)**2-(i*.033/.12)**2),v+t*.051];
+            for(let i=-2;i<2;i++)rod(cut(i),cut(i+1),.009,0xffdfa0,5);
           }
         }else{
           g.drift(...at(a,base+.083,v),.077,.047,.088,0xfff0cb,7);
@@ -397,9 +396,15 @@ function marketGoods(g,variant,at,box,cloth){
       for(let j=0;j<4;j++){
         const y=1.201+h*j*.174;
         rod([a,y,v],[a,y+h*.452,v],.235-j*.042,j%2?0x21614c:0x286e4c,9,.008);
-        for(let k=-1;k<=1;k++)g.point(...at(a+.12*k,y+.028,v-.224+j*.042),0xffba5d,.052,1.14);
+        const r=.218-j*.042;
+        for(let k=-1;k<=1;k++){
+          const t=k*.91+.21*Math.sin(i*4+j*2);
+          const p=at(a+Math.sin(t)*r,y+.035,v-Math.cos(t)*r);
+          if((j+k+i)%3===0)g.drift(...p,.026,.049,.026,0xc22631,6);
+          else g.point(...p,0xffba5d,.026,.92);
+        }
       }
-      g.point(...at(a,1.201+h,v),0xffdc92,.084,1.4);
+      g.point(...at(a,1.201+h,v),0xffdc92,.048,1.2);
     }else{
       // Keep the miniature instruments well behind the seven playable bells.
       box(a,1.081,v,.412,.14,.37,dark);
@@ -409,6 +414,78 @@ function marketGoods(g,variant,at,box,cloth){
   }
 }
 
+// Dimensional shop signs perpendicular to the counters, readable from
+// either end of the lane. The bracket bolts into the gable, above the lamps.
+function marketEmblem(g,x,z,kind){
+  const gold=0xe4a451,cream=0xffe3a5,red=0xa53036,green=0x116453;
+  const y=3.03,at=(u,v,d=0)=>[x+u,y+v,z+d];
+  const box=(u,v,w,h,c,d=.15)=>g.box(x+u,y+v,z,w,h,d,c);
+  const bar=(a,b,r,c)=>g.rod(at(...a),at(...b),r,c,7);
+  const curve=(ox,oy,w,h,lo,hi,r,c)=>{
+    const p=t=>[ox+w*Math.cos(t),oy+h*Math.sin(t)];
+    for(let i=0;i<12;i++)bar(p(lo+(hi-lo)*i/12),p(lo+(hi-lo)*(i+1)/12),r,c);
+  };
+  box(.992,.155,.113,.487,iron,.144);
+  box(.255,.49,1.584,.075,iron,.088);
+  box(.255,.547,1.61,.047,ice,.096);
+  bar([.479,.483],[.99,.054],.031,gold);
+  box(-.485,.49,.096,.15,gold,.104);
+  const hook=kind===0||kind===4?0:.162;
+  for(const s of hook?[-1,1]:[1])bar([s*hook,.475],[s*hook,hook?.115:.31],.016,iron);
+  if(kind===0){
+    const base=v=>at(0,v);
+    g.rod(base(.3),base(.16),.04,gold,16,.188);
+    g.rod(base(.16),base(-.081),.188,gold,16,.24);
+    g.rod(base(-.081),base(-.175),.24,cream,16,.315);
+    g.rod(base(-.175),base(-.176),.315,iron,16,0);
+    g.rod(base(-.17),base(-.254),.054,gold,8,.074);
+    box(0,.302,.128,.078,red);
+  }else if(kind===1){
+    box(0,-.032,.502,.418,red);
+    box(0,.147,.563,.107,green,.173);
+    box(0,-.023,.072,.469,cream,.184);
+    box(0,-.025,.514,.053,cream,.164);
+    for(const s of [-1,1])curve(.092*s,.26,.098,.071,0,tau,.025,gold);
+  }else if(kind===2){
+    // Folded pretzel with a twisted centre.
+    for(const s of [-1,1]){
+      curve(.157*s,.021,.184*s,.211,-Math.PI/2,2.49,.055,0xd9822c);
+      bar([0,.151],[-.204*s,-.179,s*.021],.053,0xf8af43);
+    }
+    bar([-.18,-.187],[.18,-.187],.052,0xe89a3c);
+  }else if(kind===3){
+    curve(.19,-.025,.143,.112,-1.57,1.57,.037,cream);
+    box(-.041,-.059,.414,.314,red);
+    box(-.041,.109,.447,.055,cream,.172);
+    box(-.041,-.212,.527,.054,cream,.177);
+    for(const u of [-.102,.025]){
+      bar([u,.134],[u-.044,.213],.018,cream);
+      bar([u-.044,.213],[u+.012,.308],.018,cream);
+    }
+  }else{
+    box(0,-.226,.111,.183,0x995322);
+    for(let j=0;j<3;j++){
+      g.rod(at(0,-.191+j*.136),at(0,.143+j*.094),.296-j*.062,j===1?0x368357:green,9,0);
+    }
+    star(g,x,y+.31,z,.093);
+  }
+  for(const s of [-1,1])g.point(x,y+.405,z+s*.08,0xffb245,.07,.75);
+}
+
+const marketSetbacks=[0,.23,-.24,.14,-.16];
+function marketRow(g){
+  // Preserve the seven bell positions and the unobstructed path along x=20.32.
+  marketSetbacks.forEach((dx,j)=>marketChalet(g,25+dx,-25.6-j*6.15,j));
+}
+function cupSteam(g,camera,time){
+  const x=25+marketSetbacks[3]-1.738,z=-25.6-3*6.15;
+  if(camera.inside||Math.abs(camera.x-x)>12||Math.abs(camera.z-z)>14)return;
+  for(let j=-4;j<=4;j+=2)for(let k=0;k<7;k++){
+    const t=(time*.52+(j+4)*.214+k/7)%1;
+    const curl=Math.sin(9*t+time*1.57+j);
+    g.glow(x-t*.09,1.24+t*.47,z+j*.405+curl*t*.099,0xe7f4ff,.17+.297*t,.125*Math.sin(t*Math.PI));
+  }
+}
 function marketChalet(g,x,z,variant){
   const wood=0x8a5031, frame=0x4d2c25;
   const cloth=[0x99293e,0x226052,0x404d63][variant%3];
@@ -419,12 +496,12 @@ function marketChalet(g,x,z,variant){
   g.pool(x-2,z,4.4,4.25,'#ffbc67',.85);
   g.shadow(x,z,2.7,3.48);
   box(0,1.28,1.12,5.1,2.56,.15,frame);
-  for(let i=-1;i<=1;i++)g.panel(x+1.03,1.61,z+1.65*i,1.66,1.98,3,-1,1.25);
+  for(let i=-1;i<=1;i++)g.panel(x+1.03,1.61,z+1.65*i,1.66,1.98,3,-1,.87);
   for(const side of [-1,1]){
     const u=side*2.5;
     box(u,1.22,.31,.13,2.44,1.66,wood);
     for(let i=0;i<10;i++)box(u+side*.075,1.23,-.46+i*.17,.055,2.45,.158,i%2?0x985634:0x884a2b);
-    g.panel(x+.3,1.54,z+u+side*.111,1.03,1.61,15,0,.92);
+    g.panel(x+.3,1.54,z+u+side*.111,side*1.03,1.61,15,0,.92);
     g.drift(x+.38,-.07,z+u,.98,.41,.64);
     for(const v of [-1.65,1.18])box(u,1.31,v,.15,2.62,.15,frame);
     g.rod(at(u,1.87,-1.64),at(u,2.58,-.87),.065,wood,5);
@@ -456,11 +533,20 @@ function marketChalet(g,x,z,variant){
       g.rod(at(u,y,-2.35),at(u,y+.006,-2.35),r,0xc2672b,12);
     }
     for(const y of [1.46,2])box(u,y,-2.35,.2,.054,.2,frame);
-    g.glow(...at(u,1.75,-2.55),0xff923c,1.7,.4);
+    for(let j=0;j<6;j++){
+      const a=j*tau/6;
+      for(let k=1;k<rings.length;k++){
+        const rib=([y,r])=>at(u+Math.cos(a)*r,y,-2.35+Math.sin(a)*r);
+        g.rod(rib(rings[k-1]),rib(rings[k]),.006,0x99522b,4);
+      }
+    }
+    g.rod(at(u,1.431,-2.35),at(u,1.257,-2.35),.019,cloth,6,.043);
+    g.glow(...at(u,1.75,-2.55),0xff923c,1.7,.29);
   }
   // Projecting gables face the shoppers. Vary the peak, fascia, merchandise
   // and trim along the row so the stalls have distinct silhouettes.
-  const peak=3.7+.19*(variant%3),eave=2.59;
+  const peak=[4.06,3.67,4.31,3.79,4.19][variant],eave=2.59;
+  marketEmblem(g,x-3.62,z+(variant===2?1.13:-1.13),variant);
   for(const side of [-1,1]){
     const edge=side*2.74;
     const a=at(0,peak,-2.66),b=at(edge,eave,-2.66);
@@ -471,7 +557,7 @@ function marketChalet(g,x,z,variant){
     for(let j=1;j<=17;j++){
       const t=j/18,u=edge*t,y=peak+(eave-peak)*t;
       box(u,(eave+y)/2,-2.677,.144,y-eave,.04,j%2?wood:0x70432b);
-      g.point(...at(u,y-.046,-2.79),0xffc467,.071,1.21);
+      g.point(...at(u,y-.046,-2.79),0xffc467,.06,.94);
     }
     box(side*2.51,1.38,-2.29,.19,2.57,.22,frame);
     g.rod(at(side*2.51,1.72,-2.31),at(side*1.78,2.51,-2.31),.092,wood,5);
@@ -484,10 +570,11 @@ function marketChalet(g,x,z,variant){
     const rim=n=>at(u-.16*Math.cos(n*Math.PI/8),2.49-.115*Math.sin(n*Math.PI/8),-2.78);
     for(let k=0;k<8;k++)g.face(at(u,2.55,-2.78),rim(k),rim(k+1),null,col,0,[-1,0,0]);
     box(u,2.56,-2.78,.32,.142,.018,col);
+    if(i%2)continue;
     box(u,2.385,-2.8,.054,.083,.051,iron);
     g.rod(at(u,2.353,-2.8),at(u,2.291,-2.8),.024,0xffefbc,7,.043,1);
     g.rod(at(u,2.291,-2.8),at(u,2.255,-2.8),.043,white,7,.006,1);
-    g.point(...at(u,2.3,-2.85),0xffcf78,.11,1.26);
+    g.point(...at(u,2.3,-2.85),0xffcf78,.079,.84);
   }
   // Wreaths on the timber trusses, tied with a two-tailed ribbon.
   for(const side of [-1,1]){
@@ -515,7 +602,7 @@ function marketChalet(g,x,z,variant){
   }
   for(let j=-8;j<=8;j++){
     const u=j*.32;
-    g.rod(at(u,2.49,-2.76),at(u,2.405,-2.8),.009,iron,4);
+    if(!(j%2))g.rod(at(u,2.49,-2.76),at(u,2.405,-2.8),.009,iron,4);
     if(j%3===0)g.rod(at(u,2.665,-2.785),at(u,2.54-.043*Math.cos(j),-2.796),.027,ice,6,.003);
   }
   marketGoods(g,variant,at,box,cloth);
@@ -567,7 +654,16 @@ function marketChalet(g,x,z,variant){
     for(let k=-7;k<=7;k++){
       const u=k*.31,h=.18+g.r()*.14,index=Math.floor(g.r()*5);
       const c=[0xe19a54,0xbb413b,0xf8deab,0x337560,0x663e37][index];
-      if(variant===2){
+      if(variant===2&&(j+k+9)%3){
+        // Tall loaves in open paper sleeves. Keep the highest crust clear
+        // of the shelf above, even on the upper row.
+        const top=y+.21+.05*Math.cos(k*4+j);
+        box(u,(y+top)/2,v,.235,top-y,.243,index%2?0xb17642:0x9c5434);
+        box(u,top-.022,v,.25,.043,.258,0xd69a5a);
+        box(u,top-.091,v-.124,.126,.055,.013,0xffdea1);
+        g.drift(...at(u,top,v),.119,.105,.114,0xf6b453,8);
+        for(const s of [-1,1])g.rod(at(u+s*.037,top+.056,v-.098),at(u+s*.037,top+.105,v),.009,0xffdfa0,5);
+      }else if(variant===2){
         box(u,y+.124,v,.244,.248,.23,index%2?0xdda263:0xc98548);
         box(u,y+.26,v,.258,.04,.18,0xf8c482);
         box(u,y+.13,v-.121,.153,.103,.02,cloth);
@@ -593,8 +689,8 @@ function marketChalet(g,x,z,variant){
     box(u,2.47,-.71,.024,.63,.024,frame);
     g.rod(at(u,2.12,-.71),at(u,2.32,-.71),.196,wood,10,.047);
     box(u,2.102,-.71,.26,.05,.26,white,1);
-    g.point(...at(u,2.05,-.71),0xffba62,.233,1.39);
-    g.glow(...at(u,1.89,-1.42),0xffad53,2.53,.118);
+    g.point(...at(u,2.05,-.71),0xffba62,.099,.84);
+    g.glow(...at(u,1.89,-1.42),0xffad53,2.53,.083);
     g.pool(x-2.21,z+u,2.36,.79,'#ffcd82',.59);
     g.shadow(x-1.77,z+u,.48,1.13);
   }
@@ -717,7 +813,7 @@ function glassAvenue(g){
   treeIsland(g,11.9,-25);
   wickerBasket(g,peaceBasket);
   kiosk(g,-25,-53);kiosk(g,-23.55,-53);
-  for(let j=0;j<5;j++)marketChalet(g,25,-25.6-j*6.15,j);
+  marketRow(g);
   festival(g);
   outerDistricts(g);
   winterCrossroads(g);

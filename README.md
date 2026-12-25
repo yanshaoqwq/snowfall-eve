@@ -8,6 +8,8 @@ GitHub Pages 点击「开始漫步」即加入同一个公共街区，最多同�
 
 [港湾圣诞树](https://yanshaoqwq.github.io/snowfall-eve/?walk=1&view=harbour) · [雪中教堂](https://yanshaoqwq.github.io/snowfall-eve/?walk=1&view=chapel) · [市集摊位](https://yanshaoqwq.github.io/snowfall-eve/?walk=1&view=stalls)
 
+从[玻璃街上的市集钟](https://yanshaoqwq.github.io/snowfall-eve/?walk=1&view=marketClock)往前走，绕过长椅就到市集。南边是铜铃摊，往北依次是礼物、烘焙、热饮和小树。站在平安树与铜铃之间，面朝铜铃按 **F** 加入合奏，转身朝向平安树可以摘果或寄存。
+
 按 **J** 或点「纪念册」查看九处取景点。选中一处，点「带我去」，跟着箭头散步。按住地图可看金色路线和走过的脚印。到达后对准取景方向，停留片刻即可自动留影。照片与足迹保存在当前浏览器里，可以重拍、保存单张或下载九宫格整册。
 
 到[平安树](https://yanshaoqwq.github.io/snowfall-eve/?walk=1&view=tree)旁按 **F**，双手会捧起平安果。面向附近的朋友再按 **F** 送出，或在树下寄存。朋友能看到你手里的是红苹果还是金苹果。
