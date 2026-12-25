@@ -18,6 +18,68 @@ for (const file of ['renderer.js', 'geometry.js', 'collision.js', 'textures.js',
 }
 runInContext('surface = testSurface', context);
 
+test('room groups cover whole triangles and moving leaves in every entrance orientation',()=>{
+  const {roomGroups,streetPoint}=runInContext('({roomGroups,streetPoint})',context);
+  const mesh=new Float32Array(1025*3*12);
+  for(let i=0;i<mesh.length;i+=12)mesh.set(i<3072*12?[2,1,-3]:[-5,4,7],i);
+  mesh[10]=-2;
+  for(const [nx,nz] of [[0,1],[0,-1],[1,0],[-1,0]]){
+    const door={x:50,z:-29,width:1.3,length:.8,nx,nz};
+    const groups=roomGroups(mesh,door);
+    assert.deepEqual(Array.from(groups,g=>[g.first,g.end]),[[0,3072],[3072,3075]]);
+    for(const [group,x,y,z] of [[groups[0],2,1,-3],[groups[1],-5,4,7]]){
+      const p=streetPoint(door,x,z);
+      assert.ok(Math.hypot(group.x-p.x,group.y-y,group.z-p.z)<.001);
+      const travel=group===groups[0]?.86:0;
+      for(const [a,b] of [[travel,0],[-travel,0],[0,travel],[0,-travel]]){
+        const q=streetPoint(door,x+a,z+b);
+        assert.ok(Math.abs(group.x-q.x)<=group.w&&Math.abs(group.z-q.z)<=group.d);
+      }
+      assert.ok(group.w<1.14&&group.d<1.14&&group.h<.02);
+    }
+  }
+});
+
+test('the relay stays low and quiet until approached, with the same snowball hit radius',()=>{
+  const toggle={checked:true},label={},card={classList:{toggle(){}},querySelector:()=>label};
+  const ctx=createContext({starRelay,tau:2*Math.PI,matchMedia:()=>({matches:true}),
+    document:{querySelector:s=>s==='#starWalk'?card:toggle},
+    localStorage:{getItem(){},setItem(){}}});
+  runInContext(readFileSync('starwalk.js','utf8'),ctx);
+  const camera={x:-8,z:3,yaw:0};
+  const walk=ctx.starWalk(camera,()=>{},()=>{});
+  let top=0,lights=0;
+  const mesh={face(a,b,c,d){top=Math.max(top,a[1],b[1],c[1],d?.[1]||0)},point(){lights++}};
+  walk.update(mesh,true);
+  assert.ok(card.hidden&&top>0&&top<.1);
+  assert.equal(lights,2);
+  camera.z=-1;
+  walk.update(mesh,true);
+  assert.equal(card.hidden,false);
+  assert.match(label.textContent,/踩亮地星/);
+  camera.z=-4;
+  walk.update(mesh,true);
+  assert.match(walk.progress(),/1\/18/);
+  Object.assign(camera,{x:-60,z:0});
+  walk.update(mesh,true);
+  assert.ok(top>1.72);
+  assert.equal(walk.targets()[0].r,.68);
+  toggle.checked=false;toggle.onchange();
+  top=lights=0;
+  walk.update(mesh,true);
+  assert.ok(card.hidden&&top===0&&lights===0);
+  assert.equal(walk.targets().length,0);
+  assert.equal(walk.progress(),'');
+  toggle.checked=true;toggle.onchange();
+  Object.assign(camera,{x:-8,z:3});
+  const rules=starRelay(),state=rules.initial();
+  walk.sync(state,Date.now());
+  rules.advance(state,{id:4,x:-7,z:-4,scene:1},'star:0:0',Date.now());
+  walk.sync(state,Date.now());
+  walk.update(mesh,true);
+  assert.ok(card.hidden,'a neighbour starting a route should not pin its directions');
+});
+
 function checkDoors(scene,world){
   // Flood-fill the walkable map from spawn. Use the padded rectangles
   // conservatively, then run the actual walking solver for the last metre.
@@ -242,7 +304,7 @@ for (const id of [0, 1, 2]) {
       await t.test('all glass district views, six streets and the north promenade are clear',()=>checkStreetNetwork(scene,world));
       await t.test('landmarks and activities connect to the street network',()=>checkAvenuePaths(scene,world));
       await t.test('the cedar street reaches both seaward benches and the harbour railing',()=>checkWaterfront(scene,world));
-      await t.test('the market clock leaves a through route from Glass Street to all five counters',()=>{
+      await t.test('Glass Street reaches all five counters without an obstruction',()=>{
         const walk=runInContext('walkingSurface',context)(scene,world.obstacles);
         const [x,z]=scene.views.glass,cam={x,z};
         const go=(x,z)=>{

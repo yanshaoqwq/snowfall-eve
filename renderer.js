@@ -55,6 +55,30 @@ function packVertices(data,out=new Float32Array(data.length/12*7)){
   }
   return n.subarray(0,data.length/12*28);
 }
+// Consecutive furniture vertices usually belong to the same chair, shelf or
+// wall. Preserve triangle order and the floor ranges shared by the apartments.
+function roomGroups(data,door){
+  const groups=[],step=12*3*1024;
+  for(let i=0;i<data.length;i+=step){
+    const end=Math.min(i+step,data.length);
+    let l=Infinity,r=-Infinity,b=Infinity,t=-Infinity,n=Infinity,f=-Infinity;
+    for(let j=i;j<end;j+=12){
+      const u=data[j],y=data[j+1],v=data[j+2];
+      // Either leaf can retract 86 cm along its wall in meshVertex.
+      const slide=data[j+11]===0&&Math.abs(data[j+10])>1.5?.86:0;
+      l=Math.min(l,u-slide);r=Math.max(r,u+slide);
+      b=Math.min(b,y);t=Math.max(t,y);
+      n=Math.min(n,v-slide);f=Math.max(f,v+slide);
+    }
+    const u=(l+r)*.5*door.width,v=((n+f)*.5-6)*door.length;
+    const w=(r-l)*.5*door.width,d=(f-n)*.5*door.length;
+    groups.push({first:i/12,end:end/12,
+      x:door.x+door.nz*u+door.nx*v,y:(b+t)*.5,z:door.z-door.nx*u+door.nz*v,
+      w:(door.nx?d:w)+.01,h:(t-b)*.5+.01,d:(door.nx?w:d)+.01});
+  }
+  return groups;
+}
+
 // Lights are emitted together by each tree, string or facade. Keep their
 // order in the buffer and split only where the next group is far away.
 function lightGroups(data){
@@ -929,6 +953,21 @@ function renderer(canvas) {
     }
     if(first>=0)gl.drawArrays(gl.POINTS,first,end-first);
   }
+  function drawFurniture(groups,camera,start,end,storey){
+    let first=-1,limit=0;
+    for(const c of groups){
+      if(c.first>=end)break;
+      if(c.end<=start)continue;
+      if(!inView(c,c.x-camera.x,c.y+storey-camera.y,c.z-camera.z,zoomX,zoomY))continue;
+      if(first<0)first=Math.max(start,c.first);
+      else if(c.first>limit){
+        gl.drawArrays(gl.TRIANGLES,first,limit-first);
+        first=c.first;
+      }
+      limit=Math.min(end,c.end);
+    }
+    if(first>=0)gl.drawArrays(gl.TRIANGLES,first,limit-first);
+  }
   function buffer(data,layout) {
     const b=gl.createBuffer();
     gl.bindBuffer(gl.ARRAY_BUFFER,b);
@@ -1161,6 +1200,7 @@ function renderer(canvas) {
         lights:buffer(model.mesh?model.lights:model.lights.array(),movingLights.layout),
         art:model.art?texture(model.art,2):null
       };
+      room.mesh.furniture=model.groups||roomGroups(model.data.array(),door);
       model.art?.close?.();model.decor?.close?.();
       if(room.art)gl.bindTexture(gl.TEXTURE_2D,ground);
       gl.activeTexture(gl.TEXTURE5);gl.bindTexture(gl.TEXTURE_2D,image);
@@ -1287,6 +1327,7 @@ function renderer(canvas) {
     for(let loc=0;unused;loc++,unused>>>=1)if(unused&1)gl.disableVertexAttribArray(loc);
     enabledAttributes=used;
     if(buf.grid)drawSections(buf.grid,camera);
+    else if(buf.furniture)drawFurniture(buf.furniture,camera,start,end,storey);
     else if(buf.groups)drawLights(buf.groups,camera);
     else gl.drawArrays(mode,start,end-start);
   }

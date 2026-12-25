@@ -10,7 +10,7 @@ function streetMap(camera,company,relay,buddies,mail,album){
   const city=document.createElement('canvas');
   city.width=city.height=920;
   const g=city.getContext('2d');
-  const legend=card.querySelector('p'),places=[];
+  const legend=card.querySelector('p'),status=card.querySelector('small'),places=[];
   let local=false;
   function zoom(on){
     if(card.hidden||local===on)return;
@@ -97,6 +97,8 @@ function streetMap(camera,company,relay,buddies,mail,album){
   }
   function draw(){
     if(card.hidden)return;
+    const progress=relay.progress()||'SNOWFALL EVE';
+    if(status.textContent!==progress)status.textContent=progress;
     // Keep the whole map available. The close view follows the walker
     // without scrolling the edges of the map off the screen.
     const scale=local?3.2:1;
@@ -106,12 +108,6 @@ function streetMap(camera,company,relay,buddies,mail,album){
     pen.textAlign='start';
     pen.drawImage(city,0,0);
     pen.translate(460,535);pen.scale(1.88,1.88);
-    if(local){
-      const {x,z}=marketClock;
-      dot(pen,x,z,3.4,'#173c46');dot(pen,x,z,2.7,'#ffebbb');
-      pen.strokeStyle='#173c46';pen.lineWidth=.62;
-      pen.beginPath();pen.moveTo(x,z-2);pen.lineTo(x,z);pen.lineTo(x+1.4,z+.8);pen.stroke();
-    }
     pen.save();
     pen.font='bold '+(local?6.8:13)+'px "Microsoft YaHei", sans-serif';
     pen.textAlign='center';pen.lineWidth=local?1.82:3.5;pen.strokeStyle='#11243a';pen.lineJoin='round';

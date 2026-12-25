@@ -96,7 +96,7 @@ class World {
     const dx=side?0:width,dz=-side*width;
     const corner=(a,b)=>{
       const t=leaf?(a+(leaf>0?1:0))*.5:a;
-      const row=index===13?(strip*73+3+67*b)/2048:.002+.246*b;
+      const row=index===13?(strip*85+3+79*b)/2048:.002+.246*b;
       this.vertex([x+dx*(t-.5),y+height*(.5-b),z+dz*(t-.5)],[side,0,side?0:1],tint,u+.002+.246*t,v+row,mode);
     };
     corner(0,0);corner(0,1);corner(1,1);corner(0,0);corner(1,1);corner(1,0);

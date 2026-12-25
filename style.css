@@ -295,6 +295,8 @@ kbd { font:12px system-ui; display:inline-block;padding:2px 6px; min-width:23px;
 #chatStatus:empty{display:none}
 #starWalk{position:fixed;top:18px;right:20px;background:#0c233ccc;border:1px solid #c9edff70;color:#effaff;border-radius:21px 13px 23px 10px;padding:9px 16px;font:13px/1.65 system-ui;pointer-events:none;max-width:60vw}
 #starWalk strong{display:block;color:#ffe3aa;letter-spacing:.05em}
+#starWalk.compact{padding:4px 9px;border-radius:12px;font-size:12px;line-height:1.6}
+#starWalk.compact strong{display:inline;margin-right:6px;letter-spacing:0}
 #starWalk span{font-variant-numeric:tabular-nums}
 #appleStatus:not([hidden]){display:block;width:fit-content;max-width:100%;margin-top:5px;padding:6px 12px;border-radius:7px 16px 12px 19px;border:1px solid #ffd7bf70;background:#401a32da;color:#ffebcf;font-size:13px}
 #chat:has(form:not([hidden])) #appleStatus{display:none}
