@@ -315,15 +315,16 @@ function snowBuddies(camera,company,flash){
     for(const [key,f] of followers)if(f.seen!==t)followers.delete(key);
     return task;
   }
-  function drawMap(pen){
+  function drawMap(pen,local=false){
     if(!toggle.checked)return;
     pen.save();
     spots.forEach((s,i)=>{
       if(progress[i]===3)return;
       pen.fillStyle='#ffe3a7';
       const label='✦ '+s.name+' '+progress[i]+'/3';
-      pen.strokeText(label,s.x+7,s.z+12);
-      pen.fillText(label,s.x+7,s.z+12);
+      const x=s.x+7,z=s.z+(local?5:i===1?-6:12);
+      pen.strokeText(label,x,z);
+      pen.fillText(label,x,z);
     });
     pen.restore();
   }

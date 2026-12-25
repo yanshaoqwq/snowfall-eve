@@ -98,7 +98,7 @@ function mouseLook(turn){
       else if(!buddies.hit(id)&&!relay.hit(id)&&!activities.hit(id))flash('雪球落在了朋友身上');
     }
   });
-  const pad=mobileControls({canvas,settings:openSettings,
+  const pad=mobileControls({canvas,settings:openSettings,zoomMap:map.zoom,
     look:(x,y)=>turn(x,y,.0038),press:code=>keyDown({code,preventDefault(){}}),release:code=>keyUp({code})});
   const touch=app.classList.contains('touch-layout');
   camera.touch=touch;
@@ -320,9 +320,11 @@ function mouseLook(turn){
     // Side approaches to a dining seat otherwise leave the place setting
     // outside the view. Keep the player's framing if the table is in sight.
     const table=motion()>0&&['cafe','tea','bakery'].includes(camera.inside?.kind);
-    const correction=Math.sign(turn)*Math.max(0,Math.abs(turn)-(table?.28:1.35));
+    const seaward=seat.seaward&&motion()>0;
+    const correction=Math.sign(turn)*Math.max(0,Math.abs(turn)-(seaward?.12:table?.28:1.35));
     const pitch=camera.pitch;
-    const tilt=table?Math.min(-.24,Math.max(-.64,pitch))-pitch:0;
+    const tilt=table?Math.min(-.24,Math.max(-.64,pitch))-pitch:
+      seaward?Math.min(.25,Math.max(.08,pitch))-pitch:0;
     rest={seat,x,z,yaw,pitch,tilt,turn:correction,progress:0,leaving:false,
       duration:Math.max(.64,Math.abs(correction)*.6,Math.hypot(seat.x-x,seat.z-z)*.43)};
     camera.seat=seat.id;
@@ -642,8 +644,8 @@ function mouseLook(turn){
       if(e.repeat)return;
       if(e.code==='Enter'&&document.activeElement.tagName!=='BUTTON')enter();
     }else{
-      if(e.code==='Tab'){map.show(true);return}
       if(e.repeat)return;
+      if(e.code==='Tab'){map.show(true);return}
       if(e.code==='KeyB'){mail.open();return}
       if(e.code==='KeyJ'){album.open();return}
       if(e.code==='KeyV'){voice.press();return}
@@ -823,6 +825,7 @@ function mouseLook(turn){
     window.addEventListener(type,playPointer,capture);
   for(const type of ['mousedown','mouseup','mousemove','contextmenu','auxclick','dragstart','wheel']){
     window.addEventListener(type,e=>{
+      if(type==='wheel'&&!e.ctrlKey&&e.deltaY)map.zoom(e.deltaY<0);
       if(playing()&&(e.target===canvas||mouseButtons)&&(type!=='mousemove'||mouseButtons||e.buttons))consume(e);
     },capture);
   }

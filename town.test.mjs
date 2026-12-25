@@ -136,6 +136,38 @@ function checkAvenuePaths(scene,world) {
   }
 }
 
+function checkWaterfront(scene,world){
+  const walk=runInContext('walkingSurface',context)(scene,world.obstacles);
+  const cam={x:scene.views.cottages[0],z:scene.views.cottages[1]};
+  function go(x,z){
+    walk(cam,x-cam.x,z-cam.z);
+    assert.ok(Math.hypot(x-cam.x,z-cam.z)<.001,'quay walk blocked at '+x+','+z);
+  }
+  for(const [x,z] of along('south',131,178))go(x,z);
+  go(0,180);go(0,190);go(...scene.views.harbour);
+  const benches=world.seats.filter(s=>s.seaward);
+  assert.equal(benches.length,4);
+  for(const seat of benches){
+    const other=world.seats[seat.bed.other];
+    assert.equal(other.bed.other,seat.id);
+    assert.equal(other.z,seat.z);
+    assert.ok(Math.cos(seat.yaw)<-.99);
+    assert.ok(Math.sin(seat.bed.yaw)*(other.x-seat.x)>.99);
+    go(seat.x,190);go(seat.x,seat.z+1.16);go(seat.x,190);
+  }
+  for(const x of [-38,-14,0,14,38]){
+    go(x,190);walk(cam,0,4);
+    assert.ok(cam.z>191.5&&cam.z<191.9,'rail at '+x);
+    go(x,190);
+  }
+  const cedar=world.buildings.filter(b=>b.w===9&&b.z>120);
+  assert.equal(cedar.length,6);
+  for(const b of cedar){
+    const door=world.entrances.find(d=>d.id===b.id);
+    assert.equal(door.nz,1,'sign must point towards the entrance of '+b.id);
+  }
+}
+
 function checkStreetNetwork(scene,world) {
   for(const [name,pose] of Object.entries(scene.views)){
     const [x,z]=pose;
@@ -209,6 +241,7 @@ for (const id of [0, 1, 2]) {
       await t.test('at least one door of each building is reachable from spawn',()=>checkDoors(scene,world));
       await t.test('all glass district views, six streets and the north promenade are clear',()=>checkStreetNetwork(scene,world));
       await t.test('landmarks and activities connect to the street network',()=>checkAvenuePaths(scene,world));
+      await t.test('the cedar street reaches both seaward benches and the harbour railing',()=>checkWaterfront(scene,world));
     }
   });
 }

@@ -82,6 +82,13 @@
   padding:8px 14px;font-size:12px;text-align:center;line-height:1.55;
 }
 .touch-layout #toast {top:calc(var(--top) + 64px);bottom:auto;z-index:2}
+@media (orientation:portrait) {
+  .touch-layout.walking #toast {
+    top:auto;
+    bottom:calc(var(--bottom) + var(--edge) + max(var(--stick) + 44px + var(--gap), 3 * var(--key) + 2 * var(--gap)) + 12px);
+  }
+  .touch-layout.walking:has(#touchPad.seated) #toast {bottom:calc(var(--bottom) + var(--edge) + var(--stick) + 12px)}
+}
 .touch-layout #seatHint,.touch-layout>div[aria-hidden=true]>span {display:none}
 .touch-layout>div[aria-hidden=true]>canvas[width="640"] {
   right:50%!important;transform:translateX(50%);width:min(37vw,42vh,270px)!important;
