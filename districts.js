@@ -94,9 +94,10 @@ function snowBlock(g,x,z,w,d,levels,shop,roof=false){
     const at=(u,y,o)=>[x+(side?side*(depth+o):u),y,z+(side?-side*u:dir*(depth+o))];
     const box=(u,y,o,W,H,D,c,m=0)=>g.box(...at(u,y,o),side?D:W,H,side?W:D,c,m);
     // A negative span flips lettering on north-facing panels.
-    const panel=(u,y,o,W,H,i,b)=>g.panel(...at(u,y,o),face===2?-W:W,H,i,side,b);
+    const panel=(u,y,o,W,H,i,b,strip=0)=>g.panel(...at(u,y,o),face===2?-W:W,H,i,side,b,0,strip);
     // Only the six street-facing cedar fronts along the road to the quay.
-    const cottage=roof&&w===9&&z>120&&side===-Math.sign(x);
+    const cedar=roof&&w===9&&z>120;
+    const cottage=cedar&&side===-Math.sign(x);
     const timber=shop?0x814636:0x3d5554;
     if(cottage){
       for(const edge of [-1,1])box(edge*(length/2-.12),h/2,.074,.24,h,.18,timber);
@@ -140,7 +141,30 @@ function snowBlock(g,x,z,w,d,levels,shop,roof=false){
     door.draw=(active,rear)=>{
       drawLeaves(active);
       const display=active&&shop!==0;
-      const service=!active&&!rear&&(side||dir)<0;
+      const service=!cottage&&!active&&!rear&&(side||dir)<0;
+      if(cottage){
+        // All six doors face the quay. Point down the pavement in world
+        // +Z on both sides of the road, even though the signs face opposite ways.
+        const u=-side*5.85;
+        box(u,3.16,.124,3.36,.84,.22,timber);
+        panel(u+side*.34,3.16,.244,2.49,.68,shop||13,1.04,2);
+        const arrow=(a,b)=>at(u-side*(1.22+a),3.16+b,.258);
+        box(u-side*1.14,3.16,.25,.42,.074,.02,white,1);
+        g.face(arrow(.05,-.19),arrow(.32,0),arrow(.05,.19),null,white,1);
+        box(u,3.61,.163,3.49,.102,.39,ice);
+        for(const n of [-1,1]){
+          const v=n*7.66;
+          box(v,1.96,.103,.13,3.58,.16,timber);
+          box(v,2.58,.286,.094,.097,.47,iron);
+          box(v,2.26,.417,.21,.46,.21,0xffda8e,1);
+          for(const y of [2.01,2.51])box(v,y,.417,.32,.069,.32,iron);
+          g.glow(...at(v,2.24,.54),0xffac4d,2.57,.33);
+          const [px,,pz]=at(v,0,.62);
+          g.pool(px,pz,3.9,3.12,'#ffb66e',.69);
+          const [sx,,sz]=at(n*5.33,0,.19);
+          g.drift(sx,-.077,sz,.57,.416,2.4,ice,9);
+        }
+      }
       for(let i=0;i<cols;i++){
         const u=bay*(i+.5)-length/2;
         if(active&&i===entry)continue;
@@ -148,10 +172,23 @@ function snowBlock(g,x,z,w,d,levels,shop,roof=false){
         const width=bay*(display?.91:service?.38:rear?.73:.59);
         const height=display?2.61:service?1.02:rear?1.82:1.56;
         const y=service?2.12:1.72;
-        panel(u,y,.043,width,height,display?(i%2===0?3:14):service?0:(i+face)%3?1:14,display?.91:.76);
+        const pane=cottage?[(shop?3:14),1,14,(shop?14:2)][i]:
+          display?(i%2===0?3:14):service?0:(i+face)%3?1:14;
+        panel(u,y,.043,width,height,pane,display?.91:cottage?.94:.76);
         if(cottage){
           for(const edge of [-1,1])box(u+edge*width*.44,y,.107,.094,height,.118,timber);
           box(u,y+height*.21,.11,width,.081,.12,timber);
+          box(u,y,.103,.063,height,.095,timber);
+          // A window box under the sill, with a small gap for the drip edge.
+          if((i+venue.id)%2===0){
+            box(u,.695,.151,width-.12,.244,.314,timber);
+            box(u,.805,.174,width-.055,.058,.332,0xbf844c);
+            for(const v of [-.63,0,.63]){
+              const [px,,pz]=at(u+v,.823,.22);
+              g.drift(px,.821,pz,.436,.177,.161,0x204d42,7);
+              g.drift(px,.926,pz,.315,.074,.137,ice,6);
+            }
+          }
           if(!display){
             box(u,y+height*.5+.055,.17,width+.42,.13,.35,timber);
             box(u,y+height*.5+.151,.17,width+.48,.07,.39,ice);
@@ -169,15 +206,46 @@ function snowBlock(g,x,z,w,d,levels,shop,roof=false){
       }
       if(!active)return;
       box(center,.09,.37,2.04,.18,.87,slate);
+      if(cedar){
+        // Keep the reveal clear of the two door leaves and their travel.
+        const frame=shop?0x763926:0x245145;
+        for(const s of [-1,1]){
+          box(center+s*.907,1.49,.107,.154,2.88,.196,frame);
+          box(center+s*.907,.349,.146,.214,.44,.234,slate);
+          g.rod(at(center+s*1.205,2.57,.13),at(center+s*1.205,2.93,.775),.061,frame,5);
+          box(center+s*1.21,3.051,.42,.113,.197,.93,frame);
+          const [px,,pz]=at(center+s*2.83,0,.19);
+          g.drift(px,-.042,pz,1.35,.315,.63,ice,8);
+        }
+        box(center,3.031,.42,2.75,.102,1.075,frame);
+        box(center,3.137,.412,2.866,.116,1.143,ice);
+        box(center,2.907,.888,2.644,.122,.091,frame);
+        box(center,2.822,.805,.47,.064,.19,white,1);
+        box(center,.186,.48,1.58,.015,.579,0x502c28);
+        for(let k=-3;k<=3;k++)box(center+k*.21,.195,.48,.037,.007,.515,0xab7655);
+        if(!shop){
+          for(const s of [-1,1])box(center+s*1.24,3.707,.485,.139,.123,.97,frame);
+          box(center,3.651,.913,3.22,.792,.196,frame);
+          panel(center,3.651,1.023,3.07,.672,13,1,2);
+          box(center,4.091,.926,3.31,.103,.306,ice);
+        }
+        for(const edge of [-1,1]){
+          const e=length/2-.191;
+          box(edge*e,h*.5,.101,.27,h,.187,frame);
+          g.rod(at(0,h+1.765,.676),at(edge*(e+.78),h-.015,.676),.097,frame,6);
+        }
+      }
       box(center,2.93,.43,2.34,.13,.93,iron);
       g.point(...at(center,2.84,.81),0xffcc86,.163,1.09);
       const [px,,pz]=at(center,0,1.16);
       g.pool(px,pz,side?5:3.8,side?3.8:5,display?'#ffb159':'#ffe4b5',.68);
       if(!display)return;
-      box(0,3.41,.25,length+.23,.78,.56,awning);
-      box(0,3.87,.46,length+.34,.17,1.13,ice);
-      panel(0,3.4,.54,3.63,.72,shop,1.09);
-      for(let j=0;j<length*1.72;j++)g.point(...at(j/1.72-length*.5,3.03,.58),white,.044,.81);
+      const fascia=cedar?3.66:3.41;
+      box(0,fascia,.25,length+.23,.78,.56,awning);
+      box(0,fascia+.46,.46,length+.34,.17,1.13,ice);
+      if(cedar)box(0,fascia,.722,3.76,.781,.491,awning);
+      panel(0,fascia-.01,cedar?.977:.54,3.63,.72,shop,1.09);
+      for(let j=0;j<length*1.72;j++)g.point(...at(j/1.72-length*.5,fascia-.38,.58),white,.044,.81);
     };
   }
 }
@@ -608,23 +676,95 @@ function outerDistricts(g){
 // South quay. Keep the line of sight from the end of the main street open.
 // Water reflections and the solid quay use the same anchors in metres.
 const harbourLayout={treeX:12,treeZ:232,pierZ:226,west:-21,east:37,wharfZ:235};
+function quayBench(g,x,z){
+  const bronze=0xba8949,wood=0xa05c35,pair=g.seats.length;
+  // The long axis is parallel to the railing. Each end can be the
+  // pillow, with the other half reserved only when someone lies down.
+  for(const s of [-1,1])g.seats.push({
+    id:g.seats.length,x:x+s*.5,z:z+.12,yaw:Math.PI,seaward:true,
+    bed:{x:x+s*.6,z:z+.035,yaw:-s*Math.PI/2,support:.534,other:pair+(s<0?1:0)}
+  });
+  g.block(x,z-.046,2.72,.92,1.16,.065);
+  g.shadow(x,z,2.47,1.09);
+  for(const s of [-1,1]){
+    const u=x+1.226*s;
+    for(const v of [-.255,.255]){
+      g.box(u,.048,z+v,.195,.096,.202,slate);
+      g.rod([u,.065,z+v],[u,.469,z+v*.78],.066,iron,7,.049);
+    }
+    g.box(u,.419,z,.114,.077,.721,iron);
+    g.rod([u,.43,z-.27],[u,1.136,z-.47],.055,iron,6);
+    const arc=t=>[u,.469+.266*Math.sin(t),z+.331*Math.cos(t)];
+    for(let i=0;i<10;i++)g.rod(arc(i*Math.PI/10),arc((i+1)*Math.PI/10),.038,iron,6);
+    g.box(u,.75,z,.131,.064,.476,wood);
+    g.drift(u,.777,z,.078,.044,.244,ice,7);
+    g.drift(u,.003,z-.107,.323,.173,.514,ice,8);
+  }
+  for(let j=0;j<5;j++){
+    g.box(x,.493,z+.30-j*.15,2.67,.082,.137,j%2?wood:0x884429);
+    if(j>=3)continue;
+    const y=.694+j*.168,v=z-.292-j*.049;
+    g.box(x,y,v,2.69,.146,.101,j===1?0x884429:wood);
+    for(const s of [-1,1])g.box(x+s*1.225,y,v+.053,.037,.037,.012,bronze);
+  }
+  g.box(x,1.132,z-.418,2.714,.074,.149,ice);
+  g.drift(x-.31,.53,z-.275,.927,.047,.088,ice,9);
+  g.drift(x+.81,.53,z-.234,.457,.071,.121,ice,7);
+}
+
+function quayRail(g){
+  const bronze=0xd39b56;
+  g.box(0,.16,192.4,108,.32,1.2,iron);
+  g.box(0,.35,192.4,108,.13,1.24,ice);
+  g.block(0,192.26,108,.46,1.12);
+  for(let i=-13;i<=13;i++){
+    const x=i*4;
+    g.box(x,.73,192.1,.212,.72,.212,iron);
+    g.box(x,.469,192.1,.317,.127,.317,slate);
+    for(const y of [.557,1.057])g.box(x,y,192.1,.25,.046,.25,bronze);
+    g.box(x,1.105,192.1,.277,.058,.277,iron);
+    g.box(x,1.159,192.1,.301,.055,.301,ice);
+    if(i%3===0){
+      g.box(x,.855,191.984,.158,.262,.07,white,1);
+      g.box(x,.858,191.941,.018,.282,.019,iron);
+      g.point(x,.92,191.87,0xffbd69,.114,.89);
+      g.pool(x,191,2,3,'#ffc486',.61);
+    }
+    if(i%2===0)g.drift(x,.005,191.79,.83,.244,.44,ice,8);
+    if(i===13)continue;
+    const u=x+2;
+    g.box(u,.986,192.1,3.84,.088,.103,0x7a472d);
+    g.box(u,1.049,192.1,3.83,.038,.114,ice);
+    g.rod([x,.568,192.1],[x+4,.568,192.1],.033,iron,6);
+    for(const j of [-1,0,1])g.box(u+j,.687,192.1,.052,.555,.052,iron);
+    if(Math.abs(u)<20){
+      for(const s of [-1,1]){
+        g.rod([u+s*.98,.578,192.1],[u+s*1.92,.953,192.1],.019,slate,4);
+        g.rod([u+s*.98,.953,192.1],[u+s*1.92,.578,192.1],.019,slate,4);
+      }
+      g.drift(u+.47,1.067,192.1,.528,.032,.062,ice,7);
+    }
+    if(![14,38].includes(Math.abs(u)))continue;
+    // Lifebuoy with four reflective bands, mounting hooks and grab line.
+    const ring=(a,r,z)=>[u+Math.sin(a)*r,.881+Math.cos(a)*r,z];
+    for(const s of [-1,1])g.box(u+.21*s,1.037,192.006,.045,.197,.221,bronze);
+    for(let j=0;j<32;j++){
+      const a=j*tau/32,b=a+tau/32;
+      g.rod(ring(a,.313,191.923),ring(b,.313,191.923),.079,j%8<2?0xffefbf:0xeb4721,8);
+      const line=k=>ring(k*tau/32,.39+.051*Math.sin((k%8)*Math.PI/8),191.92);
+      g.rod(line(j),line(j+1),.012,0xf0c485,4);
+    }
+  }
+}
 function harbour(g){
   const {treeX,treeZ,pierZ,west,east,wharfZ}=harbourLayout;
   g.face([-54,.035,193],[54,.035,193],[54,.035,236],[-54,.035,236],0x172943,-4,[0,1,0]);
-  g.box(0,.16,192.4,108,.32,1.2,iron);
-  g.box(0,.35,192.4,108,.13,1.24,ice);
-  for(let i=-13;i<=13;i++){
-    const x=i*4;
-    g.box(x,.64,192.1,.22,.94,.22,iron);
-    g.box(x,1.14,192.1,.28,.09,.28,ice);
-    if(i%3===0){
-      g.box(x,.92,191.98,.12,.17,.07,white,1);
-      g.point(x,.92,191.87,0xffbd69,.12,.95);
-      g.pool(x,191,2,3,'#ffc486',.61);
-    }
-    if(i<13)for(const y of [.58,.98])g.rod([x,y,192.1],[x+4,y,192.1],.036,iron,6);
+  quayRail(g);
+  for(const s of [-1,1]){
+    quayBench(g,s*9.6,187.7);
+    laneLight(g,s*11.74,187.39);
+    g.drift(s*12.61,-.066,187.37,1.74,.45,.637,ice,9);
   }
-  g.block(0,192.26,108,.46,1.12);
   // Two masonry slips follow the water back towards the far quay. The
   // projecting gables overlap in perspective, leaving an open channel.
   for(const side of [-1,1]){
@@ -669,9 +809,11 @@ function harbour(g){
           g.box(face-side*.4,4.264,z,.059,.048,1.75,white,1);
           continue;
         }
-        g.panel(face-side*.06,y,z,1.43,1.82,1,-side,1.23);
+        const shuttered=(j+side+k+(y>4?2:0))%4===0;
+        g.panel(face-side*.06,y,z,1.43,1.82,shuttered?0:j%2?2:1,-side,shuttered?.57:1.09);
         g.box(face-side*.12,y-.99,z,.31,.16,1.68,ice);
         g.box(face-side*.11,y,z,.1,1.8,.073,iron);
+        g.box(face-side*.12,y+.32,z,.11,.068,1.44,iron);
       }
       g.glow(face-side*.5,4,pz,0xff642a,7.6,.37);
       g.box(bank-side*.19,.67,pz,.26,.24,8.48,0x473032);
@@ -682,6 +824,11 @@ function harbour(g){
         g.drift(bank-side*.37,1.8,z,.25,.127,.25,ice,6);
         g.point(bank-side*.61,1.29,z,0xff922c,.13,.91);
         for(const y of [.43,.77,1.52])g.rod([bank-side*.37,y,z],[bank-side*.37,y+.086,z],.215,iron,8);
+        // Tyre fenders are hung from the beam, just above the water.
+        const u=bank-side*.42,v=z+dir*.82;
+        const tyre=t=>[u,.55+.344*Math.cos(t),v+.344*Math.sin(t)];
+        for(let i=0;i<12;i++)g.rod(tyre(i*tau/12),tyre((i+1)*tau/12),.119,0x1d202d,5);
+        for(const s of [-1,1])g.rod([u,.82,v+s*.213],[bank-side*.077,1.17,v+s*.32],.027,0xc39c6c,4);
       }
     }
   }
@@ -691,6 +838,8 @@ function harbour(g){
   g.box(treeX,1.32,pierZ+5,14.1,.21,10,ice);
   for(let j=-5;j<=5;j++){
     g.box(treeX+j*1.32,.79,pierZ-.12,.24,1.59,.35,0x533424);
+    g.box(treeX+j*1.32,1.365,pierZ-.12,.283,.134,.386,0x966945);
+    g.box(treeX+j*1.32,1.622,pierZ-.12,.318,.091,.413,ice);
     g.point(treeX+j*1.32,1.56,pierZ-.39,0xffb23e,.16,1.21);
   }
   // Slim ship masts and rigging in the gap between the wharves.
@@ -778,9 +927,26 @@ function harbour(g){
       g.face([x,h+2.76,z-5.4],[u,h,z-5.4],[u,h,z+5.4],[x,h+2.76,z+5.4],ice,0,[side*.49,.88,0]);
       for(let k=0;k<18;k++)g.point(x+side*k*.27,h+2.66-k*.153,z-5.48,0xffb75b,.069,.93);
     }
-    for(let k=-1;k<=1;k++)g.panel(x+k*2.49,3.36,z-5.06,1.75,2.73,1,0,1.34);
-    g.point(x,2.2,235,0xffaf63,.37,1.5);
-    g.glow(x,2.4,235,0xff7742,12,.32);
+    // A timber loading bay instead of three identical glowing panes.
+    const closed=i%3===0;
+    g.box(x,h-.16,z-5.12,8.92,.209,.269,0x582b24);
+    g.box(x,h+1.09,z-5.11,1.41,1.22,.239,0x4f2824);
+    g.panel(x,h+1.09,z-5.24,1.14,.961,closed?0:2,0,.85);
+    g.box(x,h+1.09,z-5.29,.091,1.07,.109,iron);
+    g.box(x,2.99,z-5.05,2.76,3.29,.159,0x271f27);
+    for(const s of [-1,1]){
+      const u=x+s*2.56;
+      g.box(x+s*.655,2.965,z-5.174,1.262,3.06,.127,closed?0x3e4347:0x704439);
+      g.rod([x+s*.125,1.59,z-5.26],[x+s*1.245,4.365,z-5.26],.077,0xb07950,4);
+      g.panel(u,3.19,z-5.06,1.58,2.18,closed&&s<0?0:1,0,closed?.83:1.09);
+      g.box(u,3.19,z-5.12,.082,2.16,.109,iron);
+      g.box(u,3.59,z-5.13,1.58,.085,.123,iron);
+      g.box(u,2.065,z-5.16,1.81,.099,.313,ice);
+    }
+    g.box(x,4.55,z-5.232,3.25,.172,.5,iron);
+    g.box(x,4.69,z-5.28,3.34,.109,.58,ice);
+    g.point(x,4.377,z-5.49,0xffaf63,.215,1.13);
+    g.glow(x,3.7,z-5.51,0xff7742,6.4,.26);
   }
   for(let j=-17;j<=17;j++)g.point(j*3,1.11,234.38,0xffb469,.1,.98);
 }

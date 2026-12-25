@@ -194,7 +194,7 @@ function winterAlbum(camera,canvas,views,pause,resume,flash){
   const count=()=>book.total+' / '+spots.length;
   function caption(){button.firstChild.textContent='纪念册 '+book.total+'/'+spots.length+' '}
   caption();
-  function drawMap(pen){
+  function drawMap(pen,local=false){
     pen.save();pen.lineCap='round';pen.strokeStyle='#ffe7b6';pen.lineWidth=1.8;pen.setLineDash([.8,3]);
     pen.beginPath();
     for(const [x,z,line] of book.path)line?pen.lineTo(x,z):pen.moveTo(x,z);
@@ -208,10 +208,13 @@ function winterAlbum(camera,canvas,views,pause,resume,flash){
     }
     pen.textAlign='center';pen.font='bold 10px Georgia';
     for(const p of spots){
-      pen.beginPath();pen.arc(p.x,p.z,6.8,0,Math.PI*2);
+      pen.save();pen.translate(p.x,p.z);
+      if(local)pen.scale(.69,.69);
+      pen.beginPath();pen.arc(0,0,6.8,0,Math.PI*2);
       pen.fillStyle=p.photo?'#267568':'#273c62';pen.fill();
       pen.lineWidth=p===target?2.3:1;pen.strokeStyle=p===target?'#ffc968':'#fff';pen.stroke();
-      pen.fillStyle='#fff';pen.fillText(p.letter,p.x,p.z+3.5);
+      pen.fillStyle='#fff';pen.fillText(p.letter,0,3.5);
+      pen.restore();
     }
     pen.restore();
   }

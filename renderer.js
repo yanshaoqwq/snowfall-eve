@@ -320,6 +320,10 @@ function renderer(canvas) {
       vec3 streak=texture2D(grain,q*vec2(.55,.046)).rgb-.5;
       float tyre=max(wheel(vec2(road.x,p.y)),wheel(vec2(road.y,p.x)));
       float edgeNoise=n.g*.6+n.b*.29+grit.b*.13+streak.g*.31;
+      // The plough turns short of the waterfront. Let wind-blown snow
+      // break up the end of the painted lanes in front of the postbox.
+      if(expanded>.5&&abs(p.x)<12.&&p.y>177.)
+        edge=max(edge,1.45*(p.y-177.)+.055*road.x*road.x+edgeNoise*2.);
       float windrow=smoothstep(3.6,5.93,edge+edgeNoise);
       float nearCrossing=1.-smoothstep(9.,12.,cross);
       float scraped=smoothstep(-.49,.44,streak.g*.86+streak.b*.5+n.g*.58+grit.b*.3);

@@ -1,6 +1,6 @@
 'use strict';
 
-function mobileControls({canvas,look,press,release,settings}){
+function mobileControls({canvas,look,press,release,settings,zoomMap}){
   const axes={x:0,y:0},api={axes:()=>axes,update(){}};
   if(!matchMedia('(pointer: coarse)').matches &&
      !(navigator.maxTouchPoints && !matchMedia('(pointer: fine)').matches))return api;
@@ -33,8 +33,6 @@ function mobileControls({canvas,look,press,release,settings}){
   const run=pad.querySelector('[data-input="ShiftLeft"]'),map=pad.querySelector('[data-input="Tab"]');
   const action=pad.querySelector('.touch-actions [data-input="KeyF"] span');
   const seat=app.querySelector('#seatHint'),prompts=app.getElementsByClassName('activity-card');
-  const legend=app.querySelector('#mapCard p');
-  if(legend)legend.textContent=legend.textContent.replace('松开 Tab 收起','松开收起');
   const sensitivity=app.querySelector('label[for="sensitivity"]');
   if(sensitivity)sensitivity.firstChild.nodeValue='环视灵敏度 ';
   const guide=app.querySelector('.settings-columns section:last-child');
@@ -50,7 +48,7 @@ function mobileControls({canvas,look,press,release,settings}){
     '<div><dt>躺下</dt><dd>在座位、床边或空地点躺下，推摇杆起身</dd></div>'+
     '<div><dt>捧雪</dt><dd>按住直到揉成雪球</dd></div>'+
     '<div><dt>抛雪</dt><dd>按住蓄力，滑动瞄准，松开抛出</dd></div>'+
-    '<div><dt>玻璃街区地图</dt><dd>按住地图查看</dd></div></dl>'+
+    '<div><dt>玻璃街区地图</dt><dd>按住看全城，下滑看附近，松手收起</dd></div></dl>'+
     '<dl><div><dt>纪念册</dt><dd>点纪念册选取景点、重拍或保存</dd></div></dl>'+
     '<h3>街区小游戏</h3>'+
     '<dl><div><dt>加入 / 离开</dt><dd>靠近摊位点加入</dd></div>'+
@@ -113,6 +111,10 @@ function mobileControls({canvas,look,press,release,settings}){
     const p=fingers.get(e.pointerId);
     if(!p)return;
     if(p.code==='move')steer(p,e);
+    else if(p.code==='Tab'){
+      const dy=e.clientY-p.y;
+      if(dy>42||dy<18)zoomMap(dy>42);
+    }
     else if(p.code==='look'||(p.code==='KeyQ'&&pad.dataset.game!=='cocoa')){
       look(e.clientX-p.x,e.clientY-p.y);
       p.x=e.clientX;p.y=e.clientY;
