@@ -8,10 +8,13 @@ function winterJournal(views,storage){
     ['park','雪灯之路','走过烛火之间，鞋底沾了一层细雪。'],
     ['harbour','南岸港湾','海面上多了一棵摇晃的圣诞树。'],
     ['chapel','雪中教堂','抬头看，铜绿圆顶上还压着一圈雪。'],
-    ['stalls','圣诞市集','在檐下停一停，看看木架上的小礼物。']
-  ].map(([id,name,line],i)=>{
+    ['stalls','圣诞市集','在檐下停一停，看看木架上的小礼物。',5],
+    ['north','星桥广场','两盏星灯之间，远处的树顶还亮着一颗星。',6],
+    ['arcade','星光廊','一架架蓝色的拱门，把雪夜折进长廊。',5],
+    ['cottages','木屋街','沿着木屋亮着灯的窗子，一路走向海边。',7]
+  ].map(([id,name,line,radius=11],i)=>{
     const [x,z,yaw,pitch]=views[id];
-    return {id,name,line,x,z,yaw,pitch,letter:'ABCDEF'[i],radius:id==='stalls'?5:11};
+    return {id,name,line,x,z,yaw,pitch,letter:String.fromCharCode(65+i),radius};
   });
   let meters=0,path=[],dirty=false,available=!!storage;
   const save=(name,value)=>{
@@ -75,6 +78,96 @@ function winterJournal(views,storage){
 }
 if(typeof module!=='undefined')module.exports=winterJournal;
 
+// Build a reverse walking field only when a destination is chosen. The
+// street bounds already include the width of a pedestrian. Leave half
+// a grid square extra so a shortcut cannot clip a corner or a thin post.
+function photoDirections({maxX,far,front},obstacles,walk){
+  const width=maxX*2+3,height=front-far+3,size=width*height;
+  let next,queue;
+  const index=(x,z)=>Math.round(x)+maxX+1+(Math.round(z)-far+1)*width;
+  const point=i=>({x:i%width-maxX-1,z:Math.floor(i/width)+far-1});
+  const gap=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
+  function clear(a,b){
+    const p={x:a.x,z:a.z};
+    walk(p,b.x-a.x,b.z-a.z);
+    return gap(p,b)<.001;
+  }
+  function nearby(p,connected){
+    let best=0,limit=3.5;
+    for(let z=-3;z<=3;z++)for(let x=-3;x<=3;x++){
+      const i=index(p.x+x,p.z+z);
+      if(connected?!(next[i]>0):next[i]!==0)continue;
+      const q=point(i),d=gap(p,q);
+      if(d<limit&&clear(p,q)){limit=d;best=i}
+    }
+    return best;
+  }
+  // Traverse every cell crossed by a sightline. This avoids simulating
+  // hundreds of metres of movement for every shortcut while walking.
+  function visible(a,b){
+    const dx=b.x-a.x,dz=b.z-a.z,sx=Math.sign(dx),sz=Math.sign(dz);
+    let x=Math.round(a.x),z=Math.round(a.z);
+    if(next[index(x,z)]<=0)return false;
+    const endX=Math.round(b.x),endZ=Math.round(b.z);
+    while(x!==endX||z!==endZ){
+      if(z===endZ||x!==endX&&Math.abs((x+sx*.5-a.x)*dz)<Math.abs((z+sz*.5-a.z)*dx))x+=sx;
+      else z+=sz;
+      if(next[index(x,z)]<=0)return false;
+    }
+    return true;
+  }
+  let destination;
+  function build(goal){
+    destination=goal;
+    next??=new Int32Array(size);
+    queue??=new Int32Array(size);
+    next.fill(0);
+    next.fill(-1,0,width);next.fill(-1,size-width);
+    for(let i=0;i<size;i+=width)next[i]=next[i+width-1]=-1;
+    for(const [l,k,r,f] of obstacles){
+      const a=Math.max(-maxX,Math.ceil(l-.5)),b=Math.min(maxX,Math.floor(r+.5));
+      if(a>b)continue;
+      for(let z=Math.max(far,Math.ceil(k-.5));z<=Math.min(front,f+.5);z++)
+        next.fill(-1,index(a,z),index(b,z)+1);
+    }
+    const end=nearby(goal,false);
+    if(!end)return;
+    next[end]=end;queue[0]=end;
+    let tail=1;
+    const offsets=[1,-1,width,-width];
+    for(let head=0;head<tail;head++){
+      const i=queue[head];
+      for(const step of offsets){
+        const j=i+step;
+        if(!next[j]){next[j]=i;queue[tail++]=j}
+      }
+    }
+  }
+  return (camera,goal)=>{
+    if(destination!==goal)build(goal);
+    let i=nearby(camera,true);
+    if(!i)return [];
+    const path=[];
+    for(;i!==next[i];i=next[i])path.push(point(i));
+    path.push(point(i),goal);
+    // The first and last steps can be inside the extra padding. Use
+    // the walking solver there, and the conservative grid in between.
+    const route=[];
+    let from=camera;
+    for(let j=0;j<path.length;){
+      let k=j,limit=path.length;
+      while(limit-k>1){
+        const mid=(limit+k)>>1;
+        if(visible(from,path[mid]))k=mid;else limit=mid;
+      }
+      from=path[k];j=k+1;
+      route.push(from);
+    }
+    if(route.length>1&&gap(route[0],camera)<1.25&&clear(camera,route[1]))route.shift();
+    return route;
+  };
+}
+
 function winterAlbum(camera,canvas,views,pause,resume,flash){
   const el=id=>document.getElementById(id),dialog=el('album'),button=el('albumButton');
   const grid=el('albumPages'),hint=el('albumHint'),status=el('albumStatus'),guide=el('albumGuide');
@@ -83,16 +176,37 @@ function winterAlbum(camera,canvas,views,pause,resume,flash){
   try{storage=localStorage}catch{}
   const book=winterJournal(views,storage),spots=book.places;
   let selected,target,delay=0,retry=0,manual=false;
+  let navigate,origin,route=[];
+  function directions(){
+    if(!navigate||!target||camera.inside)return [];
+    if(!origin||origin.target!==target||distance(origin)>.75||
+        (route.length>1&&distance(route[0])<.45&&distance(origin)>.1)){
+      route=navigate(camera,target);
+      origin={x:camera.x,z:camera.z,target};
+    }
+    return route;
+  }
   const distance=p=>Math.hypot(p.x-camera.x,p.z-camera.z);
+  const compass=document.createElement('span'),direction=document.createElement('span');
+  compass.textContent='↑';
+  hint.replaceChildren(compass,direction);
   const date=time=>new Date(time).toLocaleDateString('zh-CN',{month:'long',day:'numeric'});
-  const count=()=>book.total+' / 6';
-  function caption(){button.firstChild.textContent='纪念册 '+book.total+'/6 '}
+  const count=()=>book.total+' / '+spots.length;
+  function caption(){button.firstChild.textContent='纪念册 '+book.total+'/'+spots.length+' '}
   caption();
   function drawMap(pen){
     pen.save();pen.lineCap='round';pen.strokeStyle='#ffe7b6';pen.lineWidth=1.8;pen.setLineDash([.8,3]);
     pen.beginPath();
     for(const [x,z,line] of book.path)line?pen.lineTo(x,z):pen.moveTo(x,z);
-    pen.stroke();pen.setLineDash([]);pen.textAlign='center';pen.font='bold 10px Georgia';
+    pen.stroke();pen.setLineDash([]);
+    const path=directions();
+    if(path.length){
+      pen.beginPath();pen.moveTo(camera.x,camera.z);
+      for(const p of path)pen.lineTo(p.x,p.z);
+      pen.lineJoin='round';pen.strokeStyle='#153648';pen.lineWidth=5;pen.stroke();
+      pen.strokeStyle='#ffcb64';pen.lineWidth=2.6;pen.stroke();
+    }
+    pen.textAlign='center';pen.font='bold 10px Georgia';
     for(const p of spots){
       pen.beginPath();pen.arc(p.x,p.z,6.8,0,Math.PI*2);
       pen.fillStyle=p.photo?'#267568':'#273c62';pen.fill();
@@ -132,7 +246,7 @@ function winterAlbum(camera,canvas,views,pause,resume,flash){
   dialog.oncancel=e=>{e.preventDefault();close()};
   dialog.onpointerdown=e=>{if(e.target===dialog){e.preventDefault();close()}};
   el('albumClose').onclick=close;button.onclick=open;
-  guide.onclick=()=>{target=target===selected?null:selected;close()};
+  guide.onclick=()=>{target=target===selected?null:selected;origin=null;close()};
   shoot.onclick=()=>{manual=true;close()};
   function capture(p){
     // Read WebGL immediately after the final snow pass, before the browser
@@ -144,7 +258,7 @@ function winterAlbum(camera,canvas,views,pause,resume,flash){
     const saved=book.collect(p,copy.toDataURL('image/jpeg',.86));
     if(target===p)target=null;
     caption();
-    flash(saved?(book.total===6?'六处雪景已集齐 · 打开纪念册保存合照':p.name+' 已收录 · '+count()):'存储空间不足，请打开纪念册检查并下载');
+    flash(saved?(book.total===spots.length?'雪景已集齐 · 打开纪念册保存整册':p.name+' 已收录 · '+count()):'存储空间不足，请打开纪念册检查并下载');
   }
   function frame(dt,active){
     delay+=dt;if(delay>6){book.flush();delay=0}
@@ -158,23 +272,29 @@ function winterAlbum(camera,canvas,views,pause,resume,flash){
     const dest=target||(p&&!p.photo?p:null);
     hint.hidden=!active||!dest;
     if(hint.hidden)return;
-    const here=dest===p,angle=(here?dest.yaw:Math.atan2(dest.x-camera.x,camera.z-dest.z))-camera.yaw;
-    const arrow='↑↗→↘↓↙←↖'[(Math.round(angle*4/Math.PI)%8+8)%8];
-    let text=arrow+' '+dest.name+' · '+Math.round(distance(dest))+' m';
+    const here=dest===p,path=here?[]:directions(),turnAt=path[0]||dest;
+    const angle=(here?dest.yaw:Math.atan2(turnAt.x-camera.x,camera.z-turnAt.z))-camera.yaw;
+    compass.hidden=here;
+    if(!here)compass.style.transform='rotate('+angle.toFixed(3)+'rad)';
+    let meters=distance(turnAt);
+    for(let i=1;i<path.length;i++)meters+=Math.hypot(path[i].x-path[i-1].x,path[i].z-path[i-1].z);
+    let text=dest.name+' · '+(path.length?'':'直线 ')+Math.round(meters)+' m';
     if(here){
       const turn=Math.sin(angle)>0?'向右转':'向左转';
       const align=Math.cos(angle)<=.87?turn:camera.pitch<dest.pitch-.38?'抬头':camera.pitch>dest.pitch+.38?'低头':p.photo?'打开纪念册重拍':'停稳片刻自动留影';
       text=dest.letter+'  '+dest.name+' · '+align;
     }
-    if(hint.textContent!==text)hint.textContent=text;
+    if(direction.textContent!==text)direction.textContent=text;
   }
   async function exportAlbum(){
-    const sheet=document.createElement('canvas');sheet.width=1600;sheet.height=1670;
-    const g=sheet.getContext('2d');g.fillStyle='#e9f2f6';g.fillRect(0,0,1600,1670);
+    const columns=3,sheet=document.createElement('canvas');
+    sheet.width=108+columns*746;sheet.height=200+Math.ceil(spots.length/columns)*490;
+    const g=sheet.getContext('2d');g.fillStyle='#e9f2f6';g.fillRect(0,0,sheet.width,sheet.height);
     g.fillStyle='#183856';g.font='bold 56px serif';g.fillText('雪落之夜　冬日纪念册',68,96);
-    g.font='28px Georgia';g.fillText('SNOWFALL EVE    /    '+count()+'     ·     '+book.meters+' m',1100,94);
+    g.font='28px Georgia';g.textAlign='right';g.fillText('SNOWFALL EVE    /    '+count()+'     ·     '+book.meters+' m',sheet.width-68,94);
+    g.textAlign='left';
     for(const [i,p] of spots.entries()){
-      const x=68+i%2*746,y=156+Math.floor(i/2)*490;
+      const x=68+i%columns*746,y=156+Math.floor(i/columns)*490;
       g.fillStyle='#cfdee9';g.fillRect(x,y,718,404);
       if(p.photo){
         const img=new Image();img.src=p.photo.src;await img.decode();
@@ -194,5 +314,6 @@ function winterAlbum(camera,canvas,views,pause,resume,flash){
   };
   window.addEventListener('pagehide',book.flush);
   document.addEventListener('visibilitychange',()=>{if(document.hidden)book.flush()});
-  return {open,frame,drawMap,step:book.step,breakPath:book.breakPath,isOpen:()=>dialog.open};
+  return {open,frame,drawMap,step:book.step,breakPath:book.breakPath,isOpen:()=>dialog.open,
+    load(area,obstacles,walk){navigate=photoDirections(area,obstacles,walk);origin=null}};
 }

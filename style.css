@@ -324,6 +324,7 @@ kbd { font:12px system-ui; display:inline-block;padding:2px 6px; min-width:23px;
 #chat:has(form:not([hidden])) #albumButton,.touch-layout #albumButton kbd{display:none}
 #albumHint{position:fixed;left:50%;top:13%;transform:translateX(-50%);border:1px solid #c0efe680;border-radius:20px;padding:7px 14px;background:#0c343ddd;color:#ebfffc;font:13px/1.5 system-ui;pointer-events:none;white-space:nowrap}
 .touch-layout #albumHint{top:38%;font-size:12px}
+#albumHint span:first-child:not([hidden]){display:inline-block;vertical-align:middle;text-align:center;width:18px;margin-right:6px;font:bold 18px/18px system-ui;color:#ffcb64}
 #album{width:min(94vw,710px);max-height:92dvh;padding:0;border:none;border-radius:19px;overscroll-behavior:contain;color:#193c50;background:#eff5f4;touch-action:pan-y}
 #album::backdrop{background:#061529ae;backdrop-filter:blur(5px)}
 #album section{position:relative;padding:clamp(14px,3vw,27px);background:linear-gradient(130deg,#fffdf6,#e1f0f4)}
@@ -342,8 +343,18 @@ kbd { font:12px system-ui; display:inline-block;padding:2px 6px; min-width:23px;
 #album :disabled{opacity:.5;cursor:default}
 #album :focus-visible{outline:2px solid #d27d3f;outline-offset:2px}
 #albumStatus{display:block;margin-top:12px;font:13px/1.5 system-ui;color:#486071}
-@media(max-width:540px){#albumPages{grid-template-columns:repeat(2,minmax(0,1fr))}#albumPages button{font-size:13px}.album-actions button,.album-actions a{font-size:13px;padding-inline:10px}}
+@media(max-width:540px){#albumPages{gap:7px}#albumPages button{font-size:12px;padding:3px}#albumPages span{display:block;white-space:nowrap;letter-spacing:0}#albumPages b{font-size:23px}.album-actions button,.album-actions a{font-size:13px;padding-inline:10px}}
 @media(max-height:490px){#albumPages{grid-template-columns:repeat(3,minmax(0,1fr))}#albumPages img,#albumPages b{height:60px}#album section{padding:12px}}
+@media(max-height:740px){
+  #album section{padding:14px}
+  #album section>small{display:none}
+  #album h2{font-size:21px;margin-top:0}
+  #albumPages{margin-top:6px;gap:6px}
+  #albumPages button{padding:3px;font-size:12px;line-height:1.7}
+  #albumPages img,#albumPages b{height:min(12dvh,90px)}
+  #albumLine,#albumStatus{margin:7px 0}
+  #albumLine{font-size:14px}
+}
 #chat:has(form:not([hidden])) #mailButton,.touch-layout #mailButton kbd{display:none}
 @media(orientation:portrait) and (max-width:510px){.touch-layout #chat:not(:has(form:not([hidden]))) #mailButton:not([hidden]){display:block;margin:5px 0 0}}
 #postOffice{width:min(94vw,490px);padding:0;border:none;border-radius:23px 12px 28px 15px;color:#183950;background:#f6fbfc;max-height:92dvh;overscroll-behavior:contain}

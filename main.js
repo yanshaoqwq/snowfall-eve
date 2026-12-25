@@ -183,7 +183,7 @@ function mouseLook(turn){
   let background=typeof Worker==='function'&&typeof OffscreenCanvas==='function';
   function buildRoom(door,signal){
     const fallback=async()=>{
-      const {loadDecor,furnishRoom}=await import('./interiors.js?v=1352d65cd1fb');
+      const {loadDecor,furnishRoom}=await import('./interiors.js?v=a6f33e684b0f');
       const assets=await loadDecor(door.kind,signal);
       if(!signal.aborted)return furnishRoom(door.id,door.kind,assets,door);
     };
@@ -201,7 +201,7 @@ function mouseLook(turn){
       };
       signal.addEventListener('abort',()=>{builder?.postMessage({});resolve()},{once:true});
       const scripts=Array.from(document.scripts,s=>s.src).filter(s=>/\/(renderer|geometry|town)\.js(\?|$)/.test(s));
-      builder.postMessage({job:id,door,scripts,source:new URL('./interiors.js?v=1352d65cd1fb',location.href).href});
+      builder.postMessage({job:id,door,scripts,source:new URL('./interiors.js?v=a6f33e684b0f',location.href).href});
     }).catch(error=>{
       if(signal.aborted)return;
       console.warn('Room worker unavailable',error);
@@ -452,6 +452,7 @@ function mouseLook(turn){
     entrances=town.entrances;
     device.load(town,avenueMap,touch);
     slide=walkingSurface(avenueMap,town.obstacles);
+    album.load(avenueMap,town.obstacles,slide);
     seats=town.seats;
     festival.load(town.lamps);
     snow.reset(town);

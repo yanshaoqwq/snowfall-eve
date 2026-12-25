@@ -535,8 +535,6 @@ function renderer(canvas) {
           // Warm pools from pendants, cool light from the window and a
           // moving hearth reflection across the apartment floor.
           vec2 p=world.xz;
-          vec2 lamp=vec2(abs(p.x)-(interior>4.5?3.35:2.84),mod(p.y,3.)-1.5);
-          float warmth=.40/(1.+dot(lamp,lamp)*.59);
           // Slabs and runners are in the shell, while furniture and rugs
           // use a per-storey transform. Both sample the same shadow map.
           bool tower=interior<3.5 && highRise>0.;
@@ -550,15 +548,24 @@ function renderer(canvas) {
           float rim=1.-smoothstep(.0,.75,min(wall.x,wall.y));
           float shade=.77+.17*N.y+.065*N.z+.055*N.x;
           float ao=(1.-.16*rim)*(.82+.18*smoothstep(.0,.43,localY));
+          vec2 lightUV=clamp(vec2(.5,.75)+centered/(roomHalf*vec2(2.,4.)),vec2(.012,.51),vec2(.988,.99));
+          if(tower){
+            float layoutId=level>0.?1.+mod(level-1.,2.):0.;
+            lightUV.x=(layoutId+lightUV.x)/3.;
+          }
+          vec3 roomLight=texture2D(bounce,lightUV).rgb;
+          if(localY<.07&&N.y>.6)ao*=roomLight.r;
+          float warmth=roomLight.g*(.36+.14*smoothstep(0.,2.25,localY));
+          warmth+=.86*roomLight.b/(1.+3.2*(localY-1.06)*(localY-1.06));
+          if(interior>4.5){
+            vec2 lamp=vec2(abs(p.x)-3.35,mod(p.y,3.)-1.5);
+            warmth=.40/(1.+dot(lamp,lamp)*.59);
+          }
           vec3 light=vec3(1.06,.94,.86)+vec3(1.,.68,.34)*warmth;
           light+=vec3(.08,.21,.37)*windowLight;
           if(interior<3.5&&level==0.){
             vec3 fire=world-vec3(-4.,.55,-1.9);
             light+=vec3(1.,.45,.12)*(1.02+.096*sin(seconds*6.)+.07*sin(seconds*13.))/(.81+dot(fire,fire));
-            if(tower){
-              vec3 desk=world-vec3(3.58,2.14,-.48);
-              light+=vec3(.49,.35,.17)/(1.+dot(desk,desk));
-            }
           }
           if(interior>4.5){
             vec3 altar=world-vec3(0.,1.95,-4.1-20.*cathedral);
@@ -566,14 +573,6 @@ function renderer(canvas) {
           }
           vec2 uv=abs(N.y)>.6?world.xz:vec2(world.x*N.z-world.z*N.x,world.y);
           vec3 grainTex=texture2D(grain,uv*vec2(.64,.063)).rgb-.5;
-          if(localY<.07&&N.y>.6){
-            vec2 shadowUV=vec2(.5,.75)+centered/(roomHalf*vec2(2.,4.));
-            if(tower){
-              float layoutId=level>0.?1.+mod(level-1.,2.):0.;
-              shadowUV.x=(layoutId+clamp(shadowUV.x,.006,.994))/3.;
-            }
-            ao*=texture2D(bounce,shadowUV).r;
-          }
           if(kind< -6.5){
             vec3 normal=normalize(N);
             float key=max(0.,dot(normal,normalize(vec3(-.4,.87,.27))));
