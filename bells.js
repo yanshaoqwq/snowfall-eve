@@ -314,7 +314,7 @@ function createBells({camera,flash,send}){
     const caption=label+' '+main+' '+help;
     if(hud.getAttribute('aria-label')!==caption)hud.setAttribute('aria-label',caption);
   }
-  function update(dt,mesh){
+  function update(dt,mesh,busy=false){
     time+=dt;
     if(Math.hypot(camera.x-22.1,camera.z+25.6)<18)prepare();
     if(game&&!nearby())clear();
@@ -322,7 +322,8 @@ function createBells({camera,flash,send}){
     finished=Math.max(0,finished-dt);
     litFor=Math.max(0,litFor-dt);
     drawBells(mesh,dt);
-    drawHud();
+    if(busy&&!game)hud.hidden=true;
+    else drawHud();
   }
   return {update,key,targets,hit,clear,active:()=>game?'bells':'',sync};
 }

@@ -55,6 +55,33 @@ function packVertices(data,out=new Float32Array(data.length/12*7)){
   }
   return n.subarray(0,data.length/12*28);
 }
+// Lights are emitted together by each tree, string or facade. Keep their
+// order in the buffer and split only where the next group is far away.
+function lightGroups(data){
+  const groups=[];
+  let start=0;
+  while(start<data.length){
+    let l=data[start],r=l,b=data[start+1],t=b,n=data[start+2],f=n;
+    let end=start,pad=0;
+    for(;end<data.length;end+=8){
+      const x=data[end],y=data[end+1],z=data[end+2];
+      if(x<r-24||x>l+24||z<f-24||z>n+24)break;
+      const size=data[end+6],power=data[end+7];
+      // Include rising embers and steam, and half the projected sprite
+      // diameter from the sparks shader. The pixel minimum is handled below.
+      const move=power<0?.64:0;
+      l=Math.min(l,x-move);r=Math.max(r,x+move);
+      b=Math.min(b,y);t=Math.max(t,y+(power<0?2.34:0));
+      n=Math.min(n,z);f=Math.max(f,z);
+      pad=Math.max(pad,6.5*size,-.5*size);
+    }
+    groups.push({first:start/8,end:end/8,x:(l+r)/2,y:(b+t)/2,z:(n+f)/2,
+      w:(r-l)/2+pad,h:(t-b)/2+pad,d:(f-n)/2+pad});
+    start=end;
+  }
+  return groups;
+}
+
 // Blend the pools of reflected light above each district over a full block.
 // Mirrors must use the same sky as the real eye, even across a boundary.
 function winterLight(scene,x,z){
@@ -683,14 +710,15 @@ function renderer(canvas) {
       if(dot(clipPlane,vec3(origin.xz,1.))<0.)gl_Position=vec4(0.,0.,2.,1.);
       float fog=length(origin-eye)*density;
       float a=exp(-fog*(.28+.69*fog));
-      a*=mix(1.,clamp(radius*1.32,.18,1.),1.-smoothstep(.06,.115,bulb.x));
+      bool mistPuff=bulb.x<0.&&bulb.x>-.5;
+      if(!mistPuff)a*=mix(1.,clamp(radius*1.32,.18,1.),1.-smoothstep(.06,.115,bulb.x));
       light=pow(tint,vec3(1.58))*a*power*(.96+.04*sin(seconds*1.5+pos.x*32.));
       if(flame>0.)gl_PointSize=clamp(radius*2.67,1.,440.);
       core=clamp(max(1.45,radius)/gl_PointSize,.025,.45);
       flare=smoothstep(.079,.11,bulb.x);
       if(bulb.x<0.){
         gl_PointSize=clamp(-radius,1.,440.);
-        light*=smoothstep(1.,7.,z);
+        light*=mistPuff?smoothstep(.1,.7,z):smoothstep(1.,7.,z);
         core=-1.;
       }
     }
@@ -864,6 +892,15 @@ function renderer(canvas) {
     gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,indices,gl.STATIC_DRAW);
     return {cells,b};
   }
+  function inView(c,x,y,z,zx,zy){
+    if(reflecting&&mirror[0]*c.x+mirror[1]*c.z+mirror[2]+Math.abs(mirror[0])*c.w+Math.abs(mirror[1])*c.d<.14)return false;
+    for(let i=0;i<4;i++){
+      const k=i>>1,s=(i%2?1:-1)*(k?zy:zx);
+      const a=view[2]+s*view[k],b=view[5]+s*view[k+3],d=view[8]+s*view[k+6];
+      if(a*x+b*y+d*z+Math.abs(a)*c.w+Math.abs(b)*c.h+Math.abs(d)*c.d<0)return false;
+    }
+    return true;
+  }
   function drawSections(grid,camera){
     gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,grid.b);
     for(const c of grid.cells){
@@ -871,17 +908,26 @@ function renderer(canvas) {
       const dx=Math.max(0,Math.abs(x)-c.w),dz=Math.max(0,Math.abs(z)-c.d);
       const distance=dx*dx+dz*dz;
       if(distance>(reflecting?94*94:215*215))continue;
-      if(reflecting&&mirror[0]*c.x+mirror[1]*c.z+mirror[2]+Math.abs(mirror[0])*c.w+Math.abs(mirror[1])*c.d<.14)continue;
-      let hidden=false;
-      for(let i=0;i<4;i++){
-        const k=i>>1,s=(i%2?1:-1)*(k?zoomY:zoomX);
-        const a=view[2]+s*view[k],b=view[5]+s*view[k+3],d=view[8]+s*view[k+6];
-        if(a*x+b*y+d*z+Math.abs(a)*c.w+Math.abs(b)*c.h+Math.abs(d)*c.d<0){hidden=true;break}
-      }
-      if(hidden)continue;
+      if(!inView(c,x,y,z,zoomX,zoomY))continue;
       const n=c.n[reflecting?0:distance<34*34?2:distance<74*74?1:0];
       if(n)gl.drawElements(gl.TRIANGLES,n,gl.UNSIGNED_INT,4*c.offset);
     }
+  }
+  function drawLights(groups,camera){
+    const zx=zoomX/(1+10/(reflecting?mirrorW:canvas.width));
+    const zy=zoomY/(1+10/(reflecting?mirrorH:canvas.height));
+    let first=-1,end=0;
+    for(const c of groups){
+      if(!inView(c,c.x-camera.x,c.y-camera.y,c.z-camera.z,zx,zy))continue;
+      // Bridge small gaps to avoid one draw call per visible tree.
+      if(first<0)first=c.first;
+      else if(c.first-end>192){
+        gl.drawArrays(gl.POINTS,first,end-first);
+        first=c.first;
+      }
+      end=c.end;
+    }
+    if(first>=0)gl.drawArrays(gl.POINTS,first,end-first);
   }
   function buffer(data,layout) {
     const b=gl.createBuffer();
@@ -1141,6 +1187,7 @@ function renderer(canvas) {
     world=touch?mobileBuffer(scene.data.array()):buffer(scene.data.array(),{pos:3,normal:3,tint:3,tex:3});
     if(gl.getExtension('OES_element_index_uint'))world.grid=sections(scene.data.array());
     lights=buffer(scene.lights.array(),{pos:3,tint:3,bulb:2});
+    lights.groups=lightGroups(scene.lights.array());
     flakes=buffer(scene.flakes.array(),{pos:3,random:2});
     ground=texture(scene.ground.canvas,2);
   }
@@ -1240,6 +1287,7 @@ function renderer(canvas) {
     for(let loc=0;unused;loc++,unused>>>=1)if(unused&1)gl.disableVertexAttribArray(loc);
     enabledAttributes=used;
     if(buf.grid)drawSections(buf.grid,camera);
+    else if(buf.groups)drawLights(buf.groups,camera);
     else gl.drawArrays(mode,start,end-start);
   }
   function render(camera,time,actors) {

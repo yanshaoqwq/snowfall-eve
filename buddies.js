@@ -88,6 +88,9 @@ function peaceApples(camera,company,flash){
       if(winner)return ['give',(state.held==='gold'?'送金果':'送苹果')+' · '+(winner.nickname||'旅人'+winner.id),winner.id];
     }
     if(camera.inside||distance()>7.65)return;
+    // Across the fence the bell stand shares the tree's interaction radius.
+    // Only offer the basket here when the player looks back at the tree.
+    if(camera.x>17.3&&Math.sin(camera.yaw)*(tree.x-camera.x)-Math.cos(camera.yaw)*(tree.z-camera.z)<=0)return;
     if(state.held)return ['leave','寄存 · 留给下一位旅人'];
     return state.waiting?['take','收下 · 旅人留下的苹果']:['pick','摘苹果 · 平安树'];
   }

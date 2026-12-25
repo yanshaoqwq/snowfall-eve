@@ -60,6 +60,8 @@ function streetMap(camera,company,relay,buddies,mail,album){
     g.fillStyle='#50677a';
     g.fillRect(harbourLayout.west-14,199,14,36);
     g.fillRect(harbourLayout.east,199,14,36);
+    g.fillStyle='#b68b67';
+    marketSetbacks.forEach((dx,i)=>g.fillRect(22.9+dx,-28.2-6.15*i,3.28,5.2));
     label(0,-222,'星桥广场');
     label(-153,-239,'松针巷');
     label(146,-242,'北坡街');
@@ -104,6 +106,12 @@ function streetMap(camera,company,relay,buddies,mail,album){
     pen.textAlign='start';
     pen.drawImage(city,0,0);
     pen.translate(460,535);pen.scale(1.88,1.88);
+    if(local){
+      const {x,z}=marketClock;
+      dot(pen,x,z,3.4,'#173c46');dot(pen,x,z,2.7,'#ffebbb');
+      pen.strokeStyle='#173c46';pen.lineWidth=.62;
+      pen.beginPath();pen.moveTo(x,z-2);pen.lineTo(x,z);pen.lineTo(x+1.4,z+.8);pen.stroke();
+    }
     pen.save();
     pen.font='bold '+(local?6.8:13)+'px "Microsoft YaHei", sans-serif';
     pen.textAlign='center';pen.lineWidth=local?1.82:3.5;pen.strokeStyle='#11243a';pen.lineJoin='round';
