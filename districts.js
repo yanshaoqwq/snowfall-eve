@@ -95,6 +95,23 @@ function snowBlock(g,x,z,w,d,levels,shop,roof=false){
     const box=(u,y,o,W,H,D,c,m=0)=>g.box(...at(u,y,o),side?D:W,H,side?W:D,c,m);
     // A negative span flips lettering on north-facing panels.
     const panel=(u,y,o,W,H,i,b)=>g.panel(...at(u,y,o),face===2?-W:W,H,i,side,b);
+    // Only the six street-facing cedar fronts along the road to the quay.
+    const cottage=roof&&w===9&&z>120&&side===-Math.sign(x);
+    const timber=shop?0x814636:0x3d5554;
+    if(cottage){
+      for(const edge of [-1,1])box(edge*(length/2-.12),h/2,.074,.24,h,.18,timber);
+      box(0,3.77,.093,length,.28,.25,timber);
+      box(0,3.94,.142,length,.065,.31,ice);
+      box(0,h-.27,.27,length+.87,.22,.51,timber);
+      for(let j=-7;j<=7;j++){
+        box(j,h-.47,.25,.117,.19,.44,timber);
+        for(const du of [-.24,.24]){
+          const drop=.18+.09*Math.cos(4*j+du*11);
+          g.rod(at(j+du,h-.09,.64),at(j+du,h-.09-drop,.64),.054,ice,5,.005);
+          g.point(...at(j+du,h-.35,.59),0xffc685,.055,1);
+        }
+      }
+    }
     const cols=Math.max(3,Math.round(length/3.64)),bay=length/cols;
     const entry=Math.floor(cols/2),center=bay*(entry+.5)-length/2;
     const [dx,,dz]=at(center,0,.44);
@@ -109,6 +126,14 @@ function snowBlock(g,x,z,w,d,levels,shop,roof=false){
         const width=bay*(narrow?.43:levels>=5?.85:.57);
         panel(u,5.33+j*3.11,.048,width,levels>=5?2.33:1.74,
           bright<.43?0:bright<.69?14:bright<.84?2:1,lum);
+        if(cottage){
+          for(const edge of [-1,1]){
+            box(u+edge*(width/2+.14),5.33,.082,.28,1.81,.14,timber);
+            box(u,5.33+edge*.916,.105,width+.62,.12,.22,timber);
+          }
+          box(u,5.33,.085,.065,1.74,.074,0xdeba8a);
+          box(u,4.49,.18,width+.54,.073,.29,ice);
+        }
       }
       if(!roof&&!narrow)box(u-bay*.48,h*.5,.085,.16,h,.23,slate);
     }
@@ -124,6 +149,14 @@ function snowBlock(g,x,z,w,d,levels,shop,roof=false){
         const height=display?2.61:service?1.02:rear?1.82:1.56;
         const y=service?2.12:1.72;
         panel(u,y,.043,width,height,display?(i%2===0?3:14):service?0:(i+face)%3?1:14,display?.91:.76);
+        if(cottage){
+          for(const edge of [-1,1])box(u+edge*width*.44,y,.107,.094,height,.118,timber);
+          box(u,y+height*.21,.11,width,.081,.12,timber);
+          if(!display){
+            box(u,y+height*.5+.055,.17,width+.42,.13,.35,timber);
+            box(u,y+height*.5+.151,.17,width+.48,.07,.39,ice);
+          }
+        }
         if(display){
           box(u,1.77,.069,.063,2.7,.091,iron);
           box(u,2.5,.069,bay,.066,.093,iron);
@@ -194,10 +227,20 @@ function illuminationWalk(g){
     const arch=t=>[x,2.71+3.09*Math.sin(t),center+3.16*Math.cos(t)];
     for(const side of [-1,1]){
       const z=center+side*3.16;
-      g.block(x,z,.58,.58,3.05);
+      const portal=i%3===0;
+      g.block(x,z-(portal?side*.04:0),.58,portal?.67:.58,3.05);
       g.box(x,1.386,z,.17,2.772,.17,iron);
       g.box(x,.36,z,.52,.72,.52,slate);
       g.box(x,.764,z,.58,.1,.58,ice);
+      for(const y of [.104,.63,2.58])g.box(x,y,z,y>1?.31:.55,.068,y>1?.31:.55,0xb99461);
+      // A second, inset rib and brass ties make the portals read as
+      // trusses even from the side. Keep the intervening bays open.
+      if(portal){
+        g.box(x,1.7,z-side*.32,.098,2.054,.106,iron);
+        for(const y of [1.04,1.98,2.52])g.box(x,y,z-side*.16,.122,.069,.42,0xc59860);
+        g.box(x,1.53,z-side*.15,.141,.71,.26,0xffcf82,1);
+        g.glow(x,1.53,z-side*.26,0xffb46a,1.74,.27);
+      }
       g.point(x,.965,z,white,.144,1.1);
       g.pool(x,z,2.83,3.53,i%2?'#70cfff':'#ffd280',.63);
       for(let j=0;j<11;j++)g.point(x-.1,.846+.183*j,z,0xb3e4ff,.05,.94);
@@ -210,7 +253,16 @@ function illuminationWalk(g){
       g.rod([px,py,pz],[px+3.36,py,pz],.021,iron,4);
       for(let k=1;k<13;k++)g.point(px+3.36*k/13,py-.038,pz,white,.046,.87);
     }
-      if(i%3===0)snowflake(g,x,4.67,center,.73,true);
+    if(i%3===0){
+      const rib=t=>[x,2.71+2.77*Math.sin(t),center+2.84*Math.cos(t)];
+      for(let j=0;j<24;j++){
+        const a=j*tau/48,b=(j+1)*tau/48;
+        g.rod(rib(a),rib(b),.043,iron,5);
+        g.rod(arch(j%2?a:b),rib(j%2?b:a),.025,0xd7af72,4);
+      }
+      g.rod(rib(Math.PI/2),[x,5.31,center],.019,iron,5);
+      snowflake(g,x,4.61,center,.73,true);
+    }
   }
 }
 
@@ -516,8 +568,31 @@ function northernWalk(g){
     const a=i*tau/18;
     snowLantern(g,6.7*Math.cos(a),-251+6.7*Math.sin(a),.62);
   }
-  cable(g,[-10,6.5,-211],[10,6.5,-211],1.28,55,4,true,true);
-  star(g,0,4.62,-211,.8);
+  // Hang the stars on either side of the sightline to the tree. Each
+  // chain starts on the same parabola as the wire carrying the lights.
+  const z=-211,span=6.6;
+  cable(g,[-span,6.5,z],[span,6.5,z],1.28,55,4,true,true);
+  for(const side of [-1,1]){
+    const x=side*span,brass=0xc39559;
+    g.block(x,z,.93,.93,6.73);
+    g.box(x,3.31,z,.31,6.62,.31,iron);
+    g.box(x,.57,z,.84,1.14,.84,slate);
+    for(const y of [.14,1.05])g.box(x,y,z,.93,.115,.93,iron);
+    g.box(x,1.16,z,.96,.11,.96,ice);
+    for(const y of [1.36,4.93,6.5])g.box(x,y,z,.43,.14,.43,brass);
+    g.rod([x,4.91,z],[x-side*1.19,6.08,z],.058,brass,6);
+    for(const y of [2.17,3.09])g.box(x,y,z,.69,.12,.69,iron);
+    g.box(x,2.63,z,.49,.82,.49,0xffdd96,1);
+    for(const a of [-.25,.25])for(const b of [-.25,.25])g.box(x+a,2.63,z+b,.052,.85,.052,brass);
+    g.box(x,3.19,z,.73,.091,.73,ice);
+    g.glow(x,2.58,z+.36,0xffad55,4,.34);
+    g.pool(x,z,4.3,5.4,'#ffc47b',.78);
+    g.drift(x,0,z,.89,.38,.93,ice,9);
+    for(const [u,r,y] of [[2.36,.53,4.16],[4.48,.32,4.82]]){
+      g.rod([side*u,5.22+1.28*(u/span)**2,z],[side*u,y+r,z],.018,brass,5);
+      star(g,side*u,y,z,r);
+    }
+  }
 }
 
 function outerDistricts(g){

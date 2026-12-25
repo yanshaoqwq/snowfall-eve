@@ -13,7 +13,7 @@ const drawingContext = {
 };
 const context = createContext({ testSurface: () => drawingContext });
 runInContext(readFileSync('postboxes.js','utf8'),context);
-for (const file of ['renderer.js', 'geometry.js', 'collision.js', 'textures.js', 'architecture.js', 'town.js', 'festival.js','districts.js']) {
+for (const file of ['renderer.js', 'geometry.js', 'collision.js', 'textures.js', 'architecture.js', 'town.js', 'festival.js','districts.js','album.js']) {
   runInContext(readFileSync(new URL(file, import.meta.url), 'utf8'), context, { filename: file });
 }
 runInContext('surface = testSurface', context);
@@ -190,6 +190,22 @@ for (const id of [0, 1, 2]) {
     assert.ok(!world.obstacles.some(([l,k,r,f]) => x > l && x < r && z > k && z < f));
     assert.ok(world.obstacles.some(([l,k,r,f]) => r-l>14 && Math.abs((l+r)/2)<20 && k<-126 && f>scene.far));
     if(id===1){
+      await t.test('photo directions lead to every viewpoint without walking through walls',()=>{
+        const {walkingSurface,photoDirections,winterJournal}=runInContext('({walkingSurface,photoDirections,winterJournal})',context);
+        const walk=walkingSurface(scene,world.obstacles),route=photoDirections(scene,world.obstacles,walk);
+        const spots=winterJournal(scene.views).places;
+        for(const goal of spots){
+          for(const start of [{x,z},...spots]){
+            if(start===goal)continue;
+            const cam={x:start.x,z:start.z},path=route(cam,goal);
+            assert.equal(path.at(-1),goal,goal.id+' from '+(start.id||'spawn'));
+            for(const p of path){
+              walk(cam,p.x-cam.x,p.z-cam.z);
+              assert.ok(Math.hypot(cam.x-p.x,cam.z-p.z)<.001,goal.id+' blocked');
+            }
+          }
+        }
+      });
       await t.test('at least one door of each building is reachable from spawn',()=>checkDoors(scene,world));
       await t.test('all glass district views, six streets and the north promenade are clear',()=>checkStreetNetwork(scene,world));
       await t.test('landmarks and activities connect to the street network',()=>checkAvenuePaths(scene,world));

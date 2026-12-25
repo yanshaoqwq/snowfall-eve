@@ -2,7 +2,22 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import winterJournal from './album.js';
 
-const views=Object.fromEntries(['clock','glass','park','harbour','chapel','stalls'].map((id,i)=>[id,[i*30,0,0,.2]]));
+const views=Object.fromEntries(['clock','glass','park','harbour','chapel','stalls','north','arcade','cottages'].map((id,i)=>[id,[i*30,0,0,.2]]));
+
+test('original album keys survive the three new walks and all nine shots reload',()=>{
+  const src='data:image/jpeg;base64,YQ==',data=new Map();
+  const store={getItem:k=>data.get(k),setItem:(k,v)=>data.set(k,v)};
+  for(const id of Object.keys(views).slice(0,6))data.set('eve.walk.'+id,JSON.stringify({time:123,src}));
+  const book=winterJournal(views,store);
+  assert.equal(book.places.map(p=>p.letter).join(''),'ABCDEFGHI');
+  assert.equal(book.total,6);
+  for(const p of book.places.slice(6)){
+    assert.equal(book.nearest(p),p);
+    assert.ok(book.facing(p,p));
+    assert.ok(book.collect(p,src));
+  }
+  assert.equal(winterJournal(views,store).total,9);
+});
 
 test('journal remembers shots and walking distance without drawing a line across a reset',()=>{
   const data=new Map(),storage={setItem:(k,v)=>data.set(k,v),getItem:k=>data.get(k)};

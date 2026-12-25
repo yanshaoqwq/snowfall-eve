@@ -452,6 +452,7 @@ function mouseLook(turn){
     entrances=town.entrances;
     device.load(town,avenueMap,touch);
     slide=walkingSurface(avenueMap,town.obstacles);
+    album.load(avenueMap,town.obstacles,slide);
     seats=town.seats;
     festival.load(town.lamps);
     snow.reset(town);
