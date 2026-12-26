@@ -1,10 +1,12 @@
 'use strict';
+// The same four corner bays are cut open in streetDoors for the real flats.
+const loungeBays=4;
 // Street façades use a local horizontal axis and outward depth. The same
 // treatment wraps around the intersection instead of leaving blank side walls.
 function facade(g,x,z,side,width,floors,type,sign,shop,venue) {
   const block=(u,out,w,d,h)=>g.block(x+(side?out*side:u),z+(side?-side*u:out),side?d:w,side?w:d,h);
   const box=(u,y,out,w,h,d,c,m=0)=>g.box(x+(side?out*side:u),y,z+(side?-side*u:out),side?d:w,h,side?w:d,c,m);
-  const pane=(u,y,out,w,h,t,b)=>g.panel(x+(side?out*side:u),y,z+(side?-side*u:out),w,h,t,side,b,0,0,tower&&y>4);
+  const pane=(u,y,out,w,h,t,b,room)=>g.panel(x+(side?out*side:u),y,z+(side?-side*u:out),w,h,t,side,b,0,0,room);
   const cols=Math.round(width/(type===1?2.72:3.23)), bay=width/cols;
   const wall=type===1?0x61778a:0x8995a2;
   const tower=type===1 && floors>=9 && g.s.id===1;
@@ -126,22 +128,25 @@ function facade(g,x,z,side,width,floors,type,sign,shop,venue) {
         random<(type===1?.48:.31)?(g.r()>.40?1:14):random>.87?2:0;
       box(u,y,.04,w+.15,h+.19,.15,iron);
       const brightness=.61+g.r()*.48;
+      const furnished=venue?.levels&&(side||i>=cols-loungeBays);
+      const room=g.s.id===1&&floors>=4&&!furnished?
+        upperRoom(x,z,f,i,cols,bay,type===1&&f>=2&&f%4!==2,curtain&&f<2):null;
       if(curtain){
         // Paired, full-height panes. A stepped row of fins stands proud
         // of the blue spandrel bands. Interior partitions line up by floor.
         const lit=f<2||Math.sin((f+1)*8.43+Math.floor(i/3)*4.13+x)>.23;
         const index=f<2?1:lit?(i%4?2:14):0;
-        pane(u,y,.139,bay-.055,2.89,index,lit?brightness*(f<2?1.47:1.29):.52);
+        pane(u,y,.139,bay-.055,2.89,index,lit?brightness*(f<2?1.47:1.29):.52,room);
         box(u,y,.185,.056,2.89,.09,0x192f43);
         box(u,y-1.46,.16,bay,.32,.18,0x173654);
         if(f%3===2)box(u,y-1.53,.29,bay,.047,.08,0x629dca,1);
-        if(f<2)box(u,y+.98,.205,bay-.17,.039,.053,0xffd9a1,1);
-        if(lit&&f>=2){
+        if(furnished&&f<2)box(u,y+.98,.205,bay-.17,.039,.053,0xffd9a1,1);
+        if(furnished&&lit&&f>=2){
           box(u,y+.94,.218,bay*.81,.061,.045,i%3?0xb3e8ff:0xffe4ad,1);
           // Partly lowered venetian blinds behind the projecting mullions.
           if((i+f)%4===0)for(let k=0;k<5;k++)box(u+bay*.24,y+.81-k*.13,.17,bay*.46,.066,.048,0x7291a7);
         }
-      }else pane(u,y,.13,w,h,tile,tower?brightness*(tile===0?.71:1.08):brightness);
+      }else pane(u,y,.13,w,h,tile,brightness,room);
       if(tower&&f===0){
         box(u,4.18,.48,bay-.09,.073,.084,0xffc67b,1);
         const px=x+(side?side*.93:u),pz=z+(side?-side*u:.93);
@@ -317,8 +322,8 @@ function building(g,sign,x,z,w,d,floors,type,front,shop) {
         const span=(wall?d:w)-1.8,n=Math.round(span/2.34),bay=span/n;
         const px=x+wall*(w/2-.88),pz=wall?z:z+d/2-.88;
         for(let k=0;k<n;k++){
-          const u=(k+.5)*bay-span/2,lit=Math.sin(j*2.16+Math.floor(k/3)*3.68+x)>.02;
-          g.panel(px+(wall?0:u),y,pz-wall*u,bay-.12,2.84,lit?(j%4?2:1):0,wall,lit?1.29:.56,0,0,true);
+          const u=(k+.5)*bay-span/2;
+          g.panel(px+(wall?0:u),y,pz-wall*u,bay-.12,2.84,2,wall,1,0,0,upperRoom(px,pz,j,k,n,bay,true));
           if(!j&&k%2===0)g.box(px+(wall?wall*.17:u),top-(top-h)/2,pz-wall*u+(wall?0:.17),wall?.37:.13,top-h,wall?.13:.37,0x537e9e);
         }
       }
@@ -352,7 +357,8 @@ function building(g,sign,x,z,w,d,floors,type,front,shop) {
     }
     for(let j=0;j<3;j++)for(let k=0;k<floors+1;k++){
       const px=x+(j-1)*w*.27,py=1.9+3.12*k;
-      g.panel(px,py,z+d/2+.02,w*.13,1.95,g.r()>.8?1:0,0,.74);
+      const room=g.s.id===1&&k>0?upperRoom(px,rear,k-1,0,1,w*.27):null;
+      g.panel(px,py,z+d/2+.02,w*.13,1.95,g.r()>.8?1:0,0,.74,0,0,room);
       g.windowFrame(px,py,z+d/2,0,1,w*.13,1.95,trim);
     }
     g.box(x,h+.08,rear,w+.34,.18,.26,iron);
@@ -1031,7 +1037,7 @@ function streetDoors(g){
         // The four bays around the plaza corner belong to the lounge.
         // Beyond them the bedrooms have solid headboard walls.
         const edge=d.depth-d.back;
-        d.upperSide=[edge-4*d.depth/Math.round(d.depth/2.72),edge,d.left-.32-.139];
+        d.upperSide=[edge-loungeBays*d.depth/Math.round(d.depth/2.72),edge,d.left-.32-.139];
       }
       // Generate door hardware only after the accessible face is known.
       for(const face of building.doors){

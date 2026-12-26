@@ -28,6 +28,32 @@ function solidBay(plan,i,entry){
   return plan?.spacing&&Math.abs(i-entry)>1&&(i+plan.variant)%plan.spacing===0;
 }
 
+// Group adjacent openings in wall coordinates. A wider end room takes an
+// odd bay, alternating ends upstairs. The pitch includes the solid piers.
+// This stream is independent of the town generator and the camera.
+function upperRoom(x,z,floor,i,count,pitch,office=false,alwaysLit=false){
+  const first=count%2&&floor%2&&count>=3?3:0;
+  const start=i<first?0:first+2*Math.floor((i-first)/2);
+  const bays=i<first||count-start===3?3:Math.min(2,count-start);
+  const row=Math.round(x*113)+Math.round(z*391)*31+floor*7919;
+  const key=row+start*1223;
+  // Scramble before starting the linear generator so whole rows don't
+  // share the same lighting decision when their addresses are evenly spaced.
+  const random=randomSource(Math.floor(Math.sin(key)*1e9));
+  // Each of the three planes has its own drawing. The two spare bits
+  // mirror the arrangement and change the depth of the room.
+  const back=office?[0,2,6,6,7,7][Math.floor(random()*6)]:Math.floor(random()*6);
+  const middle=office?[2,5,6,7,6,7][Math.floor(random()*6)]:Math.floor(random()*6);
+  // Step through the nearest silhouettes without duplicating neighbours.
+  const pattern=(Math.abs(row)+3*Math.floor(start/2))%8;
+  const ledge=office?[1,4,6,7][pattern%4]:pattern;
+  const seed=back+middle*8+64*Math.floor(random()*4);
+  const lit=alwaysLit||random()<(office?.61:.69);
+  // Negative values select cool white lamps. Low values are moonlit rooms.
+  const light=lit?(office&&random()<.75?-1:1)*(.85+.33*random()):.14+.14*random();
+  return {span:bays*pitch,offset:(i-start+.5-bays*.5)*pitch,seed,ledge,light};
+}
+
 const boardRows=12;
 class World {
   static movingObjects(){
@@ -149,20 +175,22 @@ class World {
       this.face(lip[i],lip[j],back[j],back[i],i===0?ice:slate);
     }
   }
-  panel(x,y,z,width,height,index,side=0,brightness=1,leaf=0,strip=0,highRise=false) {
+  panel(x,y,z,width,height,index,side=0,brightness=1,leaf=0,strip=0,room=null) {
     const u=(index%4)*.25,v=Math.floor(index/4)*.25;
     const glass=[0,1,2,3,14].includes(index);
-    // Reserve a fraction of the glass material range for a stable per-bay
-    // variation. It survives the packed vertex format without more attributes.
-    const seed=highRise?Math.sin(x*17.1+y*31.7+z*11.3)*24571:0;
-    const mode=!glass?2:highRise?3.0625+Math.floor((seed-Math.floor(seed))*256)/1024:3;
+    // Room UVs span the entire wall, including the gaps between windows.
+    // The mode and tint also fit the signed 1/4096 mobile vertex format.
+    const mode=!glass?2:room?3.0625+room.seed/1024:3;
     if(glass&&this.windows)this.windows.push({x,y,z,width:Math.abs(width),height,leaf,alongX:!!side,area:Math.abs(width*height)});
-    const tint=[brightness,brightness,brightness];
+    const ceiling=Math.max(2.89,height);
+    const tint=room?[room.light,room.span/ceiling,room.ledge]:[brightness,brightness,brightness];
     const dx=side?0:width,dz=-side*width;
     const corner=(a,b)=>{
       const t=leaf?(a+(leaf>0?1:0))*.5:a;
       const row=index===13?(strip+.04+.92*b)/boardRows*.25:.002+.246*b;
-      this.vertex([x+dx*(t-.5),y+height*(.5-b),z+dz*(t-.5)],[side,0,side?0:Math.sign(width)],tint,u+.002+.246*t,v+row,mode);
+      const s=room?.5+(room.offset+Math.abs(width)*(t-.5))/room.span:u+.002+.246*t;
+      const r=room?.5+height*(b-.5)/ceiling:v+row;
+      this.vertex([x+dx*(t-.5),y+height*(.5-b),z+dz*(t-.5)],[side,0,side?0:Math.sign(width)],tint,s,r,mode);
     };
     corner(0,0);corner(0,1);corner(1,1);
     if(!this.indexQuad()){corner(0,0);corner(1,1)}

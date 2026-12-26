@@ -44,8 +44,8 @@ function streetShader(){
   }).join('\n');
 }
 
-// The outer blocks can be approached from every side. Use the window atlas
-// for the upper floors and spend the extra geometry on the shop fronts.
+// The outer blocks can be approached from every side. The four elevations
+// share the room material and keep the extra geometry on the shop fronts.
 function snowBlock(g,x,z,w,d,levels,shop,roof=false){
   const kind=shop?shopTypes[shop-4]:['gifts','inn','tea','toys'][g.buildings.length%4];
   const venue=address(g,x,z,kind,w,d),plan=roomPlan(kind,venue.id);
@@ -127,7 +127,7 @@ function snowBlock(g,x,z,w,d,levels,shop,roof=false){
     const at=(u,y,o)=>[x+(side?side*(depth+o):u),y,z+(side?-side*u:dir*(depth+o))];
     const box=(u,y,o,W,H,D,c,m=0)=>g.box(...at(u,y,o),side?D:W,H,side?W:D,c,m);
     // A negative span flips lettering on north-facing panels.
-    const panel=(u,y,o,W,H,i,b,strip=0)=>g.panel(...at(u,y,o),face===2?-W:W,H,i,side,b,0,strip,levels>=5&&y>4);
+    const panel=(u,y,o,W,H,i,b,strip=0,room)=>g.panel(...at(u,y,o),face===2?-W:W,H,i,side,b,0,strip,room);
     // Only the six street-facing cedar fronts along the road to the quay.
     const cedar=roof&&w===9&&z>120;
     const cottage=cedar&&side===-Math.sign(x);
@@ -167,8 +167,9 @@ function snowBlock(g,x,z,w,d,levels,shop,roof=false){
         const bright=g.r(),lum=.62+.38*g.r();
         const width=bay*(narrow?.43:levels>=5?.85:.57);
         const panelHeight=levels>=5?2.33:1.74;
+        const room=levels>=4?upperRoom(dx,dz,j,face===2?cols-1-i:i,cols,bay):null;
         panel(u,5.33+j*3.11,.048,width,panelHeight,
-          bright<.43?0:bright<.69?14:bright<.84?2:1,lum);
+          bright<.43?0:bright<.69?14:bright<.84?2:1,lum,0,room);
         if(!cottage){
           const wy=5.33+j*3.11;
           g.windowFrame(...at(u,wy,0),side,side?0:dir,width,panelHeight,windowTrim);
@@ -607,7 +608,10 @@ function outskirts(g){
       box(u,.93,near-.14,17.52,.08,.31,ice);
       for(let i=-2;i<=2;i++){
         for(let f=0;f<(h-2.3)/3.14;f++){
-          g.panel(...at(u+i*3.23,1.9+3.14*f,near-.061),2.18,1.71,g.r()<.55?1:0,across?0:-sign,.77);
+          const [x,y,z]=at(u+i*3.23,1.9+3.14*f,near-.061);
+          const dir=across?-sign:sign;
+          const room=f&&h>=14?upperRoom(across?u:x,across?z:u,f,2+dir*i,5,3.23):null;
+          g.panel(x,y,z,across?dir*2.18:2.18,1.71,g.r()<.55?1:0,across?0:-sign,.77,0,0,room);
         }
       }
       const [x,,z]=at(u,0,near-3);

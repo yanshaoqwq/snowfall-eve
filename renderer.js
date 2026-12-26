@@ -399,8 +399,59 @@ function renderer(canvas) {
       return vec3(.88,.94,1.)*light;
     }
   `;
+  // A virtual room shared across consecutive panes. Measure the ray in
+  // ceiling heights so a narrow opening doesn't squash the furniture.
+  // The mirror pass uses the virtual eye and exactly the same wall layout.
+  const upperGlass=`
+    uniform sampler2D upstairs;
+    vec4 roomLayer(float cell,vec2 p){
+      vec2 origin=vec2(mod(cell,4.),floor(cell*.25));
+      vec2 uv=mix(vec2(.03125,.0625),vec2(.96875,.9375),clamp(p,0.,1.));
+      return texture2D(upstairs,(origin+uv)*vec2(.25,.125),-.35);
+    }
+    vec3 windowRoom(vec3 pane,vec3 tint,vec3 d,vec3 n,float dist){
+      float seed=floor((pane.z-3.0625)*1024.+.5);
+      float back=mod(seed,8.),middle=mod(floor(seed*.125),8.);
+      float farWall=1.06+.32*mod(floor(seed/64.),2.);
+      vec2 uv=pane.xy;
+      vec2 slope=vec2(dot(d.xz,vec2(n.z,-n.x))/tint.g,-d.y)/max(.001,abs(dot(d,n)));
+      if(seed>=128.){uv.x=1.-uv.x;slope.x=-slope.x;}
+      vec2 limit=mix(uv,1.-uv,step(vec2(0.),slope))/max(abs(slope),vec2(.00001));
+      float depth=min(farWall,min(limit.x,limit.y));
+      vec2 wall=uv+slope*depth;
+      float z=depth/farWall;
+      float surface=back;
+      if(depth<farWall){
+        if(limit.x<limit.y){
+          surface=28.+mod(back,3.);
+          wall.x=slope.x<0.?z:1.-z;
+        }else{
+          surface=slope.y<0.?24.+mod(middle,4.):31.;
+          wall.y=z;
+        }
+      }
+      vec3 c=roomLayer(surface,wall).rgb;
+      c*=.68+.32*smoothstep(.0,.38,depth);
+      // Stop both cutouts at the first solid surface. Premultiplied mipmaps
+      // preserve the thin cords and needles against a luminous background.
+      if(depth>.43 && dist<96.){
+        vec4 furniture=roomLayer(8.+middle,uv+slope*.43)*(1.-smoothstep(68.,96.,dist));
+        c=c*(1.-furniture.a)+furniture.rgb;
+      }
+      if(depth>.095 && dist<70.){
+        vec4 ledge=roomLayer(16.+floor(tint.b+.5),uv+slope*.095)*(1.-smoothstep(46.,70.,dist));
+        c=c*(1.-ledge.a)+ledge.rgb;
+      }
+      float light=abs(tint.r);
+      float grey=dot(c,vec3(.28,.57,.15));
+      if(light<.5)c=vec3(.025,.055,.103)+vec3(.46,.79,1.13)*grey*light;
+      else if(tint.r<0.)c=mix(c,vec3(grey),.57)*vec3(.77,1.,1.26)*light;
+      else c*=light;
+      return c;
+    }
+  `;
   // The reflected scene uses the same world geometry but skips fine surface detail.
-  const reflected=program(meshVertex,globals+weather+winterMaterial+snowMark+`
+  const reflected=program(meshVertex,globals+weather+winterMaterial+snowMark+upperGlass+`
     uniform vec4 mirror;
     uniform float backdropAlpha;
     uniform sampler2D signs, firLeaf, bounce;
@@ -416,6 +467,8 @@ function renderer(canvas) {
         vec4 needle=texture2D(firLeaf,tile.xy);
         if(needle.a<.45)discard;
         c*=needle.rgb;
+      }else if(tile.z>3.01){
+        c=windowRoom(tile,col,world-eye,N,length(world-eye));
       }else if(tile.z>1.5){
         vec4 signColor=texture2D(signs,tile.xy);
         if(signColor.a<.45)discard;
@@ -488,7 +541,7 @@ function renderer(canvas) {
     }
   `;
   const derivatives=!!gl.getExtension('OES_standard_derivatives');
-  const mesh = buildProgram(gl,meshVertex,globals+weather+winterMaterial+snowMark+shopUniforms+`
+  const mesh = buildProgram(gl,meshVertex,globals+weather+winterMaterial+snowMark+upperGlass+shopUniforms+`
     uniform sampler2D signs;
     uniform sampler2D firLeaf;
     uniform sampler2D bounce;
@@ -510,37 +563,6 @@ function renderer(canvas) {
     uniform vec4 panes[${frontLimit*12}],shopDoors[${frontLimit}];
     bool windowAt(vec4 bounds,vec2 p){
       return p.x>bounds.x && p.x<bounds.y && p.y>bounds.z && p.y<bounds.w;
-    }
-    // Trace a short ray inside each upper pane. The reveal, far wall and
-    // furniture have different depths, while the mullions remain on the glass.
-    vec3 windowRoom(vec3 color,vec3 ray,vec3 normal,float seed){
-      vec2 uv=fract(tile.xy*4.);
-      vec2 slope=vec2(dot(ray.xz,vec2(normal.z,-normal.x)),-ray.y)
-        /max(.18,abs(dot(ray.xz,normal.xz)));
-      vec2 limit=(step(vec2(0.),slope)-uv)/(slope+vec2(.00001));
-      float depth=clamp(min(limit.x,limit.y),0.,.66);
-      vec2 wall=uv+slope*depth;
-      vec2 shelf=uv+slope*.28;
-      float side=1.-smoothstep(.61,.66,depth);
-      float ceiling=(1.-smoothstep(.02,.07,wall.y))*side;
-      float shadow=.56+.28*depth+.13*wall.y;
-      vec3 c=color*mix(1.04,shadow,side);
-      c+=ceiling*vec3(.085,.069,.047);
-      // Pendant and cabinetry are clipped at the edges of the reveal.
-      float hand=step(.5,seed);
-      vec2 p=vec2(mix(shelf.x,1.-shelf.x,hand),shelf.y);
-      if(depth>.28){
-        float x=.25+.4*fract(seed*7.);
-        float h=.27+.12*fract(seed*13.);
-        float shade=1.-smoothstep(.067,.081,abs(p.x-x)+.43*abs(p.y-h));
-        if(abs(p.x-x)<.005&&p.y<h)c*=.48;
-        if(abs(p.y-h)<.043)c=mix(c,vec3(.98,.74,.47)*(.45+color.r),shade);
-        if(p.y>.69&&p.x<.59)c*=p.y<.722?.58:.34;
-        if(seed<.35&&p.x>.74)c*=.62+.12*cos(p.x*86.);
-      }
-      // Only a small subset of bays changes over a long evening.
-      if(seed<.065)c*=.46+.54*smoothstep(-.16,.16,sin(seconds*.086+seed*217.));
-      return c;
     }
     // Use the snow-imprint unit inside rooms. These two surfaces never
     // occur in the same draw. XY store signed tangent normals, Z is gloss.
@@ -825,12 +847,14 @@ function renderer(canvas) {
         if(needle.a<.41) discard;
         c=needle.rgb*col;
       } else if(kind>1.5) {
-        vec4 sampleColor=texture2D(signs,tile.xy,-.70);
-        if(sampleColor.a<.45) discard;
-        c=col*sampleColor.rgb;
+        if(kind>3.01)c=windowRoom(tile,col,d,N,dist);
+        else{
+          vec4 sampleColor=texture2D(signs,tile.xy,-.70);
+          if(sampleColor.a<.45) discard;
+          c=col*sampleColor.rgb;
+        }
         absorb=mix(1.,.57,smoothstep(.48,1.0,c.r));
         if(kind>2.5) {
-          if(kind>3.01)c=windowRoom(c,normalize(d),N,(kind-3.0625)*4.);
           vec3 ray=reflect(normalize(d),N);
           float facing=abs(dot(ray,N));
           float incidence=pow(1.-facing,2.);
@@ -1393,6 +1417,11 @@ function renderer(canvas) {
   texture(noiseTexture(),0,true);
   texture(winterAtlas(),1);
   texture(needles(),3);
+  // Unit 6 is sampled by the resolve/glass passes only after the opaque
+  // scene is finished. Reuse it even on WebGL 1 with eight texture units.
+  gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL,true);
+  const upperSheet=texture(upperAtlas(),6);
+  gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL,false);
   const faces=portraitTexture(gl,7);
   // One planar reflection shared by the panes along the closest visible facade.
   // The mirror camera reverses one world axis, so both views project a pane
@@ -1731,6 +1760,7 @@ function renderer(canvas) {
       gl.uniform1f(s.slideDoor,d&&buf===world?Math.max(.00001,camera.doorSlide):0);
     }
     if(s.portraits)gl.uniform1i(s.portraits,7);
+    if(s.upstairs)gl.uniform1i(s.upstairs,6);
     if(s.pixel)gl.uniform2f(s.pixel,1/canvas.width,1/canvas.height);
     if(s===snow||s===resolveEdges)gl.uniform1i(s.sceneDepth,filter?8:0);
     if(s===snow)gl.uniform1i(s.checkDepth,filter?1:0);
@@ -1812,7 +1842,9 @@ function renderer(canvas) {
     const eyes=fronts.map((r,i)=>i?{...camera,building:r.door,doorSlide:0}:camera);
     upload(moving,actors?.data);
     upload(movingLights,actors?.lights);
-    // The history pass and the character material share texture unit 7.
+    // Opaque surfaces borrow the frame and history units until resolve.
+    gl.activeTexture(gl.TEXTURE6);
+    gl.bindTexture(gl.TEXTURE_2D,upperSheet);
     gl.activeTexture(gl.TEXTURE7);
     gl.bindTexture(gl.TEXTURE_2D,faces);
     function drawFloors(program,buf,mode,eye){
@@ -1904,6 +1936,8 @@ function renderer(canvas) {
     }
     if(filter){
       gl.bindFramebuffer(gl.FRAMEBUFFER,null);
+      gl.activeTexture(gl.TEXTURE6);
+      gl.bindTexture(gl.TEXTURE_2D,screen[0]);
       gl.activeTexture(gl.TEXTURE7);
       gl.bindTexture(gl.TEXTURE_2D,screen[1]);
       gl.disable(gl.DEPTH_TEST);
