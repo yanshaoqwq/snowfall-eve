@@ -84,6 +84,7 @@ svg { height:20px; width:20px; stroke:currentColor; fill:none; stroke-linecap:ro
   #intro .logo{gap:10px}
   #intro .logo img{width:42px}
 }
+#interaction {display:contents}
 #toast,#failure,#seatHint {
   position:fixed;bottom:6%;left:50%;transform:translate(-50%,0);pointer-events:none;
   white-space:nowrap; background:#0e1c32b0; backdrop-filter:blur(12px);color:white;
@@ -323,6 +324,44 @@ kbd { font:12px system-ui; display:inline-block;padding:2px 6px; min-width:23px;
 #chat #mailButton{background:#782541da;border:1px solid #ffd8cb9c;color:#fff3dc;min-height:37px;margin-left:3px}
 #chat #mailButton.has-reply{background:#ffebbc;color:#7b263a}
 #chat #albumButton{margin-top:4px;background:#174852df;color:#e3fff9;border:1px solid #a6e4dc90;min-height:37px}
+
+/* Inside, anchor the action below the observation. Long lines grow up,
+   leaving the same gap above the key even in a short desktop window. */
+.indoors:not(.touch-layout) #interaction {
+  position:fixed;bottom:clamp(14px,4.5vh,46px);left:50%;transform:translateX(-50%);
+  width:min(92vw,580px);display:grid;justify-items:center;gap:5px;pointer-events:none;
+}
+.indoors:not(.touch-layout) #interaction > div {
+  position:static;transform:none;max-width:100%;min-width:0;
+}
+.indoors #seatHint,.indoors #toast {
+  border:0;border-radius:0;backdrop-filter:none;white-space:normal;overflow-wrap:anywhere;
+  color:#fffaf0;text-align:center;text-shadow:0 1px 3px #000,0 0 7px #07172b;
+  background:linear-gradient(90deg,transparent,#081728cf 22px, #081728cf calc(100% - 22px),transparent);
+  line-height:1.6;letter-spacing:.045em;
+}
+.indoors #toast {order:-1;padding:6px 28px;text-wrap:pretty;transition-duration:.2s}
+.indoors #seatHint {padding:4px 26px;font-weight:600;color:#e8f7ff}
+.indoors #seatHint kbd {
+  padding:1px 6px;margin-right:4px;border:0;border-radius:4px;background:#ffe4ad;
+  color:#233246;text-shadow:none;font:bold 14px/1.45 system-ui;box-shadow:0 2px 0 #a67341;
+}
+/* Keep button boundaries for input, with quieter shortcuts and status text. */
+.indoors #chat button,.indoors #chatInput,.indoors #chat:has(form:not([hidden])),.indoors #mapCard {
+  border-radius:6px;
+}
+.indoors #chat kbd {
+  color:inherit;opacity:.82;padding:0 0 0 5px;min-width:0;background:none;
+  border:0;border-left:1px solid currentColor;border-radius:0;
+}
+.indoors #messages p,.indoors #chat :is(#speaking,#appleStatus):not([hidden]) {
+  border:0;border-radius:0;padding:4px 10px;border-left:2px solid #91cced;
+  background:linear-gradient(90deg,#081b30ed,#081b30be);
+}
+.indoors #chat #speaking:not([hidden]){border-left-color:#8cead6}
+.indoors #chat #appleStatus:not([hidden]){border-left-color:#ffbf84}
+.indoors #chat:has(form:not([hidden])) #messages p{background:none;border:0;padding-inline:0}
+@media(prefers-reduced-motion:reduce){.indoors #toast{transition:none}}
 #chat:has(form:not([hidden])) #albumButton,.touch-layout #albumButton kbd{display:none}
 #albumHint{position:fixed;left:50%;top:13%;transform:translateX(-50%);border:1px solid #c0efe680;border-radius:20px;padding:7px 14px;background:#0c343ddd;color:#ebfffc;font:13px/1.5 system-ui;pointer-events:none;white-space:nowrap}
 .touch-layout #albumHint{top:38%;font-size:12px}
@@ -339,13 +378,17 @@ kbd { font:12px system-ui; display:inline-block;padding:2px 6px; min-width:23px;
 #albumPages button[aria-pressed=true]{outline:2px solid #196c72;background:#196c72;color:white}
 #albumPages b,#albumPages img{display:grid;place-items:center;width:100%;aspect-ratio:16/9;object-fit:cover;font:italic 34px Georgia;color:#65899a;background:linear-gradient(145deg,#d3e7ee,#eaf4f6)}
 #albumLine{font:15px/1.5 var(--serif);margin:15px 0 12px}
+.album-route{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:8px;margin:0 0 13px;padding:9px 11px;border:1px solid #b8d8dc;border-radius:13px;background:#e7f3f4;color:#24566a;font:12px/1.45 system-ui}
+.album-route strong{font:700 13px var(--serif);white-space:nowrap}
+.album-route span{min-width:0}
+.album-route button{border:1px solid #82aeb7;border-radius:15px;padding:6px 10px;color:#174c5b;background:#fff;font:12px system-ui;white-space:nowrap}
 .album-actions{display:flex;flex-wrap:wrap;gap:8px}
 .album-actions button,.album-actions a{border:1px solid #b0cbd2;border-radius:18px;padding:8px 13px;color:#19465c;background:#fff;font:14px system-ui;text-decoration:none}
 #albumGuide{background:#165d61;color:white}
 #album :disabled{opacity:.5;cursor:default}
 #album :focus-visible{outline:2px solid #d27d3f;outline-offset:2px}
 #albumStatus{display:block;margin-top:12px;font:13px/1.5 system-ui;color:#486071}
-@media(max-width:540px){#albumPages{gap:7px}#albumPages button{font-size:12px;padding:3px}#albumPages span{display:block;white-space:nowrap;letter-spacing:0}#albumPages b{font-size:23px}.album-actions button,.album-actions a{font-size:13px;padding-inline:10px}}
+@media(max-width:540px){#albumPages{gap:7px}#albumPages button{font-size:12px;padding:3px}#albumPages span{display:block;white-space:nowrap;letter-spacing:0}#albumPages b{font-size:23px}.album-route{grid-template-columns:1fr auto}.album-route span{grid-column:1/-1;grid-row:2}.album-actions button,.album-actions a{font-size:13px;padding-inline:10px}}
 @media(max-height:490px){#albumPages{grid-template-columns:repeat(3,minmax(0,1fr))}#albumPages img,#albumPages b{height:60px}#album section{padding:12px}}
 @media(max-height:740px){
   #album section{padding:14px}

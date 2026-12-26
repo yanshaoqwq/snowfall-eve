@@ -9,8 +9,8 @@
   <meta property="og:title" content="雪落之夜 · 圣诞邮局开门了">
   <meta property="og:description" content="在红邮筒里留一封信，给下一位路过雪镇的人。">
   <meta property="og:image" content="https://yanshaoqwq.github.io/snowfall-eve/postcard.jpg">
-  <link rel="stylesheet" href="style.css?v=0e0eb9cf1d44">
-  <link rel="stylesheet" href="mobile.css?v=529273fea876">
+  <link rel="stylesheet" href="style.css?v=fa7b31e6f4bc">
+  <link rel="stylesheet" href="mobile.css?v=3d6e9303c39d">
   <link rel="icon" href="snow.svg">
 </head>
 <body>
@@ -246,6 +246,11 @@
         <div id="albumTotal"></div>
         <div id="albumPages"></div>
         <p id="albumLine"></p>
+        <div class="album-route" aria-live="polite">
+          <strong>一条冬夜短线</strong>
+          <span id="albumRouteStatus">平安树 · 面包摊小铺 · 4号街角咖啡馆 · 玻璃街 B 机位</span>
+          <button type="button" id="albumRouteStart">开始四站短线</button>
+        </div>
         <div class="album-actions">
           <button type="button" id="albumGuide"></button>
           <button type="button" id="albumShoot"></button>
@@ -280,18 +285,20 @@
         <small id="chatStatus" role="status"></small>
       </form>
     </aside>
-    <div id="seatHint" hidden><kbd>F</kbd> 坐下</div>
-    <div id="toast" role="status"></div>
+    <div id="interaction">
+      <div id="seatHint" hidden><kbd>F</kbd> 坐下</div>
+      <div id="toast" role="status"></div>
+    </div>
     <div id="failure" role="alert" hidden></div>
   </main>
-  <script src="textures.js?v=3326e2681b4d"></script>
-  <script src="renderer.js?v=aeb59b717a54"></script>
-  <script src="geometry.js?v=6e7f9a5620b0"></script>
-  <script src="architecture.js?v=444662b785d8"></script>
-  <script src="town.js?v=54cd6a63755f"></script>
+  <script src="textures.js?v=dd4588866346"></script>
+  <script src="renderer.js?v=de2606b15664"></script>
+  <script src="geometry.js?v=d47044b64b52"></script>
+  <script src="architecture.js?v=89c2b63784a2"></script>
+  <script src="town.js?v=a2ba1bfde0a8"></script>
   <script src="festival.js?v=0e96e886a31c"></script>
-  <script src="districts.js?v=20130a82e56e"></script>
-  <script src="collision.js?v=f41642b5b748"></script>
+  <script src="districts.js?v=decbcf06a9f1"></script>
+  <script src="collision.js?v=b7db95801b14"></script>
   <script src="snowplay.js?v=c67389e19858"></script>
   <script src="bells.js?v=9a280fceea0c"></script>
   <script src="cocoa.js?v=7dac869d9d7f"></script>
@@ -301,7 +308,7 @@
   <script src="buddies.js?v=a95e46490c5a"></script>
   <script src="postboxes.js?v=82cd8a832a21"></script>
   <script src="mail.js?v=d2c9e50a8d8c"></script>
-  <script src="album.js?v=d4541d2c182e"></script>
+  <script src="album.js?v=efd27fa7f6b6"></script>
   <script src="eve.js?v=61429b5099eb"></script>
   <script src="portraits.js?v=5580bd7b57b3"></script>
   <script src="character.js?v=16d39b97298a"></script>
@@ -314,6 +321,6 @@
   <script src="wardrobe.js?v=a186e67819fd"></script>
   <script src="frost.js?v=4d345a53f77a"></script>
   <script src="mobile.js?v=db3727fc1831"></script>
-  <script src="main.js?v=5f364049c90e"></script>
+  <script src="main.js?v=be9cb69b8af3"></script>
 </body>
 </html>

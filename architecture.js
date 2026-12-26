@@ -4,11 +4,13 @@
 function facade(g,x,z,side,width,floors,type,sign,shop,venue) {
   const block=(u,out,w,d,h)=>g.block(x+(side?out*side:u),z+(side?-side*u:out),side?d:w,side?w:d,h);
   const box=(u,y,out,w,h,d,c,m=0)=>g.box(x+(side?out*side:u),y,z+(side?-side*u:out),side?d:w,h,side?w:d,c,m);
-  const pane=(u,y,out,w,h,t,b)=>g.panel(x+(side?out*side:u),y,z+(side?-side*u:out),w,h,t,side,b);
+  const pane=(u,y,out,w,h,t,b)=>g.panel(x+(side?out*side:u),y,z+(side?-side*u:out),w,h,t,side,b,0,0,tower&&y>4);
   const cols=Math.round(width/(type===1?2.72:3.23)), bay=width/cols;
   const wall=type===1?0x61778a:0x8995a2;
   const tower=type===1 && floors>=9 && g.s.id===1;
   const curtain=tower&&z< -21&&Math.abs(x)<56;
+  const frame=type===0?0x5b4a4b:type===1?0x526d80:0x6e7780;
+  const plan=venue&&roomPlan(venue.kind,venue.id);
   const height=4.05+floors*3.12;
   let entrance;
   block(0,.06,width,.12,3.3);
@@ -17,12 +19,18 @@ function facade(g,x,z,side,width,floors,type,sign,shop,venue) {
     const kind=tower?(i%4===2?14:i%3===0?3:1):shop?(sign===6?14:sign===5?2:i%3===2?1:3):g.r()>.53?2:0;
     const entry=i===Math.trunc(cols/2);
     box(u,1.7,.035,bay-.12,3.27,.12,iron);
-    pane(u,1.65,.108,bay-.24,2.82,kind,tower?1.17:kind?.87:.72);
+    // Keep the first display on each side of the door. Beyond it, masonry
+    // and glazed bays repeat at different intervals for each business.
+    const solidShop=solidBay(plan,i,Math.trunc(cols/2));
+    if(solidShop){
+      box(u,1.65,.108,bay-.24,2.82,.16,type===1?0x45556b:0x885345,wallFinish.brick);
+      box(u,2.51,.215,bay-.32,.073,.12,0xffd39a,1);
+    }else pane(u,1.65,.108,bay-.24,2.82,kind,tower?1.17:kind?.87:.72);
     if(entry){
       const door=bay*.69;
       const dx=x+(side?side*.66:u),dz=z+(side?-side*u:.66);
       const entryDoor=venue&&threshold(venue,dx,dz,side,side?0:1,door);
-      if(entryDoor)Object.assign(entryDoor,{glass:true,recess:.449,top:2.61});
+      if(entryDoor)Object.assign(entryDoor,{glass:true,recess:.449,top:2.61,canopy:curtain});
       function drawEntry(active){
         if(!active){
           box(u,.23,.26,bay,.23,.39,slate);
@@ -66,7 +74,8 @@ function facade(g,x,z,side,width,floors,type,sign,shop,venue) {
     if(tower)block(u-bay*.5,.315,.32,.63,4);
     else block(u-bay*.5,.175,.15,.35,3.38);
     if(!entry){
-      box(u,.23,.26,bay,.23,.39,slate);
+      // Keep the cap below the display floor and its miniature houses.
+      box(u,.16,.26,bay,.32,.39,slate,wallFinish.stone);
       box(u,.37,.26,bay,.10,.42,ice);
       if(curtain){
         // Recess the glass behind a warm reveal and a deep display sill.
@@ -140,12 +149,18 @@ function facade(g,x,z,side,width,floors,type,sign,shop,venue) {
         g.pool(px,pz,side?5:2.7,side?2.7:5,'#ffc069',.67);
       }
       if(curtain)continue;
+      // Metal bays share a jamb, while the apartment reveals stand apart.
+      box(u-w*.5-.045,y,.17,.075,h+.12,.15,frame);
+      if(type!==1||i===cols-1)box(u+w*.5+.045,y,.17,.075,h+.12,.15,frame);
+      if(type===0&&f%2===0)box(u,y+h*.5+.05,.18,w+.13,.07,.2,ice);
       box(u+w*.13,y,.154,.062,h,.058,iron);
       if(type===1||f%2===0)box(u,y+h*.24,.154,w,.06,.054,iron);
       box(u,y-h*.5-.07,.19,w+.18,.13,.42,slate);
       box(u,y-h*.5+.012,.22,w+.18,.06,.41,ice);
       if(type===0) {
-        box(u,y-1.26,.52,bay,.2,1.06,slate);
+        // Keep the slab attached, with its outer ends inside the corner posts.
+        const edge=i===0?-1:i===cols-1?1:0;
+        box(u-edge*.025,y-1.26,.52,bay-Math.abs(edge)*.05,.2,1.06,slate);
         box(u,y-.91,.985,bay,.58,.089,0x56677a);
         box(u,y-.39,.985,bay,.055,.06,iron);
         box(u,y-.34,.985,bay,.065,.088,ice);
@@ -154,7 +169,9 @@ function facade(g,x,z,side,width,floors,type,sign,shop,venue) {
       }
     }
   }
-  box(0,3.61,.19,width,.89,.39,iron);
+  // Inset the ends into the corner posts. Otherwise the end caps share
+  // a plane with the perpendicular shell all the way up the block.
+  box(0,3.61,.19,width-.08,.89,.39,iron);
   if(curtain){
     // A cantilevered glazed canopy spans the shop frontage. No columns or
     // new panes at street level, so the existing opening remains usable.
@@ -199,11 +216,55 @@ function facade(g,x,z,side,width,floors,type,sign,shop,venue) {
   box(0,3.16,.51,width+.22,.16,1.05,slate);
   box(0,3.28,.79,width+.27,.13,.54,ice);
   for(let f=1;f<floors;f++){
-    box(0,3.92+f*3.12,.03,width,.14,.28,slate);
+    box(0,3.92+f*3.12,.03,width-.08,.14,.28,slate);
   }
   box(0,height,.17,width+.34,.32,.44,iron);
   box(0,height+.24,.18,width+.36,.21,.50,ice);
   for(let u of [-1,1])box((width/2-.12)*u,height/2,.18,.14,height,.2,wall);
+}
+
+// Blind walls along the service lanes. A stair bay on the office blocks
+// and brick piers on the apartments leave the actual shop glazing alone.
+function serviceWall(g,x,z,nx,nz,length,floors,office){
+  const h=4.05+floors*3.12;
+  const at=(u,y,out)=>[x+nz*u+nx*out,y,z-nx*u+nz*out];
+  const box=(u,y,out,w,t,d,c,m=0)=>g.box(...at(u,y,out),nx?d:w,t,nx?w:d,c,m);
+  const trim=office?0x506a7c:0x684942;
+  const bays=Math.max(3,Math.round(length/(office?4.1:5.1))),bay=length/bays;
+  const stair=(Math.floor(bays*.5)+.5)*bay-length*.5;
+  box(0,.44,.07,length,.88,.16,slate,wallFinish.stone);
+  box(0,.92,.093,length+.08,.08,.21,ice);
+  box(0,h-.27,.096,length+.1,.24,.24,iron);
+  for(let i=0;i<=bays;i++){
+    const u=(i/bays-.5)*(length-.32);
+    box(u,h*.5,.064,office?.14:.31,h-.5,.15,trim,office?0:wallFinish.brick);
+  }
+  // Shallow louvred grilles at street level, under projecting snow caps.
+  for(const edge of [-1,1]){
+    const u=edge*(length-bay)*.5;
+    box(u,2.09,.045,1.74,1.17,.105,iron);
+    for(let i=0;i<6;i++)box(u,1.64+i*.18,.122,1.59,.06,.084,trim);
+    box(u,2.73,.107,1.9,.095,.20,ice);
+  }
+  const pipe=Math.sign(nx||nz)*(length/2-.53);
+  g.rod(at(pipe,.18,.145),at(pipe,h-.29,.145),.064,iron,7);
+  box(stair,(h+3.86)*.5,.06,bay*.70,h-3.86,.14,iron);
+  for(let f=0;f<floors;f++){
+    const y=3.86+f*3.12;
+    box(0,y,.083,length,.128,.19,office?0x758895:slate);
+    if(!office||!f)box(0,y+.101,.104,length,.074,.23,ice);
+    box(pipe,y,.157,.184,.13,.178,slate);
+    // Frosted stair glass follows the half-landings. It has no view into
+    // a playable room and must not compete for the planar shop reflection.
+    for(const dir of [-1,1]){
+      const u=stair+dir*bay*.158,v=y+1.59+dir*.36;
+      const warm=(f+Math.round(x+z)+dir)%3===0;
+      const c=warm?0xc48e5f:office?0x49708a:0x46576b;
+      const w=bay*.141;
+      g.face(at(u-w,v-.81,.139),at(u+w,v-.81,.139),at(u+w,v+.81,.139),at(u-w,v+.81,.139),c,warm?1:0);
+      box(u,v-.85,.146,2*w+.07,.076,.092,trim);
+    }
+  }
 }
 
 function building(g,sign,x,z,w,d,floors,type,front,shop) {
@@ -221,7 +282,14 @@ function building(g,sign,x,z,w,d,floors,type,front,shop) {
   }
   const h=4.05+floors*3.12;
   const color=[0x56687e,0x34475a,0x635b5d,0x83909b,0,0x4a3338][type];
-  g.box(x,h*.5,z,w,h,d,color);
+  g.buildingShell(x,z,w,h,d,color,type===1?wallFinish.stone:wallFinish.brick);
+  if(venue){
+    const side=Math.sign(x);
+    // Stop blind service walls just short of the glazed elevations. Their
+    // coplanar corner faces used to flicker when the camera crossed a turn.
+    serviceWall(g,x+side*w/2,z,side,0,Math.max(1,d-.22),floors,type===1);
+    if(z<0)serviceWall(g,x,z-d/2,0,-1,Math.max(1,w-.22),floors,type===1);
+  }
   g.box(x,h+.19,z,w+.38,.42,d+.38,ice);
   g.box(x+w*.13,h+.88,z,w*.28,1.45,d*.38,slate);
   g.box(x+w*.13,h+1.67,z,w*.28+.14,.15,d*.38+.15,ice);
@@ -250,7 +318,7 @@ function building(g,sign,x,z,w,d,floors,type,front,shop) {
         const px=x+wall*(w/2-.88),pz=wall?z:z+d/2-.88;
         for(let k=0;k<n;k++){
           const u=(k+.5)*bay-span/2,lit=Math.sin(j*2.16+Math.floor(k/3)*3.68+x)>.02;
-          g.panel(px+(wall?0:u),y,pz-wall*u,bay-.12,2.84,lit?(j%4?2:1):0,wall,lit?1.29:.56);
+          g.panel(px+(wall?0:u),y,pz-wall*u,bay-.12,2.84,lit?(j%4?2:1):0,wall,lit?1.29:.56,0,0,true);
           if(!j&&k%2===0)g.box(px+(wall?wall*.17:u),top-(top-h)/2,pz-wall*u+(wall?0:.17),wall?.37:.13,top-h,wall?.13:.37,0x537e9e);
         }
       }
@@ -269,9 +337,26 @@ function building(g,sign,x,z,w,d,floors,type,front,shop) {
   facade(g,x-Math.sign(x)*w/2,z,-Math.sign(x),d,floors,type,sign,shop,venue);
   if(front)facade(g,x,z+d*.5,0,w,floors,type,sign,shop,venue);
   else {
-    for(let j=0;j<3;j++)for(let k=0;k<floors+1;k++){
-      g.panel(x+(j-1)*w*.27,1.9+3.12*k,z+d/2+.02,w*.13,1.95,g.r()>.8?1:0,0,.74);
+    // The rear elevation is visible from the crossing and northern walk.
+    // Keep the original window positions, then add a shallow plinth, lintels,
+    // corner piers, and floor courses so the shell is not a blank rectangle.
+    const rear=z+d*.5+.08, trim=type===0?0x56677a:type===1?0x8095a5:0x6b6d77;
+    g.box(x,.37,rear,w+.22,.74,.18,slate,wallFinish.stone);
+    g.box(x,.78,rear,w+.34,.08,.24,ice);
+    for(let f=0;f<=floors;f++)
+      g.box(x,3.86+f*3.12,rear,w+.16,.095,.16,trim);
+    for(const edge of [-1,1]){
+      g.box(x+edge*(w/2-.11),h*.5,rear,.2,h-.76,.2,color);
+      for(let f=0;f<floors;f++)
+        g.box(x+edge*(w/2-.2),5.1+f*3.12,rear+.09,.18,1.82,.16,ice);
     }
+    for(let j=0;j<3;j++)for(let k=0;k<floors+1;k++){
+      const px=x+(j-1)*w*.27,py=1.9+3.12*k;
+      g.panel(px,py,z+d/2+.02,w*.13,1.95,g.r()>.8?1:0,0,.74);
+      g.windowFrame(px,py,z+d/2,0,1,w*.13,1.95,trim);
+    }
+    g.box(x,h+.08,rear,w+.34,.18,.26,iron);
+    g.box(x,h+.19,rear,w+.4,.1,.31,ice);
   }
   if(type===5) {
     const sx=x-Math.sign(x)*w/2;
@@ -280,7 +365,7 @@ function building(g,sign,x,z,w,d,floors,type,front,shop) {
       const p=z+((i+.5)/4-.5)*d;
       g.box(sx-inner*1.32,1.72,p,.11,3.42,.13,0x72393e);
       g.block(sx-inner*1.32,p,.11,.13,3.43);
-      g.box(sx-inner*.7,3.54,p,1.44,.24,d/4,0x9b3943);
+      g.box(sx-inner*.7,3.54,p,1.44,.24,d/4-.035,0x9b3943);
       g.box(sx-inner*.70,3.72,p,1.47,.13,d/4+.08,ice);
       g.box(sx-inner*1.41,3.40,p,.08,.16,d/4,0xffb56b,1);
       g.panel(sx-inner*.23,5.67,p,1.06,2.18,15,-inner);
@@ -321,23 +406,31 @@ function residentialRow(g,x,z,w,d){
     const color=[0x777162,0x5a6873,0x797d7e,0x615856][i%4];
     const cx=front+side*(width*.5+.52+g.r()*1.3);
     const facadeX=cx-side*width*.5;
-    g.box(cx,h*.5,zz,width,h,depth,color);
-    const a=cx-width*.5-.35,b=cx+width*.5+.35,t=zz-depth*.5-.4,f=zz+depth*.5+.4;
+    g.buildingShell(cx,zz,width,h,depth,color,wallFinish.cedar);
+    // Neighbours share a .70 m gap. Keep both fascias inside the roof.
+    const a=cx-width*.5-.35,b=cx+width*.5+.35,t=zz-depth*.5-.33,f=zz+depth*.5+.33;
     const spine=h+2.06;
     g.face([a,h,t],[b,h,t],[b,spine,zz],[a,spine,zz],ice,0,[0,.88,-.47]);
     g.face([a,spine,zz],[b,spine,zz],[b,h,f],[a,h,f],ice,0,[0,.88,.47]);
-    for(const xx of [cx-width*.5,cx+width*.5]){
-      g.face([xx,h,t],[xx,h,f],[xx,spine,zz],null,color);
+    for(const dir of [-1,1]){
+      const xx=cx+dir*width*.5,beam=xx+dir*.09;
+      g.face([xx,h,t],[xx,h,f],[xx,spine,zz],null,color,wallFinish.cedar,[dir,0,0]);
+      // The tie beam runs along the gable, perpendicular to the ridge.
+      g.box(beam,h-.09,zz,.18,.18,depth+.60,iron);
+      g.box(beam,h+.038,zz,.21,.076,depth+.62,ice);
+      g.box(beam,h+.96,zz,.15,1.88,.145,0x684737);
+      for(const edge of [-1,1])
+        g.rod([beam,h+.08,zz+edge*(depth*.5+.09)],[beam,spine-.14,zz],.075,0x684737,5);
     }
-    g.box(cx,h-.12,t,width+.73,.19,.15,iron);
-    g.box(cx,h-.12,f,width+.73,.19,.15,iron);
+    g.box(cx,h-.095,t+.075,width+.7,.19,.15,iron);
+    g.box(cx,h-.095,f-.075,width+.7,.19,.15,iron);
     for(const dir of [-1,1]){
       const end=zz+dir*(depth*.5+.036);
       for(let j=-1;j<=1;j++){
         const windowX=cx+j*width*.27;
         g.box(windowX,4.13,end,1.08,1.35,.11,iron);
         g.panel(windowX,4.13,end+dir*.08,.91,1.17,(i+j+4)%3===0?1:0,0,.74);
-        g.box(windowX,3.515,end+dir*.08,1.17,.095,.24,ice);
+        g.windowFrame(windowX,4.13,end,0,dir,.91,1.17,0x684737);
       }
       g.box(cx,2.8,end,width+.04,.10,.14,slate);
       g.panel(cx+width*.22,1.52,end+dir*.032,1.47,1.65,14,0,.72);
@@ -346,6 +439,10 @@ function residentialRow(g,x,z,w,d){
     g.panel(facadeX-side*.024,1.18,door,1.04,2.3,11,-side,.79);
     g.panel(facadeX-side*.041,1.76,lower,1.73,1.62,i%3===0?2:14,-side,.79);
     g.panel(facadeX-side*.041,4.26,zz,1.64,1.32,i%3===2?0:1,-side,.75);
+    g.windowFrame(facadeX,4.26,zz,-side,0,1.64,1.32,0x684737);
+    g.windowFrame(facadeX,1.76,lower,-side,0,1.73,1.62,0x684737);
+    for(const edge of [-1,1])
+      g.box(facadeX-side*.081,1.33,door+edge*.58,.17,2.38,.116,0x684737);
     for(const y of [2.97,5.24]){
       g.box(facadeX-side*.057,y,zz,.19,.14,depth,slate);
       g.box(facadeX-side*.074,y+.11,zz,.205,.09,depth,ice);
@@ -430,6 +527,20 @@ function cupola(g,x,y,z,r){
       const window=(t,s)=>ring(t,.765,i+s);
       g.face(window(.6,.12),window(.6,.88),window(1.4,.88),window(1.4,.12),0xffe7b9,1);
       g.rod(ring(.4,.77,i),ring(1.57,.77,i),.09,ice,6);
+      // Split the lantern glass into two readable panes. These narrow
+      // mullions stay inside the existing reveal and add almost no distant
+      // geometry, while a side view no longer reads as one flat light card.
+      g.rod(window(.61,.5),window(1.39,.5),.041,0xbac2c9,5);
+      g.rod(window(.99,.15),window(.99,.85),.035,0xbac2c9,5);
+      // Return the splayed jambs to the drum, with a projecting snowy sill.
+      for(const u of [.12,.88]){
+        const v=u<.5?.062:.938;
+        g.face(window(.6,u),window(1.4,u),ring(1.46,.823,i+v),ring(.54,.823,i+v),0x83929d);
+      }
+      for(const [h,v,c] of [[.6,.54,ice],[1.4,1.46,slate]]){
+        g.face(window(h,.12),window(h,.88),ring(v,.823,i+.938),ring(v,.823,i+.062),c);
+        g.rod(ring(v,.823,i+.062),ring(v,.823,i+.938),.052,h<1?ice:0xced2cc,5);
+      }
     }
   }
   g.box(x,y+r*3.79,z,.081,r*1.04,.081,white,1);
@@ -444,15 +555,26 @@ function church(g,x,z,h,chapels=false){
   const pane=(u,y,o,w,t,id)=>g.panel(x+u,y,z+o,w,t,id);
   const venue=g.s.id===1&&address(g,x,z,chapels?'church':'clock',chapels?20:14.6,chapels?34:18);
   const nave=chapels?10:7.3,depth=chapels?31.5:15.4;
-  box(0,4.33,-depth/2,nave*2,8.66,depth,stone);
+  box(0,4.33,-depth/2,nave*2,8.66,depth,stone,wallFinish.stone);
   g.block(x,z-depth/2,nave*2,depth,8.66);
+  // Keep the stone courses below the sills and above the arched glass.
+  for(const side of [-1,1]){
+    const wallX=x+side*(nave+.09),wallZ=z-depth/2;
+    for(const y of [.82,2.43,8.25])
+      g.box(wallX,y,wallZ,.18,.105,depth-.44,trim);
+    g.box(x+side*(nave+.14),4.35,z-depth+.21,.28,7.7,.34,stone);
+  }
+  const rear=z-depth-.10;
+  g.box(x,.68,rear,nave*2,.28,.22,trim);
+  for(const y of [1.56,7.68,8.38])g.box(x,y,rear,nave*2,.11,.21,trim);
+  for(const side of [-1,1])g.box(x+side*(nave-.38),4.34,rear,.26,7.76,.22,stone);
   g.block(x,z-.64,5.10,5.47,h*.684);
   g.shadow(x,z,12,5);
   for(const side of [-1,1]){
     const a=side*nave;
     if(chapels){
       const u=side*10.58;
-      box(u,4.85,-3.11,3.92,9.7,6.32,stone);
+      box(u,4.85,-3.11,3.92,9.7,6.32,stone,wallFinish.stone);
       g.block(x+u,z-3.1,4.24,6.81,9.7);
       // Low hip roofs leave the silhouette to the belfry and crossing dome.
       for(const dir of [-1,1]){
@@ -477,12 +599,18 @@ function church(g,x,z,h,chapels=false){
       g.drift(x+u,-.03,z+.27,2.53,.68,1.27);
     }
     // Sloped snow-covered roof, buttresses and stained-glass side aisles.
-    g.face([x+a,8.6,z],[x,13.5,z],[x,8.6,z],null,stone);
+    g.face([x+a,8.6,z],[x,13.5,z],[x,8.6,z],null,stone,wallFinish.stone,[0,0,1]);
     g.face([x+a*1.05,8.78,z+.48],[x,13.92,z+.48],[x,13.92,z-depth-.4],[x+a*1.05,8.78,z-depth-.4],ice,0,[side*.62,.81,0]);
     rod([a*1.05,8.64,.48],[0,13.78,.48],.21,trim);
-    g.face([x+a,8.6,z-depth],[x,13.5,z-depth],[x,8.6,z-depth],null,stone);
+    g.face([x+a,8.6,z-depth],[x,13.5,z-depth],[x,8.6,z-depth],null,stone,wallFinish.stone,[0,0,-1]);
     if(chapels){
-      for(let j=0;j<3;j++)g.panel(x+side*(1.8+2.8*j),4.58,z-depth-.04,1.94,5.62,9);
+      for(let j=0;j<3;j++){
+        const u=side*(1.8+2.8*j);
+        g.panel(x+u,4.58,z-depth-.04,1.94,5.62,9);
+        for(const dir of [-1,1])box(u+dir*1.09,3.93,-depth-.086,.17,4.54,.21,trim);
+        const arch=t=>[u+1.09*Math.cos(t),6.2+1.29*Math.sin(t),-depth-.12];
+        for(let k=0;k<10;k++)rod(arch(k*Math.PI/10),arch((k+1)*Math.PI/10),.094,trim);
+      }
       box(side*7.94,4.12,.04,1.8,8.24,.24,slate);
     }
     for(let j=0;j<(chapels?8:4);j++){
@@ -514,7 +642,7 @@ function church(g,x,z,h,chapels=false){
     for(const side of [-1,1]){
       const end=x+side*10.73,mid=z-22.8;
       // Transverse nave: half-round tympanum, divided rose and recessed arcade.
-      g.box(end-side*.82,5.65,mid,1.58,11.3,7.36,stone);
+      g.box(end-side*.82,5.65,mid,1.58,11.3,7.36,stone,wallFinish.stone);
       for(const dir of [-1,1]){
         const k=mid+dir*3.98;
         g.face([end+side*.24,11.3,k],[end+side*.24,14.35,mid],[x,14.35,mid],[x,11.3,k],ice,0,[0,.8,dir*.6]);
@@ -597,10 +725,15 @@ function church(g,x,z,h,chapels=false){
     }
   }
   const b=chapels?14.53:h*.684;
-  box(0,b*.50,-.68,5.10,b,5.45,chapels?0xafbccb:0x576277);
-  for(let v of [4.84,9.25,b-3.85,b-.62,b]){
+  box(0,b*.50,-.68,5.10,b,5.45,chapels?0xafbccb:0x576277,wallFinish.stone);
+  for(const v of [4.84,9.25,b]){
     box(0,v,-.68,5.56,.32,5.85,slate);
     box(0,v+.22,-.68,5.76,.16,5.94,ice);
+  }
+  box(0,b-(chapels?.62:.29),-.68,5.56,.27,5.85,slate);
+  if(!chapels){
+    box(0,b-3.91,-.68,5.56,.20,5.85,slate);
+    box(0,b-3.78,-.68,5.76,.06,5.94,ice);
   }
   for(const side of [-1,1]){
     const u=2.38*side;
@@ -638,6 +771,7 @@ function church(g,x,z,h,chapels=false){
   if(venue)hallDoor(g,venue,x,z+2.49);
   else pane(0,1.98,2.094,3.15,3.35,11);
   pane(0,7.08,2.09,3.45,3.45,10);
+  if(chapels)g.roseFrame(x,7.08,z+2.09,1.725,trim,0xd2ae73,slate);
   light(0,7.08,2.19,white,.6,.40);
   for(let j=0;j<32;j++){
     const t=tau*j/32;
@@ -662,12 +796,15 @@ function church(g,x,z,h,chapels=false){
         const a=p.map((v,j)=>v+(q[j]-v)*k/6);
         g.rod([a[0],14.99,a[2]],[a[0],15.83,a[2]],.031,iron,5);
       }
-      const arch=(n,top)=>{
+      const arch=(n,top,inset=0)=>{
         const t=.5-.5*Math.cos(n*Math.PI/12);
-        return [p[0]+(q[0]-p[0])*t,top?19.48:18.02+.93*Math.sin(n*Math.PI/12),p[2]+(q[2]-p[2])*t];
+        const a=(i+1)*tau/8;
+        return [p[0]+(q[0]-p[0])*t-inset*Math.cos(a),
+          top?19.48:18.02+.93*Math.sin(n*Math.PI/12),p[2]+(q[2]-p[2])*t-inset*Math.sin(a)];
       };
       for(let n=0;n<12;n++){
         g.face(arch(n),arch(n+1),arch(n+1,true),arch(n,true),stone);
+        g.face(arch(n),arch(n+1),arch(n+1,false,.32),arch(n,false,.32),n%2?0x687787:slate);
         g.rod(arch(n),arch(n+1),.094,trim,5);
       }
       const profile=[[19.35,2.93,trim],[19.66,2.93,ice],[20.1,2.03,0x467668],[20.55,1.97,0x408173],[21.08,2.16,ice],[26.9,.34,0x356556],[h,.11,0xc39950]];
@@ -677,15 +814,47 @@ function church(g,x,z,h,chapels=false){
         g.rod(ring(i,r,a),ring(i,s,c),.05,ice,4);
       }
     }
-    for(const [y,r,t,s] of [[15.75,1.13,16,.98],[16,.98,16.44,.68],[16.44,.68,17.54,.57],[17.54,.57,17.88,.15],[17.88,.13,19.48,.13],[15.24,.17,16.12,.11]])
-      g.rod([x,y,axis],[x,t,axis],r,0xb98f50,20,s);
+    // A hollow flare around the clapper, raised casting bands and a timber
+    // yoke suspended from the two sides of the belfry.
+    const rim=[[16.46,.57],[15.83,.986,0x724729],[15.75,1.13,0xdeb872],
+      [15.86,1.125,0xc49a59],[16.04,.928,0xb98f50],[16.11,.917,0xebbb66],
+      [16.44,.68,0xb98f50],[17.37,.585,0xa2713d],[17.42,.63,0xe4b672],
+      [17.51,.613,0xd4a052],[17.74,.52,0xb98f50],[17.88,.15,0xa8753e]];
+    for(let j=1;j<rim.length;j++){
+      const [y,r]=rim[j-1],[t,s,c]=rim[j];
+      g.rod([x,y,axis],[x,t,axis],r,c,20,s);
+    }
+    g.rod([x,15.25,axis],[x,17.94,axis],.068,iron,8);
+    for(const [y,r,t,s] of [[15.18,.046,15.32,.197],[15.32,.197,15.52,.069]])
+      g.rod([x,y,axis],[x,t,axis],r,0x8e643c,10,s);
+    box(0,18.07,-.68,4.56,.354,.428,0x694737);
+    for(const s of [-1,1]){
+      box(s*.38,18.07,-.68,.103,.394,.466,iron);
+      box(s*2.26,17.828,-.68,.28,.144,1.956,slate);
+      rod([s*.38,17.91,-.68],[s*.176,17.78,-.68],.062,iron);
+      rod([s*2.21,18.19,-.68],[s*1.26,19.42,-.68],.105,0x664436);
+    }
     box(0,h+.71,-.68,.119,2.04,.119,white,1);
     for(const [y,w] of [[h+1.27,.68],[h+.76,1.33]])rod([-.32*w,y,-.68-.38*w],[.32*w,y,-.68+.38*w],.068,white);
     g.glow(x+1.55,16.5,axis,0xffbe64,5,.23);
     return;
   }
   // Clock and eight-sided spire with raised metal ribs.
-  pane(0,b-2.1,2.08,3.17,3.17,8);
+  // The atlas supplies the face. All hands use the same local time.
+  for(const side of [0,-1,1]){
+    const cx=x+side*2.59,cy=b-2.1,cz=z+(side?-.68:2.08);
+    g.panel(cx,cy,cz,3.17,3.17,8,side);
+    g.dials.push({x:cx,y:cy,z:cz,nx:side,nz:side?0:1});
+    const rim=(angle,r,out)=>{
+      const u=r*Math.cos(angle);
+      return [cx+(side?side*out:u),cy+r*Math.sin(angle),cz+(side?-side*u:out)];
+    };
+    for(let j=0;j<32;j++){
+      const a=tau*j/32,c=tau*(j+1)/32;
+      g.face(rim(a,1.64,-.05),rim(c,1.64,-.05),rim(c,1.61,.09),rim(a,1.61,.09),slate);
+      g.face(rim(a,1.61,.09),rim(c,1.61,.09),rim(c,1.52,.015),rim(a,1.52,.015),0xc79c60);
+    }
+  }
   light(0,b-2.1,2.19,white,.35,.35);
   for(let i=0;i<8;i++){
     const at=t=>[Math.cos(t)*3.05,b+.15,-.68+Math.sin(t)*3.05];
@@ -711,9 +880,72 @@ function address(g,x,z,kind,w=14.6,depth=18){
 }
 function threshold(building,x,z,nx,nz,span){
   const d={x,z,nx,nz,span,leaves:[],angle:Math.atan2(nx,nz),id:building.id,kind:building.kind,name:building.name};
+  if(!['home','clock','church'].includes(building.kind))d.signboard=g=>shopSign(g,d);
   building.doors.push(d);
   return d;
 }
+// Coordinates along the actual entrance face, with depth measured outward
+// from its masonry. A north-facing sign needs the opposite reading order.
+function shopFront(g,d){
+  const inset=d.recess===.397?.44:.66;
+  const at=(u,y,v)=>[d.x+d.nz*u+d.nx*(v-inset),y,d.z-d.nx*u+d.nz*(v-inset)];
+  const box=(u,y,v,w,h,t,c,m=0)=>g.box(...at(u,y,v),d.nx?t:w,h,d.nx?w:t,c,m);
+  const sign=(u,y,v,w,h,strip)=>g.panel(...at(u,y,v),d.nz<0?-w:w,h,13,d.nx,1.07,0,strip);
+  return {at,box,sign,inset};
+}
+function shopSign(g,d){
+  const {box,sign,inset}=shopFront(g,d);
+  const row={gifts:2,cafe:4,tea:6,inn:7,toys:8}[d.kind];
+  if(row==null)return;
+  const v=d.canopy?3.36:inset===.44?.36:d.glass?.48:.7;
+  const h=inset===.44?3.35:3.65;
+  const wood=d.kind==='inn'?0x673933:0x493533;
+  box(0,h,v-.082,3.68,.724,.184,wood);
+  sign(0,h,v+.026,3.51,.628,row);
+  box(0,h+.392,v-.067,3.79,.088,.287,ice);
+  for(const s of [-1,1]){
+    box(s*1.61,h,v*.5,.087,.135,v,iron);
+    box(s*1.793,h,v+.022,.054,.669,.042,0xe1b368);
+  }
+}
+function shopThreshold(g,d){
+  const {at,box,sign,inset}=shopFront(g,d);
+  const s=d.id%2?1:-1;
+  const u=s*Math.min(Math.abs(s<0?d.left:d.right)-.79,d.span+.86);
+  const menu=['cafe','tea','bakery'].includes(d.kind);
+  // Mount the board and sill decorations within the existing reveal. The
+  // leaves have their full travel even in the narrowest cedar storefront.
+  const v=inset-.106;
+  const oak=0x6a402f;
+  const y=menu?1.52:1.89,w=menu?1.17:.781;
+  for(const k of [-1,1]){
+    box(u+k*w*.34,2.72,v/2,.033,.057,v,iron);
+    box(u+k*w*.34,(y+2.72)/2,v,.017,2.72-y,.019,0xcb9c58);
+  }
+  box(u,y,v,w+.091,.395,.067,oak);
+  sign(u,y,v+.044,w,.314,menu?d.kind==='bakery'?11:10:9);
+  const x=-u,height=inset===.44?.91:.5;
+  box(x,height-.059,v-.123,1.37,.118,.384,oak);
+  box(x,height+.026,v-.112,1.406,.054,.39,ice);
+  if(d.kind==='gifts'||d.kind==='toys'||d.kind==='books'){
+    for(const k of [-1,1]){
+      const a=x+k*.262,b=k<0?.342:.459;
+      box(a,height+.053+b*.5,v-.066,b,b,.31,k<0?0x922f41:0x2e6259);
+      box(a,height+.053+b*.5,v-.066,.061,b+.008,.321,white);
+      box(a,height+.053+b*.5,v-.066,b+.006,.049,.327,white);
+    }
+  }else{
+    const stem=at(x,height+.052,v-.065),top=at(x,height+.33,v-.065);
+    g.rod(stem,top,.126,0x9d503b,7,.188);
+    for(const k of [-1,0,1]){
+      const [px,py,pz]=at(x+k*.215,height+.335+(k?0:.095),v-.065);
+      g.drift(px,py,pz,.208,.241,.156,k?0x205149:0x306956,6);
+      g.drift(px,py+.174,pz,.134,.087,.118,ice,5);
+      g.point(px,py+.095,pz,0xff8762,.036,.92);
+    }
+  }
+}
+
 function timberDoor(g,venue,x,z,nx,nz,recess,y,w,h,brightness=.91){
   const door=threshold(venue,x,z,nx,nz,w);
   Object.assign(door,{recess,top:y+h/2,height:h});
@@ -759,9 +991,9 @@ function hallDoor(g,venue,x,z){
               box(dir*u,y+s*h*.5,v(.072),.54,.024,.028,bronze);
             }
           }
-          const diamond=(a,b)=>[x+dir*u+a,2.12+b,z+v(.081)];
+          const diamond=(a,b,d=.081)=>[x+dir*u+a,2.12+b,z+v(d)];
           g.face(diamond(-.175,0),diamond(0,.46),diamond(.175,0),diamond(0,-.46),bronze);
-          g.face(diamond(-.127,.0),diamond(0,.35),diamond(.127,0),diamond(0,-.35),0x3d5366);
+          g.face(diamond(-.127,0,.086),diamond(0,.35,.086),diamond(.127,0,.086),diamond(0,-.35,.086),0x3d5366);
         }
         for(const y of [.39,1.36,2.85]){
           box(dir*1.31,y,v(.098),.498,.078,.027,iron);
@@ -798,7 +1030,7 @@ function streetDoors(g){
       // Generate door hardware only after the accessible face is known.
       for(const face of building.doors){
         face.draw(face===d,face.nx===-nx&&face.nz===-nz);
-        if(face===d)face.signboard?.();
+        if(face===d)face.signboard?.(g);
         delete face.draw;
         delete face.signboard;
       }
@@ -810,13 +1042,37 @@ function streetDoors(g){
       // Match the original ground-floor panes on this face, in door coordinates.
       // Only the part backed by the furnished room can transmit light.
       d.windows=[];
+      d.rearWindows=[];
+      const sides=[[],[]],plan=roomPlan(d.kind,d.id);
       for(const pane of g.windows){
-        if(pane.leaf||pane.y>2.1||pane.alongX!==!!nx)continue;
+        if(pane.leaf||pane.y>2.1)continue;
         const dx=pane.x-x,dz=pane.z-z,v=dx*nx+dz*nz,u=dx*nz-dz*nx;
+        if(pane.alongX!==!!nx){
+          // Store the return in the same physical units as the front. Its
+          // horizontal interval runs along local depth, and u is the pane plane.
+          if(!plan.count||pane.height<1.5)continue;
+          const out=u<0?d.left-u:u-d.right;
+          if(out<.32||out>.5)continue;
+          const a=Math.max(-d.back+.66,v-pane.width*.5),b=Math.min(d.depth-d.back-.42,v+pane.width*.5);
+          if(b-a>1.04)sides[Number(u>0)].push([a,b,Math.max(.52,pane.y-pane.height*.5),
+            Math.min(2.96,pane.y+pane.height*.5),u]);
+          continue;
+        }
+        // Match the actual back elevation. A blind wall gets no borrowed
+        // light, and a service window never becomes a second shopfront.
+        if(!d.hall&&Math.abs(v+d.back)<.16){
+          const l=Math.max(d.left+.35,u-pane.width/2),r=Math.min(d.right-.35,u+pane.width/2);
+          const top=Math.min(2.96,pane.y+pane.height/2);
+          if(r-l>1.05&&top>2.33)d.rearWindows.push([l,r,top]);
+        }
         if(v<-.69||v>-.29||Math.abs(u)<.2)continue;
         const l=Math.max(d.left+.05,u-pane.width/2),r=Math.min(d.right-.05,u+pane.width/2);
         if(r-l>.08)d.windows.push([l,r,pane.y-pane.height/2,pane.y+pane.height/2,v]);
       }
+      const preferred=Number(plan.side>0);
+      const side=sides[preferred].length?sides[preferred]:sides[1-preferred];
+      d.sideWindows=side.sort((a,b)=>b[1]-a[1]).slice(0,Math.min(plan.count,12-d.windows.length));
+      if(!d.hall&&d.kind!=='home')shopThreshold(g,d);
       g.entrances.push(d);
       g.block(x-nx*.054,z-nz*.054,nx?.052:1.89,nx?1.89:.052,2.62);
       // Small warm sconces identify usable thresholds at a distance.

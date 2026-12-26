@@ -23,7 +23,8 @@ const districts=[
       apartment:[-25.1,-36.85,-1.57,0],lounge:[-25.2,-63.2125,-1.57,0],nave:[-.9,-147,0,.08],
       glass:[0,-32,0,.27],harbour:[2,191.35,3.435,.166],chapel:[34,-139.2,-.918,.327],stalls:[20.6,-42.5,2.56,.055],
       spire:[-119,-186,0,0],books:[-24.6,59.6667,-Math.PI/2,0],flowers:[-93.8,79,-Math.PI/2,0],bakery:[41.85,-19.62,0,0],
-      gifts:[25,-58.733,Math.PI/2,0],inn:[-25.4,-125.5,-Math.PI/2,0],toys:[-24.6,-83.3,-Math.PI/2,0],tea:[24,-82.3,Math.PI/2,0],
+      gifts:[25,-58.733,Math.PI/2,0],inn:[-25.4,-125.5,-Math.PI/2,0],tea:[24,-82.3,Math.PI/2,0],
+      toys:[-24.6,-83.3,-Math.PI/2,0],sailboat:[24.6,-123.5,Math.PI/2,0],
       market:[20.32,-22,.53,-.083],marketClock:[3.2,-33.6,1.56,.124],church:[0,-99,0,.204],cafe:[-5,-17,-.37,.02],fire:[-5,-58,-.49,-.07],
       bench:[-6.25,-62.5,Math.PI/2,-.48],
       bells:[18.46,-25.6,Math.PI/2,.115],cocoa:[-5.82,-32.7,-1.62,-.08],
@@ -80,7 +81,8 @@ function fir(g,x,z,h,decor=0){
       const tilt=g.r()*.5-.25;
       for(const angle of [tilt,tilt+1.22]){
         leaf(0,0,angle);leaf(1,0,angle);leaf(1,1,angle);
-        leaf(0,0,angle);leaf(1,1,angle);leaf(0,1,angle);
+        if(!g.indexQuad()){leaf(0,0,angle);leaf(1,1,angle)}
+        leaf(0,1,angle);
       }
     }
   }
@@ -490,13 +492,45 @@ function bakeryClock(g){
     g.rod(at(.038,.275,(i+.5)/12),at(.038,.27,(i+.5)/12),.006,brass,4);
   }
 }
-function marketHands(g,camera){
-  const {x,z}=bakeryDial;
-  if(camera.inside||camera.x>x||Math.hypot(camera.x-x,camera.z-z)>45)return;
-  const time=new Date(),minute=time.getMinutes()/60,hour=(time.getHours()%12+minute)/12;
-  g.rod(dialPoint(.05,-.04,hour),dialPoint(.05,.16,hour),.019,iron,6,.009);
-  g.rod(dialPoint(.071,-.05,minute),dialPoint(.071,.226,minute),.013,0x85261c,6,.006);
-  g.rod(dialPoint(.081),dialPoint(.095),.026,iron,10,0);
+function clockHands(g,camera,dials,time=new Date()){
+  const minute=(time.getMinutes()+time.getSeconds()/60)/60;
+  const hour=(time.getHours()%12+minute)/12;
+  if(!camera.inside&&camera.x<bakeryDial.x&&Math.hypot(camera.x-bakeryDial.x,camera.z-bakeryDial.z)<45){
+    g.rod(dialPoint(.05,-.04,hour),dialPoint(.05,.16,hour),.019,iron,6,.009);
+    g.rod(dialPoint(.071,-.05,minute),dialPoint(.071,.226,minute),.013,0x85261c,6,.006);
+    g.rod(dialPoint(.081),dialPoint(.095),.026,iron,10,0);
+  }
+  function hands({x,y,z,nx,nz},size){
+    const at=(out,r=0,turn=0)=>{
+      const u=size*r*Math.sin(turn*tau);
+      return [x+nz*u+nx*out,y+size*r*Math.cos(turn*tau),z-nx*u+nz*out];
+    };
+    g.rod(at(.073,-.17,hour),at(.073,.81,hour),size*.079,0x201e29,6,size*.039);
+    g.rod(at(.132,-.22,minute),at(.132,1.16,minute),size*.048,0x4d2322,6,size*.022);
+    g.rod(at(.143),at(.194),size*.107,iron,10,size*.086);
+    g.rod(at(.194),at(.21),size*.052,0xf5b959,8,0,1);
+  }
+  for(const dial of dials)if(Math.hypot(camera.x-dial.x,camera.z-dial.z)<160)hands(dial,1);
+  const d=camera.inside;
+  if(d?.kind==='clock')hands({...streetPoint(d,0,-5.73),y:5.61,nx:d.nx,nz:d.nz},1.81/3.17);
+}
+
+// Small, soft puffs reuse the moving light buffer. No per-roof geometry.
+function chimneySmoke(g,camera,chimneys,time){
+  if(camera.inside)return;
+  const range=camera.touch?42:72,fx=Math.sin(camera.yaw),fz=-Math.cos(camera.yaw);
+  for(const [x,y,z] of chimneys){
+    const dx=x-camera.x,dz=z-camera.z,d=Math.hypot(dx,dz);
+    if(d>range||dx*fx+dz*fz< -4)continue;
+    const fade=Math.min(1,(range-d)*.08);
+    const count=camera.touch?5:8;
+    for(let i=0;i<count;i++){
+      const f=(time*.169+Math.abs(x*.41+z*.76)+i/count)%1;
+      const wind=f*(.24+.35*Math.sin(time*1.18-f*4+x))+1.72*f*f;
+      g.glow(x+wind,y+.14+f*3.76,z-f*.48,0xb9d1ec,.54+f*3.65,
+        fade*(1-f)*(.114+.022*Math.cos(5*f+x)));
+    }
+  }
 }
 function marketRow(g){
   // Preserve the seven bell positions and the unobstructed path along x=20.32.
@@ -869,8 +903,8 @@ function christmasSquare(g) {
   kiosk(g,-28.1,21.6);
 }
 
-function makeTown(s) {
-  const g=new World(s);
+function makeTown(s,indexed=false) {
+  const g=new World(s,indexed);
   avenue(g);
   street(g);
   [bellStreet,glassAvenue,christmasSquare][s.id](g);

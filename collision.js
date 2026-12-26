@@ -1,26 +1,37 @@
 'use strict';
 
 // A moving ball touches a triangle on its face, an edge or a vertex.
-// Preserve only positions after uploading the town to WebGL. At 120 units/m
-// rounding is below 5 mm per axis across the entire playable district.
+// Preserve only positions after uploading the town to WebGL. Fit the entire
+// mesh, including scenery outside the walking limits, in signed 16 bits.
 function streetSurfaces(stream){
-  const scale=120,size=3*scale,grid=new Map();
-  const points=new Int16Array(stream.n/4);
+  const vertices=stream.array();
+  let extent=1;
+  for(let i=0;i<vertices.length;i+=12){
+    if(vertices[i+11]===-1)continue;
+    extent=Math.max(extent,Math.abs(vertices[i]),Math.abs(vertices[i+1]),Math.abs(vertices[i+2]));
+  }
+  const scale=Math.min(120,32767/extent),size=3*scale,grid=new Map();
+  const count=stream.indices?.n??stream.n/12;
+  const points=new Int16Array(count*3);
   const cell=v=>Math.floor(v/size);
   const key=(x,y,z)=>(x*256+y)*1024+z;
   const lo=(a,b,c)=>Math.min(a,b,c),hi=(a,b,c)=>Math.max(a,b,c);
-  function build(data){
+  function build(data,indices){
+    // Follow the original triangle order even when a quad shares vertices.
+    // Pine cutouts use the opposite side of the same six-corner sequence.
+    const offset=i=>(indices?indices[i]:i)*12;
     let k=0,start=0;
-    for(let i=0;i<data.length;i+=36){
-      const mode=data[i+11];
+    for(let i=0;i<count;i+=3){
+      const mode=data[offset(i)+11];
       // The road is an infinite plane in the flight simulation. Pine boughs
       // are transparent cutouts, so only the solid cores catch a snowball.
       if(mode===-1)continue;
-      if(mode===4&&!data[i+22])start=i;
-      for(let j=i;j<i+36;j+=12){
+      if(mode===4&&!data[offset(i+1)+10])start=i;
+      for(let v=i;v<i+3;v++){
+        const j=offset(v);
         let x=data[j],y=data[j+1],z=data[j+2];
         if(mode===4){
-          const other=start+(data[j+10]?(data[j+9]?60:24):(data[j+9]?0:12));
+          const other=offset(start+(data[j+10]?(data[j+9]?5:2):(data[j+9]?0:1)));
           const f=.33+.12*data[j+10];
           x+=(data[other]-x)*f;y+=(data[other+1]-y)*f;z+=(data[other+2]-z)*f;
         }
@@ -40,7 +51,7 @@ function streetSurfaces(stream){
       }
     }
   }
-  build(stream.array());
+  build(vertices,stream.indices?.array());
   const dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
   const sub=(a,b)=>[a[0]-b[0],a[1]-b[1],a[2]-b[2]];
   const add=(a,b,t)=>[a[0]+b[0]*t,a[1]+b[1]*t,a[2]+b[2]*t];
@@ -251,11 +262,14 @@ function roomSurface(d,model){
   // The last two slots in an inn are reserved for its beds.
   const beds=(model.beds||[]).map((bed,i)=>({...streetPoint(d,bed.x,bed.z),
     yaw:bed.yaw-d.angle,id:1024+d.id*32+30+i,roomSide:bed.roomSide}));
-  const result={door:d,seats,beds,solve};
-  if(model.tower||['books','cafe','bakery','inn','tea'].includes(d.kind)){
+  const objects=(plan,level)=>(plan.props||[]).map(p=>({...streetPoint(d,p.x,p.z),
+    y:p.y+(d.levels?.[level]||0),type:p.type,level}));
+  const result={door:d,seats,beds,solve,props:[objects(model,0)]};
+  const checkSeats=model.tower||['books','cafe','bakery','inn','tea','flowers','gifts','toys'].includes(d.kind);
+  if(checkSeats||model.props?.length){
     // Interaction distance alone can select a chair through a partition or
     // carry the player across a desk. Trace the approach in room coordinates.
-    result.canReach=(camera,target)=>{
+    result.canInspect=(camera,target)=>{
       const level=camera.level||0;
       if(level!==(target.level||0)||camera.flight!=null)return false;
       const from=roomPoint(d,camera),to=roomPoint(d,target);
@@ -273,6 +287,7 @@ function roomSurface(d,model){
       }
       return true;
     };
+    if(checkSeats)result.canReach=result.canInspect;
   }
   if(model.tower){
     const {stairs,levels,layouts,byLevel}=model.tower;
@@ -282,6 +297,7 @@ function roomSurface(d,model){
     for(let i=1;i<levels.length;i++){
       const offset=8192+i*32;
       const plan=layouts[byLevel[i]];
+      result.props.push(objects(plan,i));
       for(const p of plan.seats){
         const seat={...streetPoint(d,p.x,p.z),level:i,yaw:p.yaw-d.angle,id:offset+p.id};
         if(p.bed)seat.bed={...streetPoint(d,p.bed.x,p.bed.z),yaw:p.bed.yaw-d.angle,
@@ -293,6 +309,24 @@ function roomSurface(d,model){
     }
   }
   return result;
+}
+
+// Only select an object near the centre of the view. Use the actual eye
+// height and the same partitions and sliding leaves as for seat selection.
+function focusedProp(camera,room){
+  if(!camera.inside||camera.inside!==room?.door||camera.flight!=null||camera.seat!=null)return;
+  const items=room.props?.[camera.level||0];
+  if(!items?.length)return;
+  const c=Math.cos(camera.pitch),fx=Math.sin(camera.yaw)*c,fy=Math.sin(camera.pitch),fz=-Math.cos(camera.yaw)*c;
+  let best,score=.985;
+  for(const p of items){
+    const x=p.x-camera.x,y=p.y-camera.y,z=p.z-camera.z;
+    const d2=x*x+y*y+z*z;
+    if(d2>1.84*1.84||d2<.01)continue;
+    const facing=(fx*x+fy*y+fz*z)/Math.sqrt(d2);
+    if(facing>score&&room.canInspect(camera,p)){best=p;score=facing}
+  }
+  return best;
 }
 
 // A flight index disambiguates the stacked staircases at identical X/Z.

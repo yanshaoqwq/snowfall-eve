@@ -9,17 +9,37 @@ function rgb(hex) {
 }
 function tone(c,t){return rgb(c).map(v=>v*t)}
 const ice=0xc4d7eb, iron=0x233246, slate=0x3f4e62, white=0xffe1ab;
+// Opaque wall finishes stay in the solid material range [0, .5). These
+// fractions also survive the packed vertex format on touch devices.
+const wallFinish={cedar:.125,brick:.25,stone:.375};
 const colors=[0xff9651,0xff4454,0xffd27c,0x52e3a2,0x73bfff,0xffcf77,0xff5270];
+// The street generator and both room builders share this address-based plan.
+// It consumes no town RNG, so layout changes cannot move later addresses.
+function roomPlan(kind,id){
+  const variant=(id+Math.floor(id/4)+kind.charCodeAt(0))%3;
+  const side=id%2?1:-1;
+  // Return glazing is measured from the exterior bays after door selection.
+  const count={cafe:3,flowers:2,toys:2,bakery:variant===1?0:1,
+    gifts:variant===2?1:0,tea:variant===0?1:0}[kind]||0;
+  const spacing={books:3,tea:2,inn:3,gifts:4,toys:5,bakery:4}[kind]||0;
+  return {variant,side,count,spacing};
+}
+function solidBay(plan,i,entry){
+  return plan?.spacing&&Math.abs(i-entry)>1&&(i+plan.variant)%plan.spacing===0;
+}
+
+const boardRows=12;
 class World {
   static movingObjects(){
     return Object.assign(Object.create(World.prototype),{data:new Stream(),lights:new Stream()});
   }
-  constructor(style){
+  constructor(style,indexed=false){
     this.s=style;this.r=randomSource(style.seed);
     this.data=new Stream();this.lights=new Stream();this.flakes=new Stream();
+    if(indexed)this.data.indices=new Stream(Uint32Array);
     this.obstacles=[];
-    this.windows=[];this.buildings=[];this.entrances=[];
-    this.seats=[];
+    this.windows=[];this.buildings=[];this.entrances=[];this.shells=[];
+    this.seats=[];this.dials=[];this.chimneys=[];
     this.lamps=[];
     this.ground=surface(2048);
     const g=this.ground;
@@ -62,10 +82,25 @@ class World {
   vertex(p,n,c,u=0,v=0,mode=0){
     // Write directly into the interleaved buffer without per-vertex rest arrays.
     const i=this.data.reserve(12),a=this.data.data,color=rgb(c);
+    const indices=this.data.indices;
+    if(indices){
+      const j=indices.reserve(1);
+      indices.data[j]=i/12;
+    }
     a[i]=p[0];a[i+1]=p[1];a[i+2]=p[2];
     a[i+3]=n[0];a[i+4]=n[1];a[i+5]=n[2];
     a[i+6]=color[0];a[i+7]=color[1];a[i+8]=color[2];
     a[i+9]=u;a[i+10]=v;a[i+11]=mode;
+  }
+  // After emitting A B C, reuse A C for the second triangle A C D.
+  // Never share across faces, where normals, door tags or UVs can differ.
+  indexQuad(){
+    const indices=this.data.indices;
+    if(!indices)return false;
+    const end=this.data.n/12;
+    const i=indices.reserve(2);
+    indices.data[i]=end-3;indices.data[i+1]=end-1;
+    return true;
   }
   face(a,b,c,d,color,mode=0,normal){
     if(!normal){
@@ -77,7 +112,10 @@ class World {
     }
     this.vertex(a,normal,color,0,0,mode);this.vertex(b,normal,color,0,0,mode);this.vertex(c,normal,color,0,0,mode);
     if(d){
-      this.vertex(a,normal,color,0,0,mode);this.vertex(c,normal,color,0,0,mode);this.vertex(d,normal,color,0,0,mode);
+      if(!this.indexQuad()){
+        this.vertex(a,normal,color,0,0,mode);this.vertex(c,normal,color,0,0,mode);
+      }
+      this.vertex(d,normal,color,0,0,mode);
     }
   }
   box(x,y,z,w,h,d,c,mode=0){
@@ -88,18 +126,71 @@ class World {
     this.face(a1,e1,p1,q1,c,mode,[0,1,0]);
     if(b>.01) this.face(q,p,e,a,c,mode,[0,-1,0]);
   }
-  panel(x,y,z,width,height,index,side=0,brightness=1,leaf=0,strip=0) {
+  // Only the solid rectangular core can hide another block. Collision
+  // margins, awnings, pitched roofs and decorative panels do not qualify.
+  buildingShell(x,z,w,h,d,color,finish=0){
+    this.box(x,h/2,z,w,h,d,color,finish);
+    this.shells.push({x,y:h/2,z,w:w/2,h:h/2,d:d/2});
+  }
+  // A continuous mitred surround. Only the bevel, front and reveal are
+  // exposed, so four joined rails take half the faces of four closed boxes.
+  windowFrame(x,y,z,nx,nz,w,h,trim){
+    const loop=(margin,depth,sill)=>{
+      const u=w/2+margin,v=h/2+margin;
+      const p=(a,b,d)=>[x+nz*a+nx*d,y+b,z-nx*a+nz*d];
+      return [p(-u,-v,sill),p(u,-v,sill),p(u,v,depth),p(-u,v,depth)];
+    };
+    const foot=loop(.14,0,0),rim=loop(.108,.157,.235);
+    const lip=loop(.008,.157,.235),back=loop(.008,0,0);
+    for(let i=0;i<4;i++){
+      const j=(i+1)%4;
+      this.face(foot[i],foot[j],rim[j],rim[i],i===2?ice:trim);
+      this.face(rim[i],rim[j],lip[j],lip[i],trim);
+      this.face(lip[i],lip[j],back[j],back[i],i===0?ice:slate);
+    }
+  }
+  panel(x,y,z,width,height,index,side=0,brightness=1,leaf=0,strip=0,highRise=false) {
     const u=(index%4)*.25,v=Math.floor(index/4)*.25;
-    const mode=[0,1,2,3,14].includes(index)?3:2;
-    if(mode===3&&this.windows)this.windows.push({x,y,z,width:Math.abs(width),height,leaf,alongX:!!side,area:Math.abs(width*height)});
+    const glass=[0,1,2,3,14].includes(index);
+    // Reserve a fraction of the glass material range for a stable per-bay
+    // variation. It survives the packed vertex format without more attributes.
+    const seed=highRise?Math.sin(x*17.1+y*31.7+z*11.3)*24571:0;
+    const mode=!glass?2:highRise?3.0625+Math.floor((seed-Math.floor(seed))*256)/1024:3;
+    if(glass&&this.windows)this.windows.push({x,y,z,width:Math.abs(width),height,leaf,alongX:!!side,area:Math.abs(width*height)});
     const tint=[brightness,brightness,brightness];
     const dx=side?0:width,dz=-side*width;
     const corner=(a,b)=>{
       const t=leaf?(a+(leaf>0?1:0))*.5:a;
-      const row=index===13?(strip*85+3+79*b)/2048:.002+.246*b;
-      this.vertex([x+dx*(t-.5),y+height*(.5-b),z+dz*(t-.5)],[side,0,side?0:1],tint,u+.002+.246*t,v+row,mode);
+      const row=index===13?(strip+.04+.92*b)/boardRows*.25:.002+.246*b;
+      this.vertex([x+dx*(t-.5),y+height*(.5-b),z+dz*(t-.5)],[side,0,side?0:Math.sign(width)],tint,u+.002+.246*t,v+row,mode);
     };
-    corner(0,0);corner(0,1);corner(1,1);corner(0,0);corner(1,1);corner(1,0);
+    corner(0,0);corner(0,1);corner(1,1);
+    if(!this.indexQuad()){corner(0,0);corner(1,1)}
+    corner(1,0);
+  }
+  // Recessed tracery in front of the circular glass. Use the same eight
+  // lobes inside and out, with a different reveal for wood and for stone.
+  roseFrame(x,y,z,r,frame,edge,lead){
+    const p=(a,d,v)=>[x+r*d*Math.cos(a),y+r*d*Math.sin(a),z+r*v];
+    const section=[[.922,.006],[.922,.064,lead],[.945,.094,edge],
+      [1.01,.094,frame],[1.038,.065,edge],[1.038,-.085,frame]];
+    for(let i=0;i<48;i++){
+      const a=tau*i/48,b=tau*(i+1)/48;
+      for(let j=1;j<section.length;j++){
+        const [d,v]=section[j-1],[u,w,c]=section[j];
+        this.face(p(a,d,v),p(a,u,w),p(b,u,w),p(b,d,v),c);
+      }
+      const ray=(t,d)=>p(t,d,.041);
+      this.face(ray(a,.176),ray(a,.211),ray(b,.211),ray(b,.176),edge,0,[0,0,1]);
+      if(i%6)continue;
+      for(const side of [-1,1]){
+        const lobe=[[.193,0],[.57,.225],[.743,.238],[.916,.112],[.926,0]];
+        for(let k=1;k<lobe.length;k++){
+          const [d,v]=lobe[k-1],[u,w]=lobe[k];
+          this.rod(ray(a+side*v,d),ray(a+side*w,u),.016*r,lead,5);
+        }
+      }
+    }
   }
   rod(a,b,r,c,segments=6,end=r,mode=0){
     const dir=b.map((v,i)=>v-a[i]);
@@ -135,7 +226,9 @@ class World {
         row.push([p,normal.map(v=>v/length),c,0,0,c===ice?-2:0]);
       }
       if(last)for(let k=0;k<4;k++){
-        for(const item of [last[k],row[k],row[k+1],last[k],row[k+1],last[k+1]])this.vertex(...item);
+        this.vertex(...last[k]);this.vertex(...row[k]);this.vertex(...row[k+1]);
+        if(!this.indexQuad()){this.vertex(...last[k]);this.vertex(...row[k+1])}
+        this.vertex(...last[k+1]);
       }
       last=row;
     }
@@ -171,7 +264,9 @@ function snowBank(g,x,z,dx,dz,length){
       row.push([[a+sx,h,b+sz],normal,ice,0,0,-2]);
     }
     if(previous) for(let j=1;j<row.length;j++){
-      for(const point of [previous[j-1],row[j-1],row[j],previous[j-1],row[j],previous[j]])g.vertex(...point);
+      g.vertex(...previous[j-1]);g.vertex(...row[j-1]);g.vertex(...row[j]);
+      if(!g.indexQuad()){g.vertex(...previous[j-1]);g.vertex(...row[j])}
+      g.vertex(...previous[j]);
     }
     previous=row;
   }

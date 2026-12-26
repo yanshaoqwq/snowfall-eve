@@ -76,7 +76,41 @@ function winterJournal(views,storage){
   return {places,step,flush,collect,nearest,facing,ready,breakPath(){last=null;anchor=null},get path(){return path},
     get meters(){return Math.floor(meters)},get available(){return available&&!temporary.size},get total(){return places.filter(p=>p.photo).length}};
 }
-if(typeof module!=='undefined')module.exports=winterJournal;
+// A short route uses the same camera anchors as the street bookmarks. The
+// tree anchor is on the customer side of the fruit basket. The two shop
+// anchors are outside their doors, so the route never asks a visitor to walk
+// through a wall before a stop is counted.
+function winterRoute(views){
+  const anchor=(id,name,line,kind,landing,radius)=>{
+    const [x,z,yaw=0,pitch=0]=views[id]||[0,0,0,0];
+    return {id,name,line,kind,landing,x,z,yaw,pitch,radius};
+  };
+  return [
+    anchor('tree','平安树','在树下捡起一颗平安果。','pickup','customer',7.65),
+    anchor('bakery','面包摊小铺','看一眼檐下刚出炉的面包。','shop','door',2.8),
+    anchor('lounge','4号街角咖啡馆','在门外闻到咖啡和烘焙的香气。','shop','door',2.8),
+    anchor('glass','玻璃街 B 机位','回到玻璃街，找一扇亮着暖光的窗。','photo','view',9.5),
+  ];
+}
+
+// Copy the WebGL canvas before the browser presents the frame. Keeping this
+// operation separate lets the caller surface a useful retry when readback is
+// blocked or the temporary 2D canvas is unavailable.
+function captureCanvas(canvas,doc=globalThis.document){
+  const copy=doc.createElement('canvas');
+  const scale=Math.min(1,900/Math.max(canvas.width,canvas.height));
+  copy.width=Math.round(canvas.width*scale);copy.height=Math.round(canvas.height*scale);
+  const pen=copy.getContext('2d');
+  if(!pen)throw Error('2d canvas unavailable');
+  pen.drawImage(canvas,0,0,copy.width,copy.height);
+  return copy.toDataURL('image/jpeg',.86);
+}
+if(typeof module!=='undefined'){
+  module.exports=winterJournal;
+  module.exports.captureCanvas=captureCanvas;
+  module.exports.winterRoute=winterRoute;
+  module.exports.photoDirections=photoDirections;
+}
 
 // Build a reverse walking field only when a destination is chosen. The
 // street bounds already include the width of a pedestrian. Leave half
@@ -172,17 +206,23 @@ function winterAlbum(camera,canvas,views,pause,resume,flash){
   const el=id=>document.getElementById(id),dialog=el('album'),button=el('albumButton');
   const grid=el('albumPages'),hint=el('albumHint'),status=el('albumStatus'),guide=el('albumGuide');
   const shoot=el('albumShoot'),download=el('albumSave');
+  const routeButton=el('albumRouteStart'),routeStatus=el('albumRouteStatus');
   let storage;
   try{storage=localStorage}catch{}
   const book=winterJournal(views,storage),spots=book.places;
-  let selected,target,delay=0,retry=0,manual=false;
+  const stops=winterRoute(views);
+  let selected,target,delay=0,retry=0,manual=false,lastFailure;
+  let routeIndex=-1,routeStarted=false,routeComplete=false;
   let navigate,origin,route=[];
+  const activeStop=()=>routeStarted&&routeIndex<stops.length?stops[routeIndex]:null;
+  const activeTarget=()=>activeStop()||target;
   function directions(){
-    if(!navigate||!target||camera.inside)return [];
-    if(!origin||origin.target!==target||distance(origin)>.75||
+    const destination=activeTarget();
+    if(!navigate||!destination||camera.inside)return [];
+    if(!origin||origin.target!==destination||distance(origin)>.75||
         (route.length>1&&distance(route[0])<.45&&distance(origin)>.1)){
-      route=navigate(camera,target);
-      origin={x:camera.x,z:camera.z,target};
+      route=navigate(camera,destination);
+      origin={x:camera.x,z:camera.z,target:destination};
     }
     return route;
   }
@@ -199,6 +239,20 @@ function winterAlbum(camera,canvas,views,pause,resume,flash){
     pen.beginPath();
     for(const [x,z,line] of book.path)line?pen.lineTo(x,z):pen.moveTo(x,z);
     pen.stroke();pen.setLineDash([]);
+    if(routeIndex>=0){
+      pen.save();pen.setLineDash([2.2,2.2]);pen.lineWidth=2.1;pen.strokeStyle='#83d5d0';
+      pen.beginPath();pen.moveTo(stops[0].x,stops[0].z);
+      for(const stop of stops.slice(1))pen.lineTo(stop.x,stop.z);
+      pen.stroke();pen.setLineDash([]);
+      pen.font='bold 9px Georgia';
+      for(const [i,stop] of stops.entries()){
+        pen.beginPath();pen.arc(stop.x,stop.z,5.8,0,Math.PI*2);
+        pen.fillStyle=i<routeIndex?'#267568':i===routeIndex&&routeStarted?'#d27d3f':'#31536a';
+        pen.fill();pen.lineWidth=i===routeIndex&&routeStarted?2.3:1;pen.strokeStyle='#fff5d6';pen.stroke();
+        pen.fillStyle='#fff';pen.fillText(String(i+1),stop.x,stop.z+3.2);
+      }
+      pen.restore();
+    }
     const path=directions();
     if(path.length){
       pen.beginPath();pen.moveTo(camera.x,camera.z);
@@ -220,6 +274,10 @@ function winterAlbum(camera,canvas,views,pause,resume,flash){
   }
   function render(){
     el('albumTotal').textContent=count()+'　·　已走 '+book.meters+' 米';
+    routeStatus.textContent=routeStarted
+      ?'短线 '+(routeIndex+1)+' / '+stops.length+'　·　下一站 '+stops[routeIndex].name
+      :routeComplete?'短线已完成　·　四处都到过了':'平安树 · 面包摊小铺 · 4号街角咖啡馆 · 玻璃街 B 机位';
+    routeButton.textContent=routeStarted?'结束短线':'开始四站短线';
     grid.replaceChildren();
     for(const p of spots){
       const tile=document.createElement('button'),label=document.createElement('span');
@@ -242,23 +300,40 @@ function winterAlbum(camera,canvas,views,pause,resume,flash){
     if(dialog.open||!pause())return;
     book.flush();
     selected=book.nearest(camera)||target||spots.find(p=>!p.photo)||spots[0];
-    status.textContent=book.available?'照片与足迹仅保存在此浏览器。':'有内容未写入浏览器，请在离开前下载纪念册。';
+    status.textContent=lastFailure?.p===selected
+      ?lastFailure.message+' 可点击“'+(selected.photo?'用当前画面重拍':'拍下当前画面')+'”重试。'
+      :book.available?'照片与足迹仅保存在此浏览器。':'有内容未写入浏览器，请在离开前下载纪念册。';
     render();dialog.showModal();
   }
   function close(){if(dialog.open){dialog.close();resume()}}
+  function startRoute(){
+    routeIndex=0;routeStarted=true;routeComplete=false;target=null;origin=null;route=[];
+    flash('短线开始 · '+stops[0].name);close();
+  }
+  function stopRoute(){
+    routeStarted=false;origin=null;route=[];routeButton.textContent='开始四站短线';
+  }
+  function arriveRouteStop(){
+    const stop=activeStop();
+    if(!stop||camera.inside||distance(stop)>stop.radius)return;
+    const arrived=routeIndex++;
+    origin=null;route=[];
+    if(routeIndex>=stops.length){
+      routeStarted=false;routeComplete=true;
+      flash('四站短线完成 · 回到玻璃街 B 机位');
+    }else flash('已到达 '+stops[arrived].name+' · 下一站 '+stops[routeIndex].name);
+  }
   dialog.oncancel=e=>{e.preventDefault();close()};
   dialog.onpointerdown=e=>{if(e.target===dialog){e.preventDefault();close()}};
   el('albumClose').onclick=close;button.onclick=open;
-  guide.onclick=()=>{target=target===selected?null:selected;origin=null;close()};
+  routeButton.onclick=()=>routeStarted?stopRoute():startRoute();
+  guide.onclick=()=>{if(routeStarted)stopRoute();target=target===selected?null:selected;origin=null;close()};
   shoot.onclick=()=>{manual=true;close()};
   function capture(p){
     // Read WebGL immediately after the final snow pass, before the browser
     // discards the buffer. DOM overlays, chat and controls are never drawn.
-    const copy=document.createElement('canvas');
-    const scale=Math.min(1,900/Math.max(canvas.width,canvas.height));
-    copy.width=Math.round(canvas.width*scale);copy.height=Math.round(canvas.height*scale);
-    copy.getContext('2d').drawImage(canvas,0,0,copy.width,copy.height);
-    const saved=book.collect(p,copy.toDataURL('image/jpeg',.86));
+    const saved=book.collect(p,captureCanvas(canvas));
+    lastFailure=undefined;
     if(target===p)target=null;
     caption();
     flash(saved?(book.total===spots.length?'雪景已集齐 · 打开纪念册保存整册':p.name+' 已收录 · '+count()):'存储空间不足，请打开纪念册检查并下载');
@@ -266,16 +341,20 @@ function winterAlbum(camera,canvas,views,pause,resume,flash){
   function frame(dt,active){
     delay+=dt;if(delay>6){book.flush();delay=0}
     const p=book.nearest(camera);
+    arriveRouteStop();
     retry=Math.max(0,retry-dt);
     const auto=book.ready(camera,active&&p,dt);
     if(active&&p&&(manual||auto&&!retry)){
-      try{capture(p)}catch{flash('未能读取画面，请稍后重拍');retry=6}
+      try{capture(p)}catch{
+        lastFailure={p,message:'未能读取画面，请稍后重拍'};
+        flash(lastFailure.message);retry=6;
+      }
     }
     manual=false;
-    const dest=target||(p&&!p.photo?p:null);
+    const stop=activeStop(),dest=stop||target||(p&&!p.photo?p:null);
     hint.hidden=!active||!dest;
     if(hint.hidden)return;
-    const here=dest===p,path=here?[]:directions(),turnAt=path[0]||dest;
+    const here=stop?distance(stop)<=stop.radius:dest===p,path=here?[]:directions(),turnAt=path[0]||dest;
     const angle=(here?dest.yaw:Math.atan2(turnAt.x-camera.x,camera.z-turnAt.z))-camera.yaw;
     compass.hidden=here;
     if(!here)compass.style.transform='rotate('+angle.toFixed(3)+'rad)';
@@ -283,9 +362,12 @@ function winterAlbum(camera,canvas,views,pause,resume,flash){
     for(let i=1;i<path.length;i++)meters+=Math.hypot(path[i].x-path[i-1].x,path[i].z-path[i-1].z);
     let text=dest.name+' · '+(path.length?'':'直线 ')+Math.round(meters)+' m';
     if(here){
-      const turn=Math.sin(angle)>0?'向右转':'向左转';
-      const align=Math.cos(angle)<=.87?turn:camera.pitch<dest.pitch-.38?'抬头':camera.pitch>dest.pitch+.38?'低头':p.photo?'打开纪念册重拍':'停稳片刻自动留影';
-      text=dest.letter+'  '+dest.name+' · '+align;
+      if(stop)text=(routeIndex+1)+' / '+stops.length+'　'+dest.name+' · 已到达';
+      else{
+        const turn=Math.sin(angle)>0?'向右转':'向左转';
+        const align=Math.cos(angle)<=.87?turn:camera.pitch<dest.pitch-.38?'抬头':camera.pitch>dest.pitch+.38?'低头':p.photo?'打开纪念册重拍':'停稳片刻自动留影';
+        text=dest.letter+'  '+dest.name+' · '+align;
+      }
     }
     if(direction.textContent!==text)direction.textContent=text;
   }
@@ -317,6 +399,6 @@ function winterAlbum(camera,canvas,views,pause,resume,flash){
   };
   window.addEventListener('pagehide',book.flush);
   document.addEventListener('visibilitychange',()=>{if(document.hidden)book.flush()});
-  return {open,frame,drawMap,step:book.step,breakPath:book.breakPath,isOpen:()=>dialog.open,
+  return {open,frame,drawMap,step:book.step,breakPath:book.breakPath,isOpen:()=>dialog.open,startRoute,stopRoute,
     load(area,obstacles,walk){navigate=photoDirections(area,obstacles,walk);origin=null}};
 }

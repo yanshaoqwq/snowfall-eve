@@ -48,23 +48,52 @@ function streetShader(){
 // for the upper floors and spend the extra geometry on the shop fronts.
 function snowBlock(g,x,z,w,d,levels,shop,roof=false){
   const kind=shop?shopTypes[shop-4]:['gifts','inn','tea','toys'][g.buildings.length%4];
-  const venue=address(g,x,z,kind,w,d);
+  const venue=address(g,x,z,kind,w,d),plan=roomPlan(kind,venue.id);
   const h=3.7+3.11*levels;
-  const wall=[0x776b65,0x607389,0x71504b,0x425666,0x847e72][Math.floor(g.r()*5)];
+  const shade=Math.floor(g.r()*5);
   const awning=[0x396d62,0x984335,0x5b3a39,0x2c4a62][shop%4];
+  // Painted boards along the north walk and quay, warmer brick in the
+  // east lanes and large dressed stone blocks on the west side hotels.
+  const timbered=roof&&(z< -195||z>120||w<=13||x<0);
+  const finish=timbered?wallFinish.cedar:levels>=6&&x<0?wallFinish.stone:wallFinish.brick;
+  const wall=timbered?[0x8a6552,0x526e77,0x884c40,0x405e5e,0x92806a][shade]:
+    finish===wallFinish.brick?[0x835748,0x75635d,0x804640,0x634f4d,0x907264][shade]:
+    [0x776b65,0x607389,0x716761,0x425666,0x847e72][shade];
+  const frameMaterial=timbered?(shop?0x754331:0x4d413b):0x344657;
+  const stone=timbered?0x59636b:0x455667;
+  const brick=shop?[0x8a4e3c,0x6e4a3e,0x865543][(Math.abs(Math.round(x+z))+shop)%3]:0x526272;
+  const windowTrim=timbered?0xc08b61:0x71899b;
   g.block(x,z,w+.27,d+.28,h);
-  g.box(x,h/2,z,w,h,d,wall);
-  g.box(x,.28,z,w+.27,.56,d+.28,slate);
+  g.buildingShell(x,z,w,h,d,wall,finish);
+  g.box(x,.17,z,w+.27,.34,d+.28,slate);
   g.box(x,h,z,w+.46,.27,d+.49,iron);
+  // The full attic window, including its head and the sloping bargeboards,
+  // must fit under the ridge even on the narrow 9 m cedar houses.
+  const rise=Math.max(2.46,Math.min(5,w*.19));
   if(roof){
-    const peak=h+Math.min(5,w*.19);
+    const peak=h+rise;
     for(const side of [-1,1]){
       const a=x+side*(w*.5+.58),b=z+d*.5+.66,c=z-d*.5-.66;
-      g.face([a,h,b],[x,peak,b],[x,peak,c],[a,h,c],ice,0,[side*.37,.93,0]);
+      const slope=rise/(w*.5+.58),norm=Math.hypot(1,slope);
+      g.face([a,h,b],[x,peak,b],[x,peak,c],[a,h,c],ice,0,[side*slope/norm,1/norm,0]);
       g.box(a,h-.08,z,.19,.27,d+1.38,iron);
       const end=z+side*d*.5;
-      g.face([x-w*.5,h,end],[x+w*.5,h,end],[x,peak,end],null,wall,0,[0,0,side]);
+      g.face([x-w*.5-.58,h,end],[x+w*.5+.58,h,end],[x,peak,end],null,wall,finish,[0,0,side]);
       g.panel(x,h+1.07,end+side*.04,1.18,1.16,1,0,.73);
+      g.windowFrame(x,h+1.07,end,0,side,1.18,1.16,frameMaterial);
+      const out=end+side*.093;
+      g.box(x,h+.18,out,w+.25,.15,.19,frameMaterial);
+      g.box(x,h+.275,out+side*.03,w+.3,.06,.25,ice);
+      // A short king post lands on the lintel instead of crossing the glass.
+      g.box(x,h+(rise+1.65)*.5,out,.156,rise-1.91,.185,frameMaterial);
+      for(const edge of [-1,1]){
+        const u=w*.5+.58-.32/slope;
+        g.rod([x+edge*u,h+.18,out],[x,peak-.14,out],.079,frameMaterial,5);
+        if(timbered&&w>12){
+          const span=w*.227,top=rise-slope*span-.14;
+          g.box(x+edge*span,h+(top+.2)*.5,out,.125,top-.2,.18,frameMaterial);
+        }
+      }
       if(shop!==0){
         for(let j=0;j<28;j++){
           const t=j/28;
@@ -74,6 +103,10 @@ function snowBlock(g,x,z,w,d,levels,shop,roof=false){
     }
     g.box(x+w*.19,peak-1,z-d*.22,.86,3.52,1.06,0x67483d);
     g.box(x+w*.19,peak+.82,z-d*.22,1.05,.19,1.28,ice);
+    if((venue.id+1)%3===0||w===9){
+      g.box(x+w*.19,peak+.941,z-d*.22,.56,.077,.7,iron);
+      g.chimneys.push([x+w*.19,peak+.98,z-d*.22]);
+    }
   }else{
     g.box(x,h+.225,z,w+.49,.22,d+.54,ice);
     g.box(x-w*.22,h+1.29,z+d*.14,w*.21,2.13,d*.34,slate);
@@ -84,7 +117,7 @@ function snowBlock(g,x,z,w,d,levels,shop,roof=false){
     }
     for(let j=1;j<=levels;j++){
       const y=j*3.11+.62;
-      g.box(x,y,z,w+.28,.23,d+.3,slate);
+      g.box(x,y,z,w+.28,.23,d+.3,brick);
       g.box(x,y+.15,z,w+.32,.09,d+.36,ice);
     }
   }
@@ -94,7 +127,7 @@ function snowBlock(g,x,z,w,d,levels,shop,roof=false){
     const at=(u,y,o)=>[x+(side?side*(depth+o):u),y,z+(side?-side*u:dir*(depth+o))];
     const box=(u,y,o,W,H,D,c,m=0)=>g.box(...at(u,y,o),side?D:W,H,side?W:D,c,m);
     // A negative span flips lettering on north-facing panels.
-    const panel=(u,y,o,W,H,i,b,strip=0)=>g.panel(...at(u,y,o),face===2?-W:W,H,i,side,b,0,strip);
+    const panel=(u,y,o,W,H,i,b,strip=0)=>g.panel(...at(u,y,o),face===2?-W:W,H,i,side,b,0,strip,levels>=5&&y>4);
     // Only the six street-facing cedar fronts along the road to the quay.
     const cedar=roof&&w===9&&z>120;
     const cottage=cedar&&side===-Math.sign(x);
@@ -115,8 +148,16 @@ function snowBlock(g,x,z,w,d,levels,shop,roof=false){
     }
     const cols=Math.max(3,Math.round(length/3.64)),bay=length/cols;
     const entry=Math.floor(cols/2),center=bay*(entry+.5)-length/2;
+    if(roof&&!cottage)for(let j=0;j<levels;j++)
+      box(0,3.91+j*3.11,.115,length,.095,.18,frameMaterial);
+    if(!cottage)for(const edge of [-1,1]){
+      if(timbered)box(edge*(length/2-.11),h*.5,.13,.2,h-.78,.2,frameMaterial);
+      else for(let j=0;j<levels;j++)
+        box(edge*(length/2-.11),4.74+j*3.11,.13,.24,1.76,.2,stone);
+    }
     const [dx,,dz]=at(center,0,.44);
     const door=timberDoor(g,venue,dx,dz,side,side?0:dir,.397,1.42,1.65,2.82);
+    if(shop||cedar)delete door.signboard;
     const drawLeaves=door.draw;
     // Keep the seeded lighting order independent of the selected entrance.
     const narrow=(face+venue.id)%3===1;
@@ -125,8 +166,18 @@ function snowBlock(g,x,z,w,d,levels,shop,roof=false){
       for(let j=0;j<levels;j++){
         const bright=g.r(),lum=.62+.38*g.r();
         const width=bay*(narrow?.43:levels>=5?.85:.57);
-        panel(u,5.33+j*3.11,.048,width,levels>=5?2.33:1.74,
+        const panelHeight=levels>=5?2.33:1.74;
+        panel(u,5.33+j*3.11,.048,width,panelHeight,
           bright<.43?0:bright<.69?14:bright<.84?2:1,lum);
+        if(!cottage){
+          const wy=5.33+j*3.11;
+          g.windowFrame(...at(u,wy,0),side,side?0:dir,width,panelHeight,windowTrim);
+          if(timbered&&((i*3+j+face+Math.abs(Math.round(x+z)))%4===0)){
+            // A few timber window boxes give the low houses a lived-in scale.
+            box(u,wy-panelHeight*.5-.24,.19,width*.72,.18,.35,timber);
+            box(u,wy-panelHeight*.5-.14,.23,width*.79,.07,.42,ice);
+          }
+        }
         if(cottage){
           for(const edge of [-1,1]){
             box(u+edge*(width/2+.14),5.33,.082,.28,1.81,.14,timber);
@@ -142,6 +193,14 @@ function snowBlock(g,x,z,w,d,levels,shop,roof=false){
       drawLeaves(active);
       const display=active&&shop!==0;
       const service=!cottage&&!active&&!rear&&(side||dir)<0;
+      // Display glazing starts at .415 m. Step the stone down below it
+      // and leave the same clearance on both sides of off-centre doors.
+      const top=display?.395:rear?.748:.835;
+      const pieces=active?[[-length/2,center-1.06],[center+1.06,length/2]]:[[-length/2,length/2]];
+      for(const [a,b] of pieces){
+        box((a+b)/2,(top-.07)/2,.115,b-a,top-.07,.24,stone,wallFinish.stone);
+        box((a+b)/2,top-.035,.16,b-a,.07,.31,ice);
+      }
       if(cottage){
         // All six doors face the quay. Point down the pavement in world
         // +Z on both sides of the road, even though the signs face opposite ways.
@@ -168,9 +227,13 @@ function snowBlock(g,x,z,w,d,levels,shop,roof=false){
       for(let i=0;i<cols;i++){
         const u=bay*(i+.5)-length/2;
         if(active&&i===entry)continue;
-        if(service&&i%3===1)continue;
-        const width=bay*(display?.91:service?.38:rear?.73:.59);
-        const height=display?2.61:service?1.02:rear?1.82:1.56;
+        if(service&&i%3===1||active&&solidBay(plan,i,entry))continue;
+        const shopWidth={flowers:.91,bakery:.81,books:.69,cafe:.9}[kind];
+        const accent=active&&Math.abs(i-entry)>1&&(i+plan.variant)%2;
+        const width=bay*(display?shopWidth-(accent?.12:0):service?.38:rear?.73:
+          active&&kind==='tea'?.43:active&&kind==='toys'?.76:.59);
+        const height=display?(accent?2.18:2.61):service?1.02:rear?1.82:
+          active&&kind==='tea'?1.32:1.56;
         const y=service?2.12:1.72;
         const pane=cottage?[(shop?3:14),1,14,(shop?14:2)][i]:
           display?(i%2===0?3:14):service?0:(i+face)%3?1:14;
@@ -195,8 +258,9 @@ function snowBlock(g,x,z,w,d,levels,shop,roof=false){
           }
         }
         if(display){
-          box(u,1.77,.069,.063,2.7,.091,iron);
-          box(u,2.5,.069,bay,.066,.093,iron);
+          box(u,y,.069,.063,height+.035,.091,iron);
+          box(u,y+height*.29,.069,width+.058,.066,.093,iron);
+          if(accent)box(u,y-height*.5-.064,.127,width+.19,.123,.32,ice);
         }else{
           box(u,y-height/2-.07,.085,width+.21,.16,.24,slate);
           box(u,y-height/2+.027,.115,width+.24,.058,.28,ice);
@@ -232,7 +296,7 @@ function snowBlock(g,x,z,w,d,levels,shop,roof=false){
         for(const edge of [-1,1]){
           const e=length/2-.191;
           box(edge*e,h*.5,.101,.27,h,.187,frame);
-          g.rod(at(0,h+1.765,.676),at(edge*(e+.78),h-.015,.676),.097,frame,6);
+          g.rod(at(0,h+rise,.676),at(edge*(e+.78),h-.015,.676),.097,frame,6);
         }
       }
       box(center,2.93,.43,2.34,.13,.93,iron);
@@ -532,8 +596,15 @@ function outskirts(g){
       if(across&&sign>0&&Math.abs(u)<61)continue;
       if(Math.abs(u)<11||Math.abs(Math.abs(u)-axis)<13)continue;
       const h=7+g.r()*18;
-      box(u,h*.5,near+7,17,h,14,slate);
+      box(u,h*.5,near+7,17,h,14,slate,wallFinish.stone);
       box(u,h+.11,near+7,17.56,.28,14.61,ice);
+      // Set the bands in the masonry between the rows of lit windows.
+      for(let f=0;f<Math.floor(h/3.14);f++)
+        box(u,3.14+f*3.14,near-.084,17.2,.095,.19,f%2?0x536b80:0x445a70);
+      for(const edge of [-1,1])
+        box(u+edge*8.18,h*.5,near-.09,.2,h-.62,.2,0x34495f);
+      box(u,.55,near-.11,17.38,.72,.25,0x536878);
+      box(u,.93,near-.14,17.52,.08,.31,ice);
       for(let i=-2;i<=2;i++){
         for(let f=0;f<(h-2.3)/3.14;f++){
           g.panel(...at(u+i*3.23,1.9+3.14*f,near-.061),2.18,1.71,g.r()<.55?1:0,across?0:-sign,.77);
@@ -742,7 +813,6 @@ function quayRail(g){
         g.rod([u+s*.98,.578,192.1],[u+s*1.92,.953,192.1],.019,slate,4);
         g.rod([u+s*.98,.953,192.1],[u+s*1.92,.578,192.1],.019,slate,4);
       }
-      g.drift(u+.47,1.067,192.1,.528,.032,.062,ice,7);
     }
     if(![14,38].includes(Math.abs(u)))continue;
     // Lifebuoy with four reflective bands, mounting hooks and grab line.
@@ -756,6 +826,157 @@ function quayRail(g){
     }
   }
 }
+// The loading fronts face either across the channel (±X) or back towards
+// the promenade (−Z). Keep the joinery in metres along each wall.
+function quayGable(g,x,z,nx,half,h,rise,paint,vertical){
+  const normal=[nx,0,nx?0:-1];
+  const at=(u,y,d)=>[x+(nx?nx*d:u),y,z+(nx?u:-d)];
+  const trim=(u,y,d,w,t,b,c)=>g.box(...at(u,y,d),nx?b:w,t,nx?w:b,c);
+  // Thin boards and glazing bars are backed by the wall or glass.
+  // Reserve solid profiles for parts that project beyond their edges.
+  const facing=(u,y,d,w,t,c)=>{
+    const l=u-w/2,r=u+w/2,b=y-t/2,a=y+t/2;
+    g.face(at(l,b,d),at(r,b,d),at(r,a,d),at(l,a,d),c,0,normal);
+  };
+  const rng=randomSource(Math.round((x+60)*97+z*331));
+  const beam=vertical?0x59332c:0x493033;
+  // One face per board. The darker shell shows in the rebates. Cut the
+  // boards to the roof pitch so the grain continues past the tie beam.
+  g.face(at(-half,h,0),at(half,h,0),at(0,h+rise,0),null,beam,0,normal);
+  const board=(a,b,c,d)=>g.face(a,b,c,d,tone(paint,.87+.24*rng()),0,normal);
+  const base=nx?1.14:1.29;
+  if(vertical){
+    const step=half/12;
+    const top=u=>h+rise*(1-Math.abs(u)/half);
+    for(let i=-12;i<12;i++){
+      const l=i*step+.012,r=(i+1)*step-.012;
+      board(at(l,base,.039),at(r,base,.039),at(r,top(r),.039),at(l,top(l),.039));
+    }
+  }else{
+    const rows=Math.round((h-base)/.32);
+    for(let i=-rows;i<9;i++){
+      const step=i<0?(h-base)/rows:rise/9,y=h+i*step;
+      const a=half*(1-Math.max(i,0)/9),b=half*(1-Math.max(i+1,0)/9);
+      board(at(-a,y,.047),at(a,y,.047),at(b,y+step-.024,.023),i===8?null:at(-b,y+step-.024,.023));
+    }
+  }
+  // A low, salt-darkened stone course either side of the loading door.
+  const gap=nx?1.12:1.39;
+  for(const s of [-1,1]){
+    const span=half-gap;
+    facing(s*(gap+span/2),base+.2,.137,span,.4,slate);
+    for(let i=0;i<4;i++){
+      const u=s*(gap+span*(i+.5)/4);
+      const block=(a,y)=>at(u+a*(span/8-.019),base+y,.16);
+      g.face(block(-1,.02),block(1,.02),block(1,.388),block(-1,.388),
+        tone(0x92827a,.79+.29*rng()),0,normal);
+    }
+    // Close the light leak between the sloping roof and the end boards.
+    g.face(at(0,h+rise-.08,.019),at(s*half,h-.09,.019),at(s*half,h+.23,.019),
+      at(0,h+rise+.1,.019),beam,0,normal);
+    // The exposed diagonal struts meet the tie beam under the eaves.
+    g.rod(at(s*(half-.94),h-.04,.125),at(s*1.09,h+rise*(1-1.09/half)-.1,.125),.109,beam,4);
+  }
+  return {trim,facing};
+}
+
+// Only the two end warehouses expose their long brick elevation to the
+// promenade. The other bays stand less than half a metre apart.
+function quayBrickWall(g,x,z,h,side){
+  const rng=randomSource(side<0?491:631);
+  const box=(u,y,d,w,t,b,c,m)=>g.box(x+u,y,z-d,w,t,b,c,m);
+  const pt=(u,y,d)=>[x+u,y,z-d];
+  const normal=[0,0,-1],cap=0xc89a76,lintel=0x87483a;
+  const tile=(l,r,y,t,d,color,mode=0)=>g.face(pt(l,y,d),pt(r,y,d),pt(r,t,d),pt(l,t,d),color,mode,normal);
+  // Running bond with a recessed mortar bed. The plinth has much larger
+  // blocks and a slightly proud coping to catch the snow.
+  function courses(base,rows,width,height,d,color){
+    for(let row=0;row<rows;row++){
+      const y=base+row*height;
+      for(let i=-6.4-(row%2)*width/2;i<6.39;i+=width){
+        const l=Math.max(-6.4,i)+.012,r=Math.min(6.4,i+width)-.012;
+        tile(l,r,y,y+height-.021,d,tone(color,.83+.31*rng()));
+      }
+    }
+  }
+  box(0,1.53,.048,12.8,.82,.15,slate);
+  courses(1.17,2,1.28,.39,.141,0x938989);
+  courses(1.95,24,.64,.25,.032,side<0?0xaf5b43:0x995648);
+  for(const y of [4.42,h-.23]){
+    box(0,y,.094,12.99,.23,.29,lintel);
+    box(0,y+.138,.133,13.07,.078,.32,cap);
+  }
+  box(0,h+.006,.168,13.28,.161,.4,iron);
+  box(0,h+.12,.193,13.39,.108,.441,ice);
+  for(let i=-2;i<=2;i++){
+    const u=i*3.105;
+    box(u,(h+1.12)/2,.081,.355,h-1.1,.27,lintel);
+    for(const y of [1.55,4.41,h-.27])box(u,y,.144,.47,y<2?.81:.24,.286,y<2?slate:cap);
+  }
+  for(let i=0;i<4;i++){
+    const u=(i-1.5)*3.105;
+    const door=i===(side<0?1:2);
+    if(!door){
+      box(u,1.94,.146,2.84,.092,.187,cap);
+      box(u,2.011,.166,2.79,.064,.21,ice);
+    }
+    for(const upper of [false,true]){
+      if(!upper&&door)continue;
+      const bottom=upper?5.07:2.37,top=upper?6.68:3.89;
+      const y=(bottom+top)/2;
+      const lit=(i+(upper?1:0)+(side<0?0:1))%3===0;
+      // Inset iron casements. Opaque panes across the water don't take
+      // over the planar reflection used by walkable shop windows.
+      tile(u-.825,u+.825,bottom-.06,top+.06,.108,iron);
+      for(let k=-1;k<=1;k++){
+        for(let j=0;j<2;j++){
+          const glow=lit?(j?0xe7ac6a:0xab623d):j?0x425366:0x2a394c;
+          const center=u+k*.488;
+          tile(center-.216,center+.216,(j?y:bottom)+.032,(j?top:y)-.032,.126,tone(glow,.84+.15*rng()),1);
+        }
+      }
+      for(const s of [-1,1])box(u+s*.824,y,.128,.159,top-bottom+.08,.205,lintel);
+      box(u,bottom-.107,.151,1.98,.188,.32,cap);
+      box(u,bottom+.015,.196,1.99,.068,.339,ice);
+      if(upper){
+        const curve=(k,r,d)=>pt(u+Math.cos(k*Math.PI/11)*r,top+Math.sin(k*Math.PI/11)*r,d);
+        for(let k=0;k<11;k++){
+          const radius=k===5?1.06:.965;
+          g.face(curve(k,.76,.118),curve(k+1,.76,.118),pt(u,top,.118),null,
+            lit?0xb87346:0x34475c,1,normal);
+          g.face(curve(k,.76,.23),curve(k+1,.76,.23),curve(k+1,radius,.23),curve(k,radius,.23),
+            k===5?cap:k%2?0xa55741:0xbd7050,0,normal);
+          g.face(curve(k,.76,.23),curve(k+1,.76,.23),curve(k+1,.76,.087),curve(k,.76,.087),iron);
+          g.face(curve(k,radius,.23),curve(k+1,radius,.23),curve(k+1,radius,.02),curve(k,radius,.02),lintel);
+        }
+        for(let k=1;k<6;k++){
+          const a=11*k/6;
+          g.face(pt(u-.029,top,.143),curve(a+.131,.762,.143),curve(a-.131,.762,.143),pt(u+.029,top,.143),iron,0,normal);
+        }
+        box(u,top,.143,1.54,.076,.062,iron);
+      }else box(u,top+.13,.124,1.96,.245,.256,cap);
+    }
+    if(!door)continue;
+    const wood=side<0?0x336263:0x764032;
+    box(u,2.655,.098,2.48,2.99,.205,iron);
+    for(let j=0;j<12;j++){
+      const center=u+(j-5.5)*.18;
+      tile(center-.083,center+.083,1.204,4.084,.246,tone(wood,.86+.27*rng()));
+    }
+    for(const s of [-1,1]){
+      box(u+s*1.17,2.64,.234,.18,2.97,.315,cap);
+      for(const y of [1.51,3.74])box(u+s*.55,y,.29,1.09,.126,.1,wood);
+      g.rod(pt(u+s*.12,1.52,.289),pt(u+s*1.03,3.74,.289),.08,wood,4);
+      box(u+s*.131,2.45,.332,.046,.347,.073,0xe4b678);
+      g.rod(pt(u+s*1.16,3.66,.28),pt(u+s*1.16,4.14,.75),.061,iron,5);
+    }
+    box(u,4.14,.427,3.01,.185,.853,iron);
+    box(u,4.29,.446,3.08,.134,.894,ice);
+    box(u,4.01,.564,1.32,.066,.186,white,1);
+    g.glow(x+u,3.89,z-.69,0xff974f,3.21,.31);
+  }
+}
+
 function harbour(g){
   const {treeX,treeZ,pierZ,west,east,wharfZ}=harbourLayout;
   g.face([-54,.035,193],[54,.035,193],[54,.035,236],[-54,.035,236],0x172943,-4,[0,1,0]);
@@ -774,16 +995,24 @@ function harbour(g){
     for(let j=0;j<4;j++){
       const px=bank+side*7.65,pz=204+j*8.45,h=7.53+.51*Math.cos(j*4.8),w=4.02;
       const wall=px-side*6.4,face=wall-side*.1,roof=h+2.84;
-      g.box(px,(h+1)/2,pz,12.8,h-1,2*w,j%2?0x80362a:0x984e3d);
-      g.face([wall,h,pz-w],[wall,roof,pz],[wall,h,pz+w],null,0x923a2c,0,[-side,0,0]);
+      const paint=[0x9e4936,0x854037,0x995239,0x733835][side<0?j:3-j];
+      g.box(px,(h+1)/2,pz,12.8,h-1,2*w,tone(paint,.61));
+      const {trim,facing}=quayGable(g,wall,pz,-side,w,h,roof-h,paint,j%2===0);
+      if(!j)quayBrickWall(g,px,pz-w,h,side);
       for(const dir of [-1,1]){
         const edge=pz+dir*(w+.18);
         g.face([face,roof+.18,pz],[face,h+.16,edge],[px+side*6.7,h+.16,edge],[px+side*6.7,roof+.18,pz],ice,0,[0,.82,dir*.56]);
         g.rod([face,roof,pz],[face,h,edge],.133,0x4a2620,5);
-        g.box(face,4.08,pz+dir*3.69,.42,6.18,.38,0x592724);
+        trim(dir*3.69,(h+1.15)/2,.1,.38,h-1.11,.42,0x592724);
+        for(const y of [1.74,4.52,h-.15])trim(dir*3.69,y,.145,.48,.22,.427,0xb38563);
         for(let i=0;i<22;i++)g.point(face-side*.17,roof-.14-i*.126,pz+dir*i*.19,0xffab44,.067,1.18);
       }
-      for(const y of [1.76,4.52,h-.11])g.box(face,y,pz,.32,.17,8.12,0xb67048);
+      for(const y of [4.52,h-.11])trim(0,y,.1,8.12,.17,.32,0xb67048);
+      for(const dir of [-1,1]){
+        trim(dir*2.56,1.76,.1,3,.17,.32,0xb67048);
+        trim(dir*2.56,4.655,.218,2.91,.099,.275,ice);
+        trim(dir*2.597,1.891,.186,2.84,.096,.21,ice);
+      }
       // Recessed round vents with brick voussoirs and a timber king post.
       const vent=(a,r)=>[face-side*.09,h+1.06+Math.sin(a)*r,pz+Math.cos(a)*r];
       for(let i=0;i<18;i++){
@@ -793,12 +1022,24 @@ function harbour(g){
       }
       for(let i=-1;i<=1;i++)g.box(face-side*.145,h+1.06+i*.24,pz,.07,.052,i?.88:1.05,iron);
       g.box(face,h+2.21,pz,.38,.93,.28,0x57292b);
+      // A short hoist projects from the working lofts. The pulley and
+      // brace are visible in profile from the railing.
+      if(j%2){
+        trim(0,h-.11,.75,.24,.242,1.68,0x49312d);
+        trim(0,h+.044,.78,.263,.083,1.64,ice);
+        g.rod([wall-side*.22,h-.91,pz],[wall-side*1.08,h-.19,pz],.073,iron,5);
+        const tip=wall-side*1.354;
+        g.rod([tip,h-.267,pz-.102],[tip,h-.267,pz+.102],.166,0xad7d54,8);
+        for(const dir of [-1,1])g.rod([tip,h-.267,pz+dir*.102],[tip,h-.267,pz+dir*.141],.166,iron,8,0);
+        g.rod([tip-side*.15,h-.267,pz],[tip-side*.15,h-1.29,pz],.027,iron,4);
+        g.box(tip-side*.15,h-1.29,pz,.137,.207,.113,0xb69265);
+      }
       for(let k=-1;k<=1;k++)for(const y of [3.28,5.97]){
         const z=pz+k*2.36;
         if(!k&&y<4){
           // Double sliding doors behind a proud stone surround and track.
           g.box(face-side*.033,2.78,z,.08,3.19,2.12,0x251c24);
-          for(let n=0;n<10;n++)g.box(face-side*.112,2.725,z+(n-4.5)*.192,.089,3.03,.18,n%2?0x694033:0x58312a);
+          for(let n=0;n<10;n++)facing((n-4.5)*.192,2.725,.233,.18,3.03,n%2?0x694033:0x58312a);
           for(const s of [-1,1]){
             g.box(face-side*.16,2.76,z+s*1.055,.47,3.23,.187,0xb37458);
             g.rod([face-side*.182,1.28,z+s*.08],[face-side*.182,4.19,z+s*.91],.065,0x2f2430,4);
@@ -809,11 +1050,22 @@ function harbour(g){
           g.box(face-side*.4,4.264,z,.059,.048,1.75,white,1);
           continue;
         }
-        const shuttered=(j+side+k+(y>4?2:0))%4===0;
-        g.panel(face-side*.06,y,z,1.43,1.82,shuttered?0:j%2?2:1,-side,shuttered?.57:1.09);
-        g.box(face-side*.12,y-.99,z,.31,.16,1.68,ice);
-        g.box(face-side*.11,y,z,.1,1.8,.073,iron);
-        g.box(face-side*.12,y+.32,z,.11,.068,1.44,iron);
+        const shuttered=(j+side+k+(y>4?2:0))%4===0||(!k&&j===1);
+        const warm=j%2===0||y<4;
+        // The frame sits behind the glass. A separate head and sill
+        // project far enough to read in the oblique view down the channel.
+        facing(k*2.36,y,.118,1.66,2.02,0x432829);
+        trim(k*2.36,y+.993,.166,1.83,.155,.283,j%2?0xc4946d:0x98533b);
+        trim(k*2.36,y-1.009,.174,1.81,.185,.331,0x80655c);
+        trim(k*2.36,y-.881,.229,1.82,.091,.339,ice);
+        g.panel(face-side*.06,y,z,1.43,1.82,shuttered?0:warm?1:2,-side,shuttered?.64:warm?.96:.78);
+        facing(k*2.36,y,.191,.073,1.8,iron);
+        facing(k*2.36,y+.32,.21,1.44,.068,iron);
+        if(shuttered){
+          const u=k*2.36+(k||side)*.405;
+          trim(u,y,.29,.644,1.63,.091,j%2?0x366060:0x804236);
+          for(const t of [-.59,.59])facing(u,y+t,.357,.642,.081,0x292832);
+        }
       }
       g.glow(face-side*.5,4,pz,0xff642a,7.6,.37);
       g.box(bank-side*.19,.67,pz,.26,.24,8.48,0x473032);
@@ -920,33 +1172,58 @@ function harbour(g){
     g.box(x,1.52,236.83,8.92,.18,.36,0xac5a36);
     for(let j=0;j<26;j++)g.point(x+j*.33-4.14,1.43,236.57,0xff8b33,.092,.87);
     g.glow(x,3.2,235.6,0xff5126,10,.36);
-    g.box(x,h/2,z,9,h,10,i%2?0x713738:0x8c4d3b);
-    g.face([x-4.5,h,z-5],[x+4.5,h,z-5],[x,h+2.65,z-5],null,0x73372e);
+    const paint=[0x994a36,0x78403c,0x865139,0x774539][(i+5)%4];
+    g.box(x,h/2,z,9,h,10,tone(paint,.63));
+    const {trim,facing}=quayGable(g,x,z-5,0,4.5,h,2.65,paint,i%3!==0);
     for(const side of [-1,1]){
       const u=x+side*4.88;
       g.face([x,h+2.76,z-5.4],[u,h,z-5.4],[u,h,z+5.4],[x,h+2.76,z+5.4],ice,0,[side*.49,.88,0]);
+      g.rod([x,h+2.65,z-5.27],[u,h-.1,z-5.27],.135,0x57312a,5);
+      trim(side*4.23,(h+1.28)/2,.094,.28,h-1.23,.31,0x532a29);
+      trim(side*2.94,1.772,.127,3.04,.129,.31,0xab7e61);
       for(let k=0;k<18;k++)g.point(x+side*k*.27,h+2.66-k*.153,z-5.48,0xffb75b,.069,.93);
     }
     // A timber loading bay instead of three identical glowing panes.
     const closed=i%3===0;
     g.box(x,h-.16,z-5.12,8.92,.209,.269,0x582b24);
+    trim(0,h+2.13,.091,.19,.916,.242,0x512c28);
     g.box(x,h+1.09,z-5.11,1.41,1.22,.239,0x4f2824);
     g.panel(x,h+1.09,z-5.24,1.14,.961,closed?0:2,0,.85);
-    g.box(x,h+1.09,z-5.29,.091,1.07,.109,iron);
+    facing(0,h+1.09,.287,.091,1.07,iron);
     g.box(x,2.99,z-5.05,2.76,3.29,.159,0x271f27);
     for(const s of [-1,1]){
       const u=x+s*2.56;
       g.box(x+s*.655,2.965,z-5.174,1.262,3.06,.127,closed?0x3e4347:0x704439);
       g.rod([x+s*.125,1.59,z-5.26],[x+s*1.245,4.365,z-5.26],.077,0xb07950,4);
-      g.panel(u,3.19,z-5.06,1.58,2.18,closed&&s<0?0:1,0,closed?.83:1.09);
-      g.box(u,3.19,z-5.12,.082,2.16,.109,iron);
-      g.box(u,3.59,z-5.13,1.58,.085,.123,iron);
+      for(const dir of [-1,1])facing(s*2.56+dir*.842,3.19,.092,.112,2.23,0x462c2c);
+      trim(s*2.56,4.346,.121,1.97,.153,.316,0xbf8761);
+      g.panel(u,3.19,z-5.06,1.58,2.18,closed&&s<0?0:1,0,closed?.79:.97);
+      facing(s*2.56,3.19,.103,.082,2.16,iron);
+      facing(s*2.56,3.59,.124,1.58,.085,iron);
       g.box(u,2.065,z-5.16,1.81,.099,.313,ice);
     }
     g.box(x,4.55,z-5.232,3.25,.172,.5,iron);
     g.box(x,4.69,z-5.28,3.34,.109,.58,ice);
     g.point(x,4.377,z-5.49,0xffaf63,.215,1.13);
     g.glow(x,3.7,z-5.51,0xff7742,6.4,.26);
+    // A single loading bay with iron pulls, boarded shutters and a deep
+    // snow-covered lintel. Vary the roof silhouette behind the tree.
+    const stain=[0x883b32,0x255052,0x6c4437][(i+5)%3];
+    for(const s of [-1,1]){
+      trim(s*.142,2.94,.292,.055,.44,.072,iron);
+      for(const edge of [-1,1]){
+        const u=s*2.56+edge*1.109;
+        trim(u,3.19,.132,.384,2.06,.111,stain);
+        for(const y of [2.57,3.81])trim(u,y,.214,.438,.082,.07,iron);
+      }
+    }
+    if(!closed){
+      const chimney=x+(i%2?2.49:-2.49);
+      g.box(chimney,h+1.53,z-1.18,.56,2.14,.71,0x573533,wallFinish.brick);
+      g.box(chimney,h+2.59,z-1.18,.72,.163,.85,iron);
+      g.box(chimney,h+2.71,z-1.18,.76,.115,.89,ice);
+      if(i%2)g.chimneys.push([chimney,h+2.768,z-1.18]);
+    }
   }
   for(let j=-17;j<=17;j++)g.point(j*3,1.11,234.38,0xffb469,.1,.98);
 }

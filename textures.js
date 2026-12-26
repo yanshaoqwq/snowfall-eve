@@ -11,10 +11,9 @@ function surface(size){
 }
 
 function noiseTexture(){
-  const rng=randomSource(4481), g=surface(512);
-  const image=g.createImageData(512,512);
+  const rng=randomSource(4481), image=new ImageData(512,512);
   for(let i=0;i<image.data.length;i+=4){
-    image.data[i]=rng()*255; image.data[i+3]=255;
+    image.data[i]=rng()*255;
   }
   // Periodic noise at two scales, plus a fine independent channel.
   for(const [ch,size] of [[1,16],[2,64]]){
@@ -28,8 +27,21 @@ function noiseTexture(){
       image.data[4*i+ch]=mix(row(b),row(b+1),y-b)*255;
     }
   }
-  g.putImageData(image,0,0);
-  return g.canvas;
+  // Alpha holds a seamless running bond. The upper bevel catches light
+  // and the joint under each course stays in shadow. Keep RGB independent
+  // by uploading the ImageData directly, without canvas premultiplication.
+  const tones=Float32Array.from({length:8*16},()=>rng()*42-21);
+  for(let y=0;y<512;y++){
+    const row=y>>5,v=y%32;
+    for(let x=0;x<512;x++){
+      const u=(x+(row%2)*32)%512,i=(y*512+x)*4;
+      const stock=tones[row*8+(u>>6)];
+      const edge=Math.min(u%64,63-u%64,v,31-v);
+      const bevel=edge===0?-59:edge===1?-23:v===29?27:v===2?-15:0;
+      image.data[i+3]=134+stock+bevel+(image.data[i+2]-128)*.09;
+    }
+  }
+  return image;
 }
 
 // One texture for shopfronts, lit rooms and the church. UVs are inset to keep
@@ -100,8 +112,6 @@ function winterAtlas(){
     for(const [j,v] of ['XII','I','II','III','IV','V','VI','VII','VIII','IX','X','XI'].entries()){
       letters(v,160*Math.sin(j*pi/6),-160*Math.cos(j*pi/6)+18,48,'#332728');
     }
-    g.rotate(-.51);rect(-10,-122,20,143,'#1d2530');g.rotate(-.61);
-    rect(-6,-179,12,208,'#1d2530');circle(0,0,18,'#1d2530');
   }
   function tracery(round){
     const palette=['#7abcdd','#ea9073','#fad292','#ffe6aa','#fcf2ca','#c16b6c'];
@@ -164,17 +174,24 @@ function winterAtlas(){
       rect(36,405,440,60,'#314457');rect(49,412,408,42,'#132134');
     }
     if(i===13){
-      // Six horizontal strips share the road sign tile. Leave a bleed around
-      // each sign so the next row doesn't leak into the bevel at a distance.
+      // Give each board a bleed on both sides of the atlas strip.
       const boards=[['教 会 通 り','KYOKAI-DORI','#214b73'],['星 の 鐘','SEVEN BELLS','#20395b'],
         ['贈 り 物','RIBBONS & GIFTS','#265542'],['冬 の パ ン','WINTER BAKERY','#803631'],
-        ['雪 灯 り 珈 琲','COCOA & COFFEE','#532d33'],['も み の 木','FOREST ORNAMENTS','#204849']];
+        ['雪 灯 り 珈 琲','COCOA & COFFEE','#532d33'],['も み の 木','FOREST ORNAMENTS','#204849'],
+        ['雪 夜 茶 房','WINTER TEA HOUSE','#31483a'],['雪 松 旅 館','CEDAR LODGE','#61343b'],
+        ['木 の 玩 具','TINSEL TOYS','#294c6a'],['営 業 中','O P E N','#704026'],
+        ['Hot cocoa','★   Coffee   ·   Cocoa   ·   Tea   ★','#243634'],['Fresh bread','★   Baked here daily   ★','#40332e']];
+      g.scale(1,512/(85*boardRows));
       boards.forEach(([name,sub,color],j)=>{
         const y=j*85,ink=j?'#ffe6ad':'#e7f6ff';
         rect(0,y,512,86,color);
         rect(18,y+6,476,1.6,ink);rect(18,y+77,476,1.6,ink);
         g.save();g.scale(1.55,1);
-        letters(name,165,y+46,39,ink);letters(sub,165,y+69,17,ink);
+        if(j>=10){
+          g.font='italic bold 40px Georgia, cursive';g.textAlign='center';g.fillStyle=ink;
+          g.fillText(name,165,y+46,280);
+        }else letters(name,165,y+46,39,ink);
+        letters(sub,165,y+69,17,ink);
         g.restore();
         for(const x of [35,477]){
           rect(x-1,y+31,2,22,ink);rect(x-9,y+41,18,2,ink);circle(x,y+42,4,ink);
