@@ -66,7 +66,7 @@ function visitors(camera,receive,sync=()=>{},seatTaken=()=>{},notice=()=>{},onCh
   }
   function move(){
     return post({type:'move',scene,x:camera.x,y:camera.y,z:camera.z,yaw:camera.yaw,pitch:camera.pitch,listen:voice?.listening(),
-      base:camera.base||undefined,look:camera.look,hair:camera.hair,buddy:camera.inside?undefined:camera.buddy||undefined,
+      base:camera.base||undefined,look:camera.look,hair:camera.hair,
       nickname:camera.nickname,meeting:camera.meeting,seat:camera.seat,seatYaw:camera.seatYaw,
       lieYaw:camera.lieYaw,other:camera.other,support:camera.support,lean:camera.lean});
   }
@@ -98,7 +98,7 @@ function visitors(camera,receive,sync=()=>{},seatTaken=()=>{},notice=()=>{},onCh
         p.marks=pose.marks;
         p.seat=pose.seat;p.seatYaw=pose.seatYaw;p.lieYaw=pose.lieYaw;
         p.other=pose.other;p.support=pose.support;p.lean=pose.lean;
-        p.look=pose.look;p.hair=pose.hair;p.buddy=pose.buddy;p.held=pose.held;
+        p.look=pose.look;p.hair=pose.hair;p.held=pose.held;
       }
     }
   }

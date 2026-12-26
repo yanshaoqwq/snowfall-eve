@@ -277,15 +277,13 @@ function drawOperatedProp(g,door,toy,dt,animate){
   const festival=eveShow(camera,company,ambient,relay.now);
   actors.paintSelf=company.paintSelf;
   actors.carrying=company.carrying;
-  const buddies=snowBuddies(camera,company,flash);
-  const map=streetMap(camera,company,relay,buddies,mail,album);
+  const map=streetMap(camera,company,relay,mail,album);
   const snow=createSnowplay({
     camera,canvas,flash,onThrow:company.throwBall,
-    targets:()=>[...relay.targets(),...buddies.targets(),...apples.targets(),...activities.targets(),...company.targets()],
+    targets:()=>[...relay.targets(),...activities.targets(),...company.targets()],
     onImpact(id,hit){
       if(id==='self'){frostOnLens();company.mark(hit);flash('啪，接到一个雪球')}
-      else if(id==='golden-hare')company.apple('hunt');
-      else if(!buddies.hit(id)&&!relay.hit(id)&&!activities.hit(id))flash('雪球落在了朋友身上');
+      else if(!relay.hit(id)&&!activities.hit(id))flash('雪球落在了朋友身上');
     }
   });
   const pad=mobileControls({canvas,settings:openSettings,zoomMap:map.zoom,
@@ -857,9 +855,8 @@ function drawOperatedProp(g,door,toy,dt,animate){
         }
         if(!camera.inside)activities.update(dt,actors,!!action||!!rest);
         const guide=!camera.inside&&!panelsOpen()&&!activities.active()&&!rest;
-        const chase=apples.update(dt,actors,guide,buddies.animal);
-        const task=buddies.update(dt,actors,slide,guide,snow.ready());
-        relay.update(actors,guide,chase||task);
+        apples.update(dt,actors,guide);
+        relay.update(actors,guide);
         company.update(dt,actors);
         app.classList.toggle('carrying',company.carrying());
         if(!camera.inside)snow.update(dt,actors);

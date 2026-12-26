@@ -173,8 +173,9 @@ function paintGuest(g,p,dist,firstPerson=false){
   const {t,lift,sit,walk,breath,wind,at,local,dir,head,headNormal,limbs,flat,ground,apple}=guestPose(p);
   // A profile row contains height, horizontal radius, depth and optional
   // offsets. Shared normals keep the round silhouettes smooth in cel light.
-  function shape(place,rows,color,segments=n,mode=5){
-    if(fine&&mode===5&&segments>=10){
+  function shape(place,rows,color,segments=n,mode=5,orient=place===head?headNormal:dir){
+    const band=mode===5.16;
+    if(fine&&(mode===5||band)&&segments>=10){
       segments=Math.max(segments,16);
       rows=clothProfile(rows,5,2);
     }
@@ -188,10 +189,13 @@ function paintGuest(g,p,dist,firstPerson=false){
         const nz=v*w/Math.max(.0001,d);
         const slope=(u*((lower[1]-upper[1])*u+(lower[3]||0)-(upper[3]||0))+
           nz*((lower[2]-upper[2])*v+(lower[4]||0)-(upper[4]||0)))/dy;
-        const pt=place(x+w*u,y,z+d*v),normal=mode===7?headNormal(u,0,nz):dir(u,slope,nz);
-        row.push([pt,normal,mode===5?w*u:0,mode===5?y:0]);
+        const pt=place(x+w*u,y,z+d*v),normal=orient(u,slope,nz);
+        if(mode===7)row.push([pt,normal,.5+x+w*u,y-.95]);
+        else if(band)row.push([pt,normal,i/segments,(y-1.784)/.042]);
+        else row.push([pt,normal,w*u,y]);
       }
-      if(last)strip(last,row,color,mode);
+      if(band)row.push([row[0][0],row[0][1],1,row[0][3]]);
+      if(last)strip(last,row,color,band?mode+look*.001:mode,!band);
       last=row;
     }
   }
@@ -206,7 +210,7 @@ function paintGuest(g,p,dist,firstPerson=false){
       return shape(place,profile,color,w>.049?16:12,5.03);
     }
     shape(place,[[y-h,.001,.001,x,z],[y-h*.64,w*.8,d*.8,x,z],[y,w,d,x,z],
-      [y+h*.64,w*.8,d*.8,x,z],[y+h,.001,.001,x,z]],color,segments);
+      [y+h*.64,w*.8,d*.8,x,z],[y+h,.001,.001,x,z]],color,segments,w<=.022?5.03:5);
   }
   function line(place,points,r,color,end=r){
     for(let i=1;i<points.length;i++)
@@ -249,10 +253,11 @@ function paintGuest(g,p,dist,firstPerson=false){
     };
     const rows=clothProfile(near?[[-.38,.008],[-.345,.043],[-.25,.071],[-.095,.091],[.076,.097],
       [.32,.093],[.63,.082],[.84,.085],[1.03,.089],[1.3,.085],[1.54,.087],[1.64,.084],[1.72,.07],
-      [1.742,.073,gold],[1.779,.085,trim],[1.86,.088,trim],[1.96,.084,trim],[2,.074,trim],[2.02,.049,trim]]:
+      [1.742,.073,gold],[1.764,.086,trim],[1.789,.088,trim],[1.828,.085,trim],[1.895,.088,trim],
+      [1.955,.085,trim],[1.982,.088,trim],[2,.074,trim],[2.02,.049,trim]]:
       [[-.36,.018],[-.06,.1],[.5,.095],[1,.094],[1.42,.088],[1.71,.077],[1.8,.087,trim],[2,.077,trim],[2.02,.042,trim]],2,detail?2:1);
     let last,axis=Math.abs(unit(upper)[2])<.8?[0,0,1]:[1,0,0];
-    const count=fine?24:near?16:9;
+    const count=fine?22:near?14:9;
     const forearm=unit(lower);
     const bend=Math.max(0,1-unit(upper).reduce((sum,v,i)=>sum+v*forearm[i],0));
     for(let j=0;j<rows.length;j++){
@@ -275,9 +280,12 @@ function paintGuest(g,p,dist,firstPerson=false){
         const tilted=slope-depth*98*Math.cos(phase);
         ring.push([at(center[0]+radius*nx,center[1]+radius*ny,center[2]+radius*nz),
           dir(nx+tangent[0]*tilted,ny+tangent[1]*tilted,nz+tangent[2]*tilted),
-          r*si,t*.218,shade<.992?tone(color,shade):null]);
+          i/count,t,shade<.992?tone(color,shade):null]);
       }
-      if(last)strip(last,ring,color,t>1.74?5.2:5);
+      // Unwrap once at the back of the wrist. The patterned band keeps its
+      // circumference through an elbow bend, including the apple pose.
+      ring.push([ring[0][0],ring[0][1],1,t,ring[0][4]]);
+      if(last)strip(last,ring,color,near&&t>1.742?5.18+look*.001:5,false);
       last=ring;
     }
   }
@@ -346,14 +354,17 @@ function paintGuest(g,p,dist,firstPerson=false){
         const curl=Math.max(0,-y)*cup;
         return at(hx+x-side*curl*.53,hy+y*c+z*s+curl*curl*1.31,hz-y*s+z*c+curl*.096);
       };
+      const palm=(x,y,z)=>dir(x,y*c+z*s,z*c-y*s);
       shape(glove,[[-.149,.004,.004],[-.143,.031,.029],[-.125,.052,.045],
-        [-.093,.063,.053],[-.061,.063,.054],[-.029,.058,.051],[.019,.053,.05],[.04,.052,.048]],mitt,13);
-      shape(glove,[[-.038,.059,.053],[-.031,.061,.055],[-.006,.058,.053],[.013,.055,.051]],tone(mitt,.8),14);
+        [-.093,.063,.053],[-.061,.063,.054],[-.029,.058,.051],[.019,.053,.05],[.04,.052,.048]],mitt,13,5,palm);
+      shape(glove,[[-.038,.059,.053],[-.031,.061,.055],[-.006,.058,.053],[.013,.055,.051]],tone(mitt,.8),14,5,palm);
       oval(glove,side*(-.047+cup*.083),-.068,.033+cup*.048,.028,.045,.026,mitt);
-      if(detail){
+      if(near){
         const v=(x,y,z)=>glove(x*side,y,z);
-        line(v,[[-.024,-.091,.051],[0,-.072,.056],[.024,-.09,.051]],.003,tone(mitt,1.48));
-        line(v,[[-.024,-.074,.051],[0,-.055,.056],[.024,-.073,.051]],.003,tone(mitt,1.48));
+        for(const y of [-.093,-.075]){
+          const wool=look===2?0xb6d8ff:0xf5c296;
+          line(v,[[-.025,y,.051],[0,y+.02,.056],[.025,y,.051]],.0034,wool);
+        }
       }
     }else oval(at,hx,hy-.066+reach*.064,hz+.027+reach*.05,.067,.096,.067,mitt);
   }
@@ -427,9 +438,10 @@ function paintGuest(g,p,dist,firstPerson=false){
           +bend*q*(.076+liftFront*(.158+.124*sit));
         const shade=(.89+.105*flute-.21*Math.max(0,1-q*3))*(lined?.58:1);
         const tint=border?0xffbe9f:0xa3264c;
-        row.push([chest(x,y,z),dir(u+slope*v,.34+bend*liftFront,v*1.27-slope*u),.245*a,.43*q,tone(tint,shade)]);
+        row.push([chest(x,y,z),dir(u+slope*v,.34+bend*liftFront,v*1.27-slope*u),i/segments,.43*q,tone(tint,shade)]);
       }
-      if(last)strip(last,row,scarf);
+      row.push([row[0][0],row[0][1],1,row[0][3],row[0][4]]);
+      if(last)strip(last,row,scarf,near&&q>.63&&q<=.845?5.48:5,false);
       last=row;
     }
   }
@@ -458,7 +470,7 @@ function paintGuest(g,p,dist,firstPerson=false){
   if(fine)rows=clothProfile(rows,4,2);
   let previous;
   const count=fine?48:near?32:mid?18:8;
-  const stitched=look===2&&mid;
+  const stitched=mid&&look!==3;
   for(let j=0;j<rows.length;j++){
     const [y,w,d,z=0,color=coat]=rows[j],row=[];
     const fall=Math.max(0,Math.min(1,(1.04-y)/(1.04-hem)));
@@ -481,13 +493,16 @@ function paintGuest(g,p,dist,firstPerson=false){
         -.105*tension*u*u*(.5-.5*Math.sin(crease))-.13*facing*Math.exp(-u*u*200);
       const tint=color===gold||color===belt?coat:color;
       row.push([skirt((w+r)*u,h,z+(d+r)*v),dir(u-dr*v/w,slope,(v+dr*u/w)*w/d),
-        stitched?i/count*14:.228*u,stitched?y-hem:h,tone(tint,shade)]);
+        stitched?i/count:.228*u,stitched?y-hem:h,tone(tint,shade)]);
     }
     if(previous){
       if(color===gold||color===belt){
         const plain=v=>[v[0],v[1],v[2],v[3]];
         strip(previous.map(plain),row.map(plain),color,5,!stitched);
-      }else strip(previous,row,color,y<hem+.057?5.2:stitched?5.44:5,!stitched);
+      }else{
+        const material=y<hem+.057?5.2:!stitched?5:look===2?5.44:look===1?5.47:5.46;
+        strip(previous,row,color,material,!stitched);
+      }
     }
     previous=row;
   }
@@ -578,7 +593,9 @@ function paintGuest(g,p,dist,firstPerson=false){
         const y=h+fall*(.074*v+.012*Math.sin(6*a)+raise);
         const liftNormal=h>1.18?.28+.84*(1-fall)**2:(h-1.15)*29;
         const occlusion=.96-.19*(1-fall)**2+.075*Math.cos(8*a+.44*fall);
-        const binding=Math.min(i,segments-i)*(tau-2*gap)/segments*w;
+        // The two open edges meet at the centre back. Use a whole number
+        // of repeats on each side so the motifs taper with the cape.
+        const binding=Math.min(i,segments-i)*2/segments;
         row.push([chest((w+r)*u,y,(d+r)*v),dir(u+curl*v,liftNormal,v*1.35-curl*u),
           binding,h,tone(color,occlusion)]);
       }
@@ -696,28 +713,56 @@ function paintGuest(g,p,dist,firstPerson=false){
       }
     }
   }
+  // Folded holly leaves and faceted berries stitched through the hat band.
+  // Arc length follows the turned brim, including the tilted beret.
+  function cockade(place,beret){
+    const brooch=(x,y,z)=>{
+      const a=-.625+x/.22;
+      const r=(beret?.244:.221)+z;
+      return place(r*Math.sin(a)+(beret?.012:0),(beret?1.824:1.785)+y,r*Math.cos(a));
+    };
+    for(const side of [-1,1]){
+      const leaf=(u,v,d)=>brooch(side*(u*.82-v*.55),v*.82+u*.55,d);
+      const spine=[leaf(0,0,.008),leaf(.049,0,.025),leaf(.105,0,.011)];
+      for(const s of [-1,1]){
+        const a=leaf(.029,.026*s,.009),b=leaf(.054,.018*s,.014),c=leaf(.076,.021*s,.009);
+        const green=s>0?0x418565:0x20564b;
+        g.face(spine[0],a,b,spine[1],green,5,headNormal(-.55,s*.65,.78));
+        g.face(spine[1],b,c,spine[2],s>0?0x69a66c:0x34735c,5,headNormal(-.41,s*.5,.87));
+      }
+      g.rod(spine[0],spine[1],.0026,0xe3c271,4,.002,5);
+      g.rod(spine[1],spine[2],.002,0xe3c271,4,.0007,5);
+      const berry=brooch(side*.035,-.014,.018);
+      let previous;
+      for(let i=0;i<=7;i++){
+        const a=tau*i/7,p=brooch(side*.035+.016*Math.cos(a),-.014+.016*Math.sin(a),.007);
+        if(previous)g.face(previous,p,berry,null,i<4?0xff5261:0xa51d39,1);
+        previous=p;
+      }
+    }
+    pin(brooch,0,0,.029,.038);
+  }
   // Soft wool hat, turned cuff, gold piping and a pom-pom.
   if(look===3){
     const tilt=(x,y,z)=>head(x,y-.135*x,z);
     shape(tilt,[[1.754,.195,.19],[1.785,.205,.207],[1.822,.239,.234,.012],
       [1.857,.242,.238,.019],[1.896,.205,.205,.023],[1.929,.123,.133,.019],
-      [1.94,.016,.023,.016]],scarf);
-    shape(tilt,[[1.746,.202,.209],[1.753,.21,.214],[1.786,.214,.211],[1.791,.204,.208]],0x81203e);
+      [1.94,.016,.023,.016]],scarf,n,5,headNormal);
+    shape(tilt,[[1.746,.202,.209],[1.753,.21,.214],[1.786,.214,.211],[1.791,.204,.208]],0x81203e,n,5,headNormal);
     oval(tilt,.014,1.942,0,.022,.014,.022,scarf);
-    if(mid)pin(tilt,-.146,1.81,.179,.034);
+    if(near)cockade(tilt,true);
+    else if(mid)pin(tilt,-.146,1.81,.179,.034);
   }else{
   shape(head,[[1.748,.19,.185],[1.816,.2,.199],[1.905,.16,.161,.018,-.017],
     [1.956,.093,.09,.052,-.041],[1.96,.003,.005,.073,-.051]],coat);
-  shape(head,[[1.742,.198,.201],[1.759,.217,.219],[1.81,.215,.218],
-    [1.826,.192,.197]],trim);
+  shape(head,near?[[1.742,.198,.201],[1.75,.216,.217],[1.759,.217,.219],[1.784,.214,.216],
+    [1.81,.215,.218],[1.818,.215,.216],[1.826,.192,.197]]:
+    [[1.742,.198,.201],[1.759,.217,.219],[1.81,.215,.218],[1.826,.192,.197]],trim,n,near?5.16:5);
   oval(head,.071,1.965,-.05,.068,.065,.068,trim);
   if(mid){
     shape(head,[[1.83,.201,.2],[1.84,.196,.196]],gold);
-    if(look===0||look===2)pin(head,-.143,1.784,.18,.048);
-    if(near)for(let i=0;i<32;i++){
-      const a=i*tau/32,x=Math.sin(a),z=Math.cos(a);
-      line(head,[[x*.216,1.766,z*.218],[x*.215,1.805,z*.218]],.0039,tone(trim,.91));
-    }
+    if(near)cockade(head,false);
+    else if(look===0||look===2)pin(head,-.143,1.784,.18,.048);
   }
   }
   paintFrost(g,p,dist,at,lift,walk,{limbs,head,chest,hem:look===3?dressHem:hem,back});

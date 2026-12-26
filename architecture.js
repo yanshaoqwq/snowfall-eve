@@ -944,10 +944,147 @@ function shopThreshold(g,d){
     const stem=at(x,height+.052,v-.065),top=at(x,height+.33,v-.065);
     g.rod(stem,top,.126,0x9d503b,7,.188);
     for(const k of [-1,0,1]){
-      const [px,py,pz]=at(x+k*.215,height+.335+(k?0:.095),v-.065);
-      g.drift(px,py,pz,.208,.241,.156,k?0x205149:0x306956,6);
-      g.drift(px,py+.174,pz,.134,.087,.118,ice,5);
-      g.point(px,py+.095,pz,0xff8762,.036,.92);
+      const py=height+.335+(k?0:.095);
+      // Overlap the three sprays at the lip of the pot. Each snow cap
+      // descends into the branches instead of floating above a solid dome.
+      const crown=at(x+k*.215,height+.541+(k?0:.122),v-.067);
+      const base=at(x+k*.114,height+.27,v-.064);
+      let last;
+      for(let i=0;i<=7;i++){
+        const j=i%7,a=tau*j/7+.43*k,u=Math.cos(a),out=Math.sin(a);
+        const b=x+k*.215;
+        const low=at(b+.223*u,py+.025+.048*(j%2),v-.065+.17*out);
+        const rim=at(b+.158*u,py+.137+.037*Math.cos(3*a),v-.065+.132*out);
+        if(last){
+          g.face(last.low,base,low,null,0x153f38);
+          g.face(last.low,low,rim,last.rim,j%2?0x297254:0x20584b);
+          g.face(last.rim,rim,crown,null,ice);
+        }
+        last={low,rim};
+      }
+      g.point(...at(x+k*.215,py+.116,v+.093),0xff8762,.049,1.1);
+    }
+  }
+}
+
+// The brass pulls are part of each tagged leaf. The folded strip has a
+// real return at both ends, seen in profile when the door slides aside.
+function timberPull(g,d,side){
+  const {at,inset}=shopFront(g,d);
+  const point=(u,y,z)=>at(side*d.span*.068+u,y,inset-d.recess+z);
+  let last;
+  for(const [y,z] of [[.845,.002],[.864,.072],[.898,.092],[1.14,.092],[1.174,.072],[1.193,.002]]){
+    const row=[point(-.021,y,z),point(-.012,y,z+.014),point(.021,y,z),point(.013,y,z-.016)];
+    if(last)for(let j=0;j<4;j++){
+      const k=(j+1)%4;
+      g.face(last[j],last[k],row[k],row[j],[0xffda8d,0xcf904e,0x80502e,0x926039][j],j===0?1:0);
+    }
+    last=row;
+  }
+}
+
+// Build only on the accessible elevation. The two lanterns hang outboard
+// of the open leaves. Nothing here changes door tags or walkable bounds.
+function dressEntrance(g,d){
+  const {at,inset}=shopFront(g,d);
+  const p=(u,y,v)=>at(u,y,inset+v);
+  const half=d.span*.5,timber=!d.glass;
+  const ribbon={books:0x315083,tea:0x286558,home:0x36557b,flowers:0xb43a56,
+    bakery:0xb44928,inn:0x704364}[d.kind]||0xac243b;
+  const bronze=0xe5ac5c,brass=0xffdf98;
+  const front=[d.nx,0,d.nz];
+  // Bevel the exposed faces of the stone, then set an inlaid runner flush
+  // with the tread. The inner edge meets the room cut at +4 cm.
+  const step=inset===.44?.205:d.glass?.109:.092,edge=half+.19;
+  let last;
+  for(const [width,y,v,c] of [[edge-.039,step,.038],[edge-.039,step,.426,0x718093],
+    [edge,step-.035,.461,0xa3b3c0],[edge,.002,.461,slate]]){
+    const row=[p(-width,y,v),p(width,y,v)];
+    if(last)g.face(last[0],row[0],row[1],last[1],c,wallFinish.stone);
+    last=row;
+  }
+  for(const side of [-1,1]){
+    const end=(y,v,offset=0)=>p(side*(edge-offset),y,v);
+    g.face(end(.002,-.06),end(.002,.461),end(step-.035,.461),end(step-.035,-.06),slate);
+    g.face(end(step-.035,-.06),end(step-.035,.461),end(step,.426,.039),end(step,.038,.039),0x92a2ae);
+  }
+  const mat=(u,v,h=0)=>p(u,step+.005+h,v);
+  const w=half*.79;
+  for(const [a,b,h,c] of [[w,.41,0,ribbon],[w-.038,.385,.004,bronze],[w-.053,.369,.007,ribbon]]){
+    g.face(mat(-a,.045,h),mat(-a,b,h),mat(a,b,h),mat(a,.045,h),c);
+  }
+  for(const i of [-1,0,1]){
+    const u=i*.158,r=i?.045:.083;
+    g.face(mat(u-r,.211,.01),mat(u,.211+r,.01),mat(u+r,.211,.01),mat(u,.211-r,.01),brass);
+  }
+
+  // Twinned swags with a scalloped snow line and pointed fir tips. Depth
+  // is measured from the door, so the cap meets both types of lintel.
+  const reach=half+.322,depth=timber?.516:.43;
+  const height=timber?3.117:2.956;
+  last=null;
+  for(let i=0;i<=12;i++){
+    const t=i/6-1,u=t*reach;
+    const y=height+.056*Math.cos(t*tau)+.012*Math.sin(i*9+d.id);
+    const z=depth+.036*Math.sin(i*4+d.id);
+    const row=[p(u,y-.087,z-.191),p(u,y-.141,z-.027),p(u,y+.014-.025*(i%2),z+.042),
+      p(u,y+.062,z+.023),p(u,y+.101+.019*Math.cos(i*4.1),z-.183)];
+    if(last){
+      g.face(last[0],row[0],row[1],last[1],0x123d35);
+      g.face(last[1],row[1],row[2],last[2],i%2?0x276950:0x1b5445);
+      g.face(last[2],row[2],row[3],last[3],0xaac6df);
+      g.face(last[3],row[3],row[4],last[4],ice);
+      const tip=p(u-reach/12,y-.197,z+.047);
+      g.face(last[2],tip,row[2],null,i%2?0x387c52:0x246448,0,front);
+      g.point(...p(u-reach/12,y-.116,z+.061),i%3?0xffca67:0xff4351,.049,1.3);
+    }
+    last=row;
+  }
+  // Fold each loop over its own tail. The bright centre is a brass clasp.
+  const bow=(u,h,z)=>p(u,height+.039+h,depth+.109+z);
+  for(const s of [-1,1]){
+    const a=bow(s*.018,-.032,.048),b=bow(s*.029,.035,.049);
+    const c=bow(s*.216,.112,0),e=bow(s*.23,-.074,0),fold=bow(s*.165,.012,.081);
+    g.face(a,b,c,fold,ribbon,1);
+    g.face(a,fold,e,null,ribbon,0,front);
+    g.face(fold,c,e,null,0x632134);
+    g.face(a,b,bow(s*.17,-.182,.036),bow(s*.092,-.216,.039),ribbon,1);
+  }
+  g.face(bow(-.064,0,.069),bow(0,.069,.081),bow(.064,0,.069),bow(0,-.069,.081),brass,1);
+  for(const side of [-1,1]){
+    const x=side*(half+.221),z=.314;
+    const section=(w,h)=>[p(x-w,h,z+w),p(x+w,h,z+w),p(x+w,h,z-w),p(x-w,h,z-w)];
+    let ring;
+    for(const [w,h,c,lit=false] of [[.016,1.905],[.129,1.996,iron],[.112,2.04,bronze],
+      [.146,2.344,0xffd682,true],[.17,2.38,iron],[.028,2.512,0x845334],[.018,height-.057,0x725039]]){
+      const next=section(w,h);
+      if(ring)for(let j=0;j<4;j++){
+        const k=(j+1)%4;
+        g.face(ring[j],ring[k],next[k],next[j],lit&&j%2?0xffa451:c,lit?1:0);
+      }
+      ring=next;
+    }
+    for(const k of [-1,1]){
+      const a=x+k*.109,b=x+k*.143;
+      g.face(p(a-.014,2.036,z+.117),p(a+.014,2.036,z+.117),p(b+.014,2.348,z+.151),p(b-.014,2.348,z+.151),iron);
+    }
+    g.point(...p(x,2.201,z+.169),0xffc074,.137,.88);
+    g.glow(...p(x,2.213,z+.18),0xff983f,1.64,.24);
+    if(side<0)continue;
+    // A small enamel number hangs from the right finial. Read left to
+    // right in the local facade frame, including north-facing cottages.
+    const plate=(u,h,v)=>p(x+u,1.737+h,z+v);
+    g.rod(plate(0,.091,0),plate(0,.178,0),.015,bronze,4);
+    g.box(...plate(0,0,0),d.nx?.042:.381,.216,d.nx?.381:.042,bronze);
+    g.face(plate(-.176,-.094,.023),plate(.176,-.094,.023),
+      plate(.176,.094,.023),plate(-.176,.094,.023),0x173344,1,front);
+    const address=String(d.id).padStart(3,'0');
+    for(let i=0;i<3;i++){
+      const digit=(a,b)=>g.vertex(plate((i-1.5+a)*.094,(.5-b)*.154,.026),front,0xffffff,
+        .25+(Number(address[i])+.052+.896*a)*.025,.75+.25*(boardRows-.94+.88*b)/boardRows,2);
+      digit(0,0);digit(0,1);digit(1,1);
+      if(!g.indexQuad()){digit(0,0);digit(1,1)}
+      digit(1,0);
     }
   }
 }
@@ -960,6 +1097,7 @@ function timberDoor(g,venue,x,z,nx,nz,recess,y,w,h,brightness=.91){
     for(const dir of [-1,1]){
       const start=g.data.n;
       g.panel(x-nx*recess,y,z-nz*recess,nz<0?-w:w,h,11,nx,brightness,dir);
+      timberPull(g,door,dir);
       door.leaves.push({start,end:g.data.n,dir});
     }
   };
@@ -1087,14 +1225,7 @@ function streetDoors(g){
       if(!d.hall&&d.kind!=='home')shopThreshold(g,d);
       g.entrances.push(d);
       g.block(x-nx*.054,z-nz*.054,nx?.052:1.89,nx?1.89:.052,2.62);
-      // Small warm sconces identify usable thresholds at a distance.
-      if(!d.hall)for(const side of [-1,1]){
-        const offset=d.span*.5+.135;
-        const u=x+side*nz*offset,v=z-side*nx*offset;
-        g.box(u-nx*.24,2.18,v-nz*.24,.119,.39,.119,0x543e32);
-        g.box(u-nx*.177,2.18,v-nz*.177,.112,.27,.112,0xffdf9a,1);
-        g.point(u-nx*.08,2.18,v-nz*.08,0xffbd70,.109,.79);
-      }
+      if(!d.hall)dressEntrance(g,d);
       break;
     }
   }

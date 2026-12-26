@@ -54,7 +54,7 @@ function upperRoom(x,z,floor,i,count,pitch,office=false,alwaysLit=false){
   return {span:bays*pitch,offset:(i-start+.5-bays*.5)*pitch,seed,ledge,light};
 }
 
-const boardRows=12;
+const boardRows=13; // Last row holds the ten enamel address digits.
 class World {
   static movingObjects(){
     return Object.assign(Object.create(World.prototype),{data:new Stream(),lights:new Stream()});
@@ -105,11 +105,11 @@ class World {
   glow(x,y,z,c,diameter,power){
     this.point(x,y,z,c,-diameter,power);
   }
-  vertex(p,n,c,u=0,v=0,mode=0){
+  vertex(p,n,c,u=0,v=0,mode=0,index=true){
     // Write directly into the interleaved buffer without per-vertex rest arrays.
     const i=this.data.reserve(12),a=this.data.data,color=rgb(c);
     const indices=this.data.indices;
-    if(indices){
+    if(indices&&index){
       const j=indices.reserve(1);
       indices.data[j]=i/12;
     }
@@ -238,6 +238,23 @@ class World {
       lastA=aa;lastB=bb;
     }
   }
+  // Smooth snow shares both positions and normals between adjacent quads.
+  // Two consecutive rows form a strip. The non-indexed path expands it in
+  // exactly the same order for WebGL 1 and for snowball contacts.
+  snowRow(previous,row){
+    const indices=this.data.indices;
+    if(indices){
+      const start=this.data.n/12;
+      for(const v of row)this.vertex(...v,false);
+      if(previous)for(let k=1;k<row.length;k++){
+        const b=start+k,a=b-row.length;
+        indices.push(a-1,b-1,b,a-1,b,a);
+      }
+    }else if(previous)for(let k=1;k<row.length;k++){
+      this.vertex(...previous[k-1]);this.vertex(...row[k-1]);this.vertex(...row[k]);
+      this.vertex(...previous[k-1]);this.vertex(...row[k]);this.vertex(...previous[k]);
+    }
+  }
   // Rounded snow banks and powder gathered on ledges.
   drift(x,y,z,w,h,d,c=ice,steps=12){
     let last;
@@ -253,11 +270,7 @@ class World {
         const length=Math.hypot(...normal);
         row.push([p,normal.map(v=>v/length),c,0,0,c===ice?-2:0]);
       }
-      if(last)for(let k=0;k<4;k++){
-        this.vertex(...last[k]);this.vertex(...row[k]);this.vertex(...row[k+1]);
-        if(!this.indexQuad()){this.vertex(...last[k]);this.vertex(...row[k+1])}
-        this.vertex(...last[k+1]);
-      }
+      this.snowRow(last,row);
       last=row;
     }
   }
@@ -291,11 +304,7 @@ function snowBank(g,x,z,dx,dz,length){
       const sz=g.s.id===1&&!dz?streetLine('crossing',a):0;
       row.push([[a+sx,h,b+sz],normal,ice,0,0,-2]);
     }
-    if(previous) for(let j=1;j<row.length;j++){
-      g.vertex(...previous[j-1]);g.vertex(...row[j-1]);g.vertex(...row[j]);
-      if(!g.indexQuad()){g.vertex(...previous[j-1]);g.vertex(...row[j])}
-      g.vertex(...previous[j]);
-    }
+    g.snowRow(previous,row);
     previous=row;
   }
 }

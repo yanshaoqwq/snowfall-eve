@@ -157,8 +157,30 @@ function winterAtlas(){
         for(let j=1;j<4;j++)rect(x+j*58,20,7,215,'#332825');
         for(let j=1;j<4;j++)rect(x,j*59,236,6,'#332825');
       }
+      // Keep the upper openings aligned with leafGlass. The recessed lower
+      // panels sit behind the moving metal pulls, one on each leaf.
+      for(const x of [12,262]){
+        rect(x,255,236,252,'#79432e');
+        rect(x+10,265,216,229,'#3e2424');
+        rect(x+14,269,208,220,'#c08249');
+        rect(x+17,272,202,214,'#613526');
+        for(let i=0;i<5;i++){
+          const u=x+22+i*39;
+          rect(u,279,36,198,i%2?'#85482c':'#77402c');
+          rect(u+2,279,2,198,'#a86138');
+          for(let j=0;j<8;j++)rect(u+6+(j*17+i*7)%26,285+j*21,1,17,'#653224');
+        }
+        rect(x+20,478,196,5,'#e0a963');
+        rect(x+6,495,224,8,'#ad774e');
+        for(const dx of [19,217])circle(x+dx,499,3,'#ffe4a0');
+        const pull=x===12?221:291;
+        rect(pull-13,290,26,84,'#422529');
+        rect(pull-10,293,20,78,'#a56636');
+        for(const y of [298,365]){
+          circle(pull,y,8,'#efbd69');circle(pull,y,5,'#70462f');
+        }
+      }
       rect(252,0,10,512,'#241e20');
-      for(let x of [218,287])rect(x,298,9,68,'#cf9752');
     }
     if(i===12){
       rect(0,0,512,512,'#b2b9b8');rect(17,18,478,274,'#e3f3f8');
@@ -197,6 +219,9 @@ function winterAtlas(){
           rect(x-1,y+31,2,22,ink);rect(x-9,y+41,18,2,ink);circle(x,y+42,4,ink);
         }
       });
+      const digits=(boardRows-1)*85;
+      rect(0,digits,512,85,'#173344');
+      for(let j=0;j<10;j++)letters(String(j),(j+.5)*51.2,digits+65,65,'#ffecb4','Georgia, serif');
     }
     if(i===15){
       rect(0,0,512,512,'#802d39');
