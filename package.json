@@ -6,12 +6,15 @@
   "scripts": {
     "start": "node serve.mjs",
     "build": "node pages.mjs",
+    "bake:winter": "node tools/bake-winter.mjs",
+    "bake:props": "node tools/bake-props.mjs",
     "test": "node --test *.test.mjs"
   },
   "dependencies": {
     "ws": "^8.23.4"
   },
   "devDependencies": {
+    "sharp": "0.35.5",
     "wrangler": "4.172.1"
   }
 }

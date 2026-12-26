@@ -1,8 +1,45 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import winterJournal from './album.js';
+const {captureCanvas,winterRoute,photoDirections}=winterJournal;
 
 const views=Object.fromEntries(['clock','glass','park','harbour','chapel','stalls','north','arcade','cottages'].map((id,i)=>[id,[i*30,0,0,.2]]));
+const routeViews={...views,tree:[11.9,-18,0,.06],bakery:[41.85,-19.62,0,0],lounge:[-25.2,-63.2125,-Math.PI/2,0]};
+
+test('the four-stop short walk uses customer and door-side anchors',()=>{
+  const stops=winterRoute(routeViews);
+  assert.deepEqual(stops.map(p=>p.name),['平安树','面包摊小铺','4号街角咖啡馆','玻璃街 B 机位']);
+  assert.deepEqual(stops.map(p=>[p.x,p.z]),[[11.9,-18],[41.85,-19.62],[-25.2,-63.2125],[30,0]]);
+  assert.deepEqual(stops.map(p=>p.kind),['pickup','shop','shop','photo']);
+  assert.deepEqual(stops.map(p=>p.landing),['customer','door','door','view']);
+  assert.ok(stops.every(p=>p.radius>0));
+});
+
+test('photoDirections can guide each consecutive short-walk leg',()=>{
+  const stops=winterRoute(routeViews),navigate=photoDirections({maxX:206,far:-272,front:192},[],(p,dx,dz)=>{
+    p.x+=dx;p.z+=dz;
+  });
+  let from=stops[0],total=0;
+  for(const goal of stops.slice(1)){
+    const route=navigate(from,goal);
+    assert.ok(route.length>0);
+    const last=route.at(-1);
+    assert.deepEqual([last.x,last.z],[goal.x,goal.z]);
+    for(const point of route)total+=Math.hypot(point.x-from.x,point.z-from.z),from=point;
+  }
+  assert.ok(total>100);
+});
+
+test('captureCanvas scales a wide frame and reports an unavailable readback context',()=>{
+  const frame={width:1200,height:600},draw=[];
+  const copy={width:0,height:0,getContext(){return {drawImage(...args){draw.push(args)}}},
+    toDataURL(type,quality){assert.equal(type,'image/jpeg');assert.equal(quality,.86);return 'data:image/jpeg;base64,YQ=='}};
+  const doc={createElement(tag){assert.equal(tag,'canvas');return copy}};
+  assert.equal(captureCanvas(frame,doc),'data:image/jpeg;base64,YQ==');
+  assert.deepEqual([copy.width,copy.height], [900,450]);
+  assert.deepEqual(draw,[[frame,0,0,900,450]]);
+  assert.throws(()=>captureCanvas(frame,{createElement:()=>({getContext:()=>null})}),/2d canvas unavailable/);
+});
 
 test('original album keys survive the three new walks and all nine shots reload',()=>{
   const src='data:image/jpeg;base64,YQ==',data=new Map();

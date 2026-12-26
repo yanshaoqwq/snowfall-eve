@@ -16,11 +16,14 @@ const contentTypes = {
   '.svg': 'image/svg+xml',
   '.png': 'image/png',
   '.jpg': 'image/jpeg',
+  '.webp': 'image/webp',
 };
 const publicFiles = new Set([
+  'winter.css','decor/winter-cloth.webp','decor/wreath.svg','decor/fir.svg','decor/ribbon.svg','decor/powder.svg',
+  'decor/stitches.svg','decor/village.svg','decor/felt.svg',
   'index.html', 'style.css', 'main.js', 'town.js', 'architecture.js', 'postcard.jpg',
   'geometry.js', 'renderer.js', 'textures.js', 'snow.svg', 'clock.jpg',
-  'glass.jpg', 'square.jpg', 'references.html', 'references.jpg', 'festival.js','music.js',
+  'glass.jpg', 'square.jpg', 'references.html', 'references.jpg', 'festival.js','music.js','decor/props.webp',
   'music/silent.mp3', 'music/midnight.mp3', 'music/bells.mp3','music/bell.mp3','music/footfalls.mp3','music/embers.mp3',
   ...['sofa','chair','arm','bed','book','day','settee','table','dining','rock'].flatMap(key=>['decor/'+key+'.jpg','decor/'+key+'.bin']),
   'districts.js','collision.js','snowplay.js','activities.js','company.js','map.js','voice.js','voice-input.js',

@@ -77,7 +77,7 @@ export function createTown(clients,{roomSize=24,publicSquare=false,appleBasket={
     s.room.members.add(s);
     s.pose=null;s.active=null;s.waveUntil=0;s.marks=[];
     s.mailKey=s.mailBox=undefined;
-    s.shot=null;s.listen=false;s.voiceUntil=0;s.apple=false;s.contribution=null;s.appleMotion=undefined;
+    s.shot=null;s.listen=false;s.voiceUntil=0;s.apple=false;s.appleMotion=undefined;
     publishRooms();
     // Wait for the client to finish its WebSocket handshake before the first snapshot.
   }
@@ -88,43 +88,20 @@ export function createTown(clients,{roomSize=24,publicSquare=false,appleBasket={
   // Keep only an anonymous count across restarts. Live handoffs never enter
   // storage. A connection cannot immediately take its own deposited fruit.
   function appleState(s,event,who,gold=false){
-    const {basket,chase}=s.room;
+    const {basket}=s.room;
     // Only completed exchanges affect the pose. A room update or a failed
     // attempt must not interrupt a gesture that's already in progress.
-    if(['sent','left','received','taken','picked','won'].includes(event)){
+    if(['sent','left','received','taken','picked'].includes(event)){
       s.appleMotion=event;s.motionUntil=Date.now()+900;
     }
     if(s.readyState===1)s.send(JSON.stringify({type:'apple',held:s.apple,
       basketFruit:basket.count>0&&(basket.gold?'gold':true),
-      waiting:basket.count>0&&basket.last!==s.id,event,who,gold,chase,now:Date.now()}));
-  }
-  function hunt(s,now){
-    const {room,pose,shot}=s,chase=room.chase||{start:now,hits:0};
-    if(!shot||pose.base||now-shot.at>1900||chase.finish||now-chase.start>=30000)return;
-    const age=(now-shot.at)*.001;
-    let hit=false;
-    for(let t=Math.max(0,age-.34);t<=age+.14;t+=.02){
-      const p=relay.hare(chase,shot.at+t*1000);
-      if(Math.hypot(shot.x+shot.vx*t-p.x,shot.y+shot.vy*t-4.905*t*t-p.y,
-          shot.z+shot.vz*t-p.z)<1.09){hit=true;break}
-    }
-    if(!hit)return;
-    s.shot=null;
-    room.chase=chase;
-    s.contribution=chase.start;
-    chase.hits++;
-    if(chase.hits===2)chase.second=now;
-    if(chase.hits===3)chase.finish=now;
-    for(const peer of room.members){
-      const won=chase.finish&&peer.contribution===chase.start&&peer.pose?.scene===1;
-      if(won)peer.apple='gold';
-      appleState(peer,won?'won':undefined);
-    }
+      waiting:basket.count>0&&basket.last!==s.id,event,who,gold,now:Date.now()}));
   }
   function apples(s,p,now){
     const a=s.pose;
     if(!a||a.scene!==1||s.game)return;
-    if(p.action==='hunt')return hunt(s,now);
+    if(!['pick','give','leave','take'].includes(p.action))return;
     if(now<(s.appleAt||0))return;
     s.appleAt=now+600;
     const basket=s.room.basket;
@@ -295,7 +272,6 @@ export function createTown(clients,{roomSize=24,publicSquare=false,appleBasket={
         }
         if(p.scene===1&&['tree','fire','church','cocoa','bells','harbour','park'].includes(p.meeting))socket.pose.meeting=p.meeting;
         if(Number.isFinite(p.pitch))socket.pose.pitch=Math.min(1.54,Math.max(-1.54,p.pitch));
-        if(p.scene===1&&!p.base&&Number.isInteger(p.buddy)&&p.buddy>=1&&p.buddy<=3)socket.pose.buddy=p.buddy;
         for(const key of ['look','hair']){
           if(Number.isInteger(p[key])&&p[key]>=0&&p[key]<4)socket.pose[key]=p[key];
         }
@@ -339,14 +315,6 @@ export function createTown(clients,{roomSize=24,publicSquare=false,appleBasket={
   }
   function tickRoom(room,dt,now){
     const {games,members}=room;
-    if(room.chase&&now>=(room.chase.finish?room.chase.finish+10000:room.chase.start+30000)){
-      const lost=!room.chase.finish;
-      room.chase=null;
-      for(const peer of members){
-        appleState(peer,lost&&peer.contribution?'escaped':undefined);
-        peer.contribution=null;
-      }
-    }
     if(relay.reset(room.relay,now))sendRelay(room);
     for(const game of Object.values(games))game.tick(dt);
     const states={};

@@ -32,9 +32,44 @@ function mouseLook(turn){
   return {move,reset};
 }
 
+// The network already supplies a world-space position and support height.
+// A stair landing belongs to the nearest storey. Only a real resident
+// warrants the detailed model at a distance. Empty windows still transmit.
+function occupiedFloors(d,people,camera){
+  if(!d)return 0;
+  let mask=0;
+  for(const p of people){
+    if(!(p.base>2)||Math.hypot(p.x-camera.x,p.y-camera.y,p.z-camera.z)>=98)continue;
+    const x=p.x-d.x,z=p.z-d.z,u=x*d.nz-z*d.nx,v=x*d.nx+z*d.nz;
+    if(u<d.left||u>d.right||v> -d.recess||v< -d.back)continue;
+    const floor=Math.round((p.base-d.levels[1])/3.12);
+    if(floor>=0&&floor<d.levels.length-1)mask|=1<<floor;
+  }
+  return mask;
+}
+
+// Turn a row of side windows into the same local view as a street front.
+// The cached plane is for sight lines only. It never gets a door or a handle.
+const sideViews=new WeakMap();
+function sideView(d){
+  if(!d.sideWindows?.length&&!d.upperSide)return;
+  if(sideViews.has(d))return sideViews.get(d);
+  const u=d.upperSide?.[2]??d.sideWindows[0][4],s=Math.sign(u);
+  const windows=d.upperSide?[[d.upperSide[0],d.upperSide[1],d.levels[1]+.59,d.levels.at(-1)+2.66,0]]:
+    d.sideWindows.map(([a,b,lo,hi])=>s<0?[a,b,lo,hi,0]:[-b,-a,lo,hi,0]);
+  const face={x:d.x+u*d.nz,z:d.z-u*d.nx,nx:s*d.nz,nz:-s*d.nx,
+    left:Math.min(...windows.map(w=>w[0])),right:Math.max(...windows.map(w=>w[1])),windows};
+  sideViews.set(d,face);
+  return face;
+}
+
 // One entrance controls movement, while several shop windows can share the view.
 function nearbyInteriors(entrances,camera,touch,request,limit){
-  let door=null,distance=2.32;
+  if(camera.inside){
+    const current=camera.inside;
+    return {door:null,detail:current,fronts:streetView(current,entrances,camera,limit)};
+  }
+  let door=null,distance=2.32,tower;
   const nearby=[],range=touch?32:42,fx=Math.sin(camera.yaw),fz=-Math.cos(camera.yaw);
   for(const d of entrances){
     const x=camera.x-d.x,z=camera.z-d.z;
@@ -42,25 +77,169 @@ function nearbyInteriors(entrances,camera,touch,request,limit){
     if(v>=-.08){
       const r=Math.hypot(x,z);
       if(r<distance){door=d;distance=r}
-    }else if(d.hall||v> -d.back+.05)continue;
-    // Use the closest point on the whole facade, including the back window.
+    }
     const lateral=d.hall?u:Math.max(0,d.left-u,u-d.right);
-    const gap=Math.hypot(lateral,v<-.08?v+d.back:v);
-    if(gap>range+(camera.fronts?.includes(d)?4:0))continue;
+    let gap=v>=-.08?Math.hypot(lateral,v):Infinity;
+    const side=sideView(d);
+    if(side){
+      const a=camera.x-side.x,b=camera.z-side.z;
+      const distance=a*side.nx+b*side.nz,along=a*side.nz-b*side.nx;
+      if(distance>=-.08)gap=Math.min(gap,Math.hypot(distance,Math.max(0,side.left-along,along-side.right)));
+    }
+    const occupied=d.levels&&camera.occupiedFloors;
     const facing=-(x*fx+z*fz)/Math.max(.1,Math.hypot(x,z));
-    const score=gap+(1-facing)*9-(camera.fronts?.includes(d)?2:0)-(d===request?2:0);
+    // The roofline is visible from well beyond the shop preview radius.
+    // Reserve a view, never the handle, when looking across the avenue.
+    const skyline=d.levels&&facing>.28;
+    if(gap>(occupied||skyline?98:range)+(camera.fronts?.includes(d)?4:0))continue;
+    if(skyline)tower=d;
+    const score=gap-(occupied&&facing>.1?86:0)+(1-facing)*9-(camera.fronts?.includes(d)?2:0)-(d===request?2:0);
     nearby.push({d,gap,score});
   }
   nearby.sort((a,b)=>a.score-b.score);
   const focus=door||nearby[0]?.d;
-  const fronts=focus?[focus]:[];
+  const fronts=door&&!door.hall?streetView(door,entrances,camera,limit):focus?[focus]:[];
   for(const {d} of nearby){
-    if(d!==focus&&!d.hall)fronts.push(d);
     if(fronts.length===limit)break;
+    if(!d.hall&&!fronts.includes(d))fronts.push(d);
   }
-  const detailRange=(touch?12:17)+(focus===request?5:0);
-  const needsDetail=focus&&(door||focus.hall||nearby[0].gap<detailRange);
+  // The street model includes the upper windows but owns no collision data.
+  // Start preparing the stairs before the handle comes within reach.
+  const detailRange=(focus?.levels?5:touch?12:17)+(focus===request?5:0);
+  const needsDetail=focus&&(door||focus.hall||(focus.levels?
+    camera.occupiedFloors||Math.hypot(camera.x-focus.x,camera.z-focus.z)<detailRange:
+    nearby[0].gap<detailRange));
+  if(tower&&limit>1&&!fronts.includes(tower))fronts[limit-1]=tower;
   return {fronts,door,detail:needsDetail?focus:null};
+}
+
+// Keep the same view across the street on both sides of the threshold.
+// Compare the visible angle of each opposite window with the direction of
+// the gaze. A wide shop's door can be well off screen while its windows fill it.
+// Only request a preview, never transfer door control to the other shop.
+function streetView(current,entrances,camera,limit){
+  const fronts=[current];
+  if(current.hall||!current.span||camera.level||camera.flight!=null||limit<=1)return fronts;
+  const scores=new Map();
+  const fx=Math.sin(camera.yaw),fz=-Math.cos(camera.yaw);
+  function through(face){
+    const {x,z,nx,nz}=face;
+    const depth=(x-camera.x)*nx+(z-camera.z)*nz;
+    const eye=(camera.x-x)*nz-(camera.z-z)*nx;
+    const forward=fx*nx+fz*nz;
+    if(face!==current&&(forward<=0||depth<=0))return;
+    const aim=forward>0?Math.atan2(fx*nz-fz*nx,forward):0;
+    const openings=[];
+    function opening(l,r,v=0){
+      const distance=depth+v;
+      if(distance<=0)openings.push([-Infinity,Infinity]);
+      else openings.push([(l-eye)/distance,(r-eye)/distance]);
+    }
+    if(face.span)opening(-face.span*.5,face.span*.5,-(face.recess||0));
+    if(depth>0)for(const [lo,hi,,,v] of face.windows||[])opening(lo,hi,v);
+    function opposite(d,f){
+      if(!f||f.nx!==-nx||f.nz!==-nz)return;
+      const across=(f.x-x)*nx+(f.z-z)*nz;
+      if(across<1||across>62||across+depth<=0)return;
+      const offset=(f.x-x)*nz-(f.z-z)*nx-eye;
+      const gap=Math.max(offset-f.right,f.left-offset,0);
+      if(Math.hypot(gap,across)>66)return;
+      let miss=Infinity;
+      function project(l,r,v=0){
+        const distance=across+depth-v;
+        const a=(offset-r)/distance,b=(offset-l)/distance;
+        for(const [lo,hi] of openings){
+          const start=Math.max(a,lo),end=Math.min(b,hi);
+          if(start>=end)continue;
+          miss=Math.min(miss,Math.max(0,Math.atan(start)-aim,aim-Math.atan(end)));
+        }
+      }
+      if(f.span)project(-f.span*.5,f.span*.5,-(f.recess||0));
+      if(f.levels)project(f.left,f.right,-.521);
+      for(const [lo,hi,,,v] of f.windows||[])project(lo,hi,v);
+      if(miss===Infinity)return;
+      // Penalise a face behind the viewer, retaining it as a fallback while
+      // turning around. A corner can see the same shop through both faces.
+      const score=miss*100+across*.12+gap*.04-(camera.fronts?.includes(d)?1:0)+
+        (1-Math.max(0,forward))*12;
+      scores.set(d,Math.min(scores.get(d)??Infinity,score));
+    }
+    for(const d of entrances)if(d!==current&&!d.hall){
+      opposite(d,d);
+      opposite(d,sideView(d));
+    }
+  }
+  through(current);
+  const side=current.sideWindows?.length&&sideView(current);
+  if(side)through(side);
+  const options=Array.from(scores,([d,score])=>({d,score}));
+  options.sort((a,b)=>a.score-b.score);
+  for(const {d} of options)if(fronts.length<limit)fronts.push(d);
+  return fronts;
+}
+
+// Interaction points already include the room's translation and floor height.
+// Rotate the attachment around that point, finishing parallel to the aisle.
+function drawOperatedProp(g,door,toy,dt,animate){
+  if(toy.mesh){
+    const start=g.data.reserve(toy.mesh.length);
+    g.data.data.set(toy.mesh,start);
+    return;
+  }
+  const start=g.data.n,p=toy.prop,train=p.type==='train';
+  const t=toy.progress=animate?Math.min(1,toy.progress+dt/.9):1;
+  const angle=(train?2:1)*Math.PI*(1-t*t*(3-2*t));
+  const u=Math.sin(angle)*door.width,v=Math.cos(angle)*door.length;
+  const dx=door.nz*u+door.nx*v,dz=door.nz*v-door.nx*u;
+  const at=(r,h)=>[p.x+r*dx,p.y+h,p.z+r*dz];
+  const brass=0xffc468,edge=0xffdc94;
+  if(train){
+    // Two open bows around the spindle, clear of the cab and chimney.
+    g.rod(at(0,-.004),at(0,.114),.015,brass,8);
+    g.rod(at(0,.044),at(0,.064),.024,edge,8,.016);
+    for(const side of [-1,1]){
+      let last=at(0,.115);
+      for(let i=1;i<=12;i++){
+        const a=i*Math.PI/6;
+        const next=at(side*.046*(1-Math.cos(a)),.115+.046*Math.sin(a));
+        g.rod(last,next,.01,brass,6);
+        last=next;
+      }
+    }
+  }else{
+    // The pointer and swallowtail pivot together above the mast socket.
+    g.rod(at(0,-.006),at(0,.096),.013,brass,8);
+    g.rod(at(0,.096),at(0,.13),.023,edge,8,0);
+    g.rod(at(-.077,.071),at(.157,.071),.01,brass,8);
+    g.rod(at(.144,.071),at(.23,.071),.042,edge,8,0);
+    const notch=at(-.168,.071),red=0xf04b50;
+    g.face(at(-.077,.071),at(-.077,.014),at(-.215,.014),notch,red);
+    g.face(notch,at(-.215,.128),at(-.077,.128),at(-.077,.071),red);
+    g.rod(at(-.077,.014),at(-.077,.128),.006,edge,6);
+  }
+  // Reuse only this visit's settled vertices, never the whole actor stream.
+  if(t===1)toy.mesh=g.data.data.slice(start,g.data.n);
+}
+
+// Measure the line of sight to the nearest point along a mattress.
+// The far end should work even when the pillow is outside the view.
+function bedInReach(camera,room,occupied,requireView=true){
+  if(!camera.inside||camera.flight!=null)return;
+  let best,score=Infinity;
+  for(const bed of room.beds){
+    if((bed.level||0)!==(camera.level||0))continue;
+    const s=Math.sin(bed.yaw),c=Math.cos(bed.yaw);
+    const along=Math.max(0,Math.min(1.44,(camera.x-bed.x)*s-(camera.z-bed.z)*c));
+    const dx=bed.x+along*s-camera.x,dz=bed.z-along*c-camera.z;
+    const distance=Math.hypot(dx,dz);
+    if(distance>=1.66)continue;
+    const facing=(dx*Math.sin(camera.yaw)-dz*Math.cos(camera.yaw))/Math.max(.01,distance);
+    if(requireView&&(facing<.22||camera.pitch>.65))continue;
+    const cost=distance+.95*(1-facing);
+    if(cost>=score||occupied(bed.id)||room.canReach&&!room.canReach(camera,bed))continue;
+    best=bed;score=cost;
+  }
+  return best;
 }
 
 (function(){
@@ -119,15 +298,13 @@ function nearbyInteriors(entrances,camera,touch,request,limit){
   const festival=eveShow(camera,company,ambient,relay.now);
   actors.paintSelf=company.paintSelf;
   actors.carrying=company.carrying;
-  const buddies=snowBuddies(camera,company,flash);
-  const map=streetMap(camera,company,relay,buddies,mail,album);
+  const map=streetMap(camera,company,relay,mail,album);
   const snow=createSnowplay({
     camera,canvas,flash,onThrow:company.throwBall,
-    targets:()=>[...relay.targets(),...buddies.targets(),...apples.targets(),...activities.targets(),...company.targets()],
+    targets:()=>[...relay.targets(),...activities.targets(),...company.targets()],
     onImpact(id,hit){
       if(id==='self'){frostOnLens();company.mark(hit);flash('啪，接到一个雪球')}
-      else if(id==='golden-hare')company.apple('hunt');
-      else if(!buddies.hit(id)&&!relay.hit(id)&&!activities.hit(id))flash('雪球落在了朋友身上');
+      else if(!relay.hit(id)&&!activities.hit(id))flash('雪球落在了朋友身上');
     }
   });
   const pad=mobileControls({canvas,settings:openSettings,zoomMap:map.zoom,
@@ -209,15 +386,14 @@ function nearbyInteriors(entrances,camera,touch,request,limit){
     settings.open(walking);
     if(document.pointerLockElement)document.exitPointerLock();
   }
-  let entrances=[],prepared,request,failedDoor,pendingEntry,loading;
+  let entrances=[],dials=[],chimneys=[],apartment,prepared,request,failedDoor,pendingEntry,loading;
   let opened=false,opening=0;
   // A first view through the glass must not queue behind a furniture download.
   const builders=[null,null];
-  let job=0,previewJob,previewDoor;
+  let job=0,previewJob,previewDoor,previewDetailed;
   const skippedPreviews=new Set();
   let background=typeof Worker==='function'&&typeof OffscreenCanvas==='function';
-  function buildRoom(door,signal,preview=false){
-    const lane=preview?1:0;
+  function buildRoom(door,signal,preview=false,lane=preview?1:0){
     const fallback=async()=>{
       if(signal.aborted)return;
       const {loadDecor,furnishRoom}=await import('./interiors.js');
@@ -246,25 +422,41 @@ function nearbyInteriors(entrances,camera,touch,request,limit){
       return fallback();
     });
   }
+  // Surface queries retain their input. Never give them the upload buffers.
+  function roomCollisions(door,{obstacles,bounds,tower,roomDoors,seats,beds,props}){
+    return roomSurface(door,{obstacles,bounds,tower,roomDoors,seats,beds,props});
+  }
   function previewFronts(list){
+    // Always secure the lightweight floors first. A separate request can
+    // add detailed furniture for the residents while the lobby stays open.
+    const upper=d=>!!(d.levels&&camera.occupiedFloors&&d!==request&&device.hasPreview(d));
     if(previewJob){
-      if(list.includes(previewDoor))return;
+      if(list.includes(previewDoor)&&previewDetailed===upper(previewDoor)&&
+          !device.hasPreview(previewDoor,previewDetailed))return;
       previewJob.abort();previewJob=null;
     }
-    const d=list.find(d=>!d.hall&&!device.hasPreview(d)&&!skippedPreviews.has(d));
+    // Looking through another shop's glass may put an occupied apartment
+    // in the secondary slot. Build it in the preview lane, leaving door
+    // control and the active room's collision model alone.
+    const d=list.find(d=>!d.hall&&!skippedPreviews.has(d)&&!device.hasPreview(d,upper(d)));
     if(!d)return;
     previewDoor=d;
     previewJob=new AbortController();
     const {signal}=previewJob;
-    buildRoom(d,signal,true).then(async model=>{
+    const detailed=previewDetailed=upper(d);
+    buildRoom(d,signal,!detailed,1).then(async model=>{
       if(signal.aborted)return;
       await device.stageRoom(model,signal,d);
-      if(!signal.aborted)device.prepareRoom(model,d,null);
+      if(signal.aborted)return;
+      // A furnished tower seen across the street can be reused on approach.
+      // Only preload() can make it the player's active collision surface.
+      device.prepareRoom(model,d,detailed?roomCollisions(d,model):null);
     }).catch(error=>{
       if(!signal.aborted){skippedPreviews.add(d);console.warn('Window preview unavailable',error)}
     }).finally(()=>{if(!signal.aborted)previewJob=null});
   }
   function releaseRoom(){
+    clearNotes();
     previewJob?.abort();previewJob=null;skippedPreviews.clear();
     camera.fronts=[];
     loading?.abort();
@@ -290,13 +482,11 @@ function nearbyInteriors(entrances,camera,touch,request,limit){
       if(signal.aborted)return;
       await device.stageRoom(model,signal,door);
       if(signal.aborted)return;
-      // Collision checks keep their input alive. Leave the large upload buffers out.
-      const {obstacles,bounds,tower,seats,beds}=model;
-      prepared=roomSurface(door,{obstacles,bounds,tower,seats,beds});
+      prepared=roomCollisions(door,model);
       device.prepareRoom(model,door,prepared);
       if(pendingEntry===door){
         pendingEntry=null;
-        if(walking&&!settings.isOpen()&&!rest&&!lift&&!velocity&&!snow.scooping()&&doorway()===door)openDoor(door);
+        if(walking&&interaction(doorway())?.door===door)openDoor(door);
       }
     }).catch(error=>{
       if(signal.aborted)return;
@@ -307,11 +497,12 @@ function nearbyInteriors(entrances,camera,touch,request,limit){
     });
   }
   function doorway(){
-    if(camera.inside)return !camera.base&&Math.hypot(camera.x-camera.inside.x,camera.z-camera.inside.z)<2.25?camera.inside:null;
+    camera.occupiedFloors=occupiedFloors(apartment,company.people(),camera);
     const {fronts,door,detail}=nearbyInteriors(entrances,camera,touch,request,device.frontLimit);
     camera.fronts=fronts;
+    if(!camera.inside)preload(detail);
     previewFronts(fronts);
-    preload(detail);
+    if(camera.inside)return !camera.base&&Math.hypot(camera.x-camera.inside.x,camera.z-camera.inside.z)<2.25?camera.inside:null;
     if(door)return door;
     pendingEntry=null;
     return null;
@@ -339,6 +530,58 @@ function nearbyInteriors(entrances,camera,touch,request,limit){
   }
 
   const seatHint=$('#seatHint');
+  // Local observations use the existing interaction key and toast. Keep
+  // each page or tasting note for this visit only, even in a cached room.
+  const notes={
+    coffee:['喝一口','第一口是奶泡，杯沿还沾着一点可可粉。','捧一会儿杯子，指尖也暖起来了。'],
+    tea:['品茶','茶汤有淡淡的烤米香。','又抿了一口，回味有点甜。'],
+    pot:['续茶','斟了半杯热茶，壶盖轻轻碰了一下壶口。','杯子还满着，先让茶叶再泡一会儿。'],
+    cake:['尝点心','奶油化开了，蛋糕里还藏着一点果香。','抹掉嘴角的一粒糖霜。'],
+    book:['翻一页','「雪停时，码头上多了一串小脚印。」','「沿着脚印走，找到了守着船灯的猫。」'],
+    candle:['看烛台','烛芯旁积了一小汪金色的蜡。','蜡泪凝在铜盘边，像一瓣花。'],
+    record:['看唱片','唱片的红纸标上写着《初雪靠岸》。','纸套背面有一行手写字「留给下雪的夜晚」。'],
+    train:['上发条','车顶的黄铜钥匙转了一圈，发条上紧了。','发条已经满了，小火车正等着出发。','看火车'],
+    sail:['转风向标','风向标转了半圈，金色箭头朝向了店门。','箭尾的小红旗剪成了燕尾形。','看风向标']
+  };
+  const pages=new Map();
+  let noteRoom,noteText,operatedToy;
+  function clearNotes(){
+    if(noteText&&$('#toast').textContent===noteText)$('#toast').classList.remove('show');
+    pages.clear();operatedToy=noteRoom=noteText=undefined;
+  }
+  function inspectProp(p){
+    const [,first,next,look]=notes[p.type];
+    noteRoom=camera.inside;
+    if(look){
+      // Each toy shop has one working model. Never mark the cached prop.
+      const used=operatedToy?.prop===p;
+      if(!used)operatedToy={prop:p,progress:0};
+      noteText=used?next:first;
+    }else{
+      const page=pages.get(p);
+      noteText=page?next:first;
+      pages.set(p,!page);
+    }
+    flash(noteText);
+  }
+  // Resolve the hint and the action together, including the mobile F button.
+  // Looking directly at a small item takes precedence over nearby furniture.
+  function interaction(door){
+    if(rest||lift||velocity||snow.scooping()||activities.active()||panelsOpen())return;
+    const prop=focusedProp(camera,prepared);
+    if(prop)return {label:notes[prop.type][operatedToy?.prop===prop?3:0],run:()=>inspectProp(prop)};
+    const handle=door&&{door,label:(opened?'关门':'开门')+' · '+door.name,run:()=>openDoor(door)};
+    if(door&&(door.x-camera.x)*Math.sin(camera.yaw)-(door.z-camera.z)*Math.cos(camera.yaw)>=0)return handle;
+    if(mail.near())return {label:'邮局 · 写信或拾信',run:()=>mail.open()};
+    const apple=apples.prompt();
+    if(apple)return {label:apple,run:()=>apples.act()};
+    const bed=bedInReach(camera,prepared,occupied);
+    if(bed)return {label:'躺下',run:()=>lieDown(bed)};
+    const seat=closestSeat();
+    if(seat)return {label:touch?'坐下':'坐下 · Z 躺下',run:()=>sit(seat)};
+    // Allow closing an open door behind us while walking away.
+    if(opened)return handle;
+  }
   let foot=1,lift=0,velocity=0,pace=0,seats=[],rest=null,vx=0,vz=0;
   function occupied(id){
     for(const p of company.people())if(p.seat===id||p.other===id)return true;
@@ -379,19 +622,6 @@ function nearbyInteriors(entrances,camera,touch,request,limit){
     camera.seatYaw=seat.yaw;
     seatHint.hidden=true;
     flash(touch?'点躺下休息，推摇杆起身':'Z 躺下 · F、空格或移动起身');
-  }
-  function nearbyBed(){
-    if(!camera.inside||camera.flight!=null)return;
-    const room=roomPoint(camera.inside,camera);
-    for(const bed of prepared.beds){
-      if((bed.level||0)!==(camera.level||0))continue;
-      if(bed.roomSide&&(room.z> -1.16||room.z< -5.23||room.x*bed.roomSide<.88||Math.abs(room.x)>4.75))continue;
-      const dx=camera.x-bed.x,dz=camera.z-bed.z;
-      const along=dx*Math.sin(bed.yaw)-dz*Math.cos(bed.yaw);
-      const across=dx*Math.cos(bed.yaw)+dz*Math.sin(bed.yaw);
-      if(Math.hypot(across,along-Math.max(0,Math.min(1.44,along)))<1.66&&
-        (!prepared.canReach||prepared.canReach(camera,bed)))return bed;
-    }
   }
   function recline(seat){
     if(!rest)sit(seat);
@@ -498,8 +728,9 @@ function nearbyInteriors(entrances,camera,touch,request,limit){
     device.stamp(camera.x,camera.z,0,0);
   }
   function loadTown(){
-    const town=makeTown(avenueMap);
-    entrances=town.entrances;
+    const town=makeTown(avenueMap,device.indexed);
+    entrances=town.entrances;dials=town.dials;chimneys=town.chimneys;
+    apartment=entrances.find(d=>d.levels);
     // Old bookmarks now lead to landmarks on the same street network.
     const view=params.get('view')||({'0':'clock','2':'crossing'})[params.get('scene')];
     home(Object.hasOwn(avenueMap.views,view)?avenueMap.views[view]:avenueMap.start);
@@ -621,20 +852,20 @@ function nearbyInteriors(entrances,camera,touch,request,limit){
     const dt=Math.max(0,Math.min((now-previous)*.001,.12)); previous=now;
     if(!document.hidden){
       elapsed+=dt;
+      const animate=motion()>0;
       actors.data.n=actors.lights.n=0;
       if(walking){
         const x=camera.x,z=camera.z;
         updateLook(dt);
-        if(camera.inside&&prepared?.tower)prepared.tower.doors.update(dt,camera,company.people());
+        if(camera.inside)prepared?.doors?.update(dt,camera,company.people());
         if(rest)sitting(dt);
         else move(dt);
         breathe(dt,Math.hypot(camera.x-x,camera.z-z));
         ambient.update();
+        if(noteRoom&&noteRoom!==camera.inside)clearNotes();
         const door=doorway();
         drawDoor(dt);
-        const action=rest||lift||velocity||snow.scooping()||activities.active()||panelsOpen()?''
-          :door?((opened?'关门':'开门')+' · '+door.name):mail.near()?'邮局 · 写信或拾信':apples.prompt()||
-            (nearbyBed()?'躺下':closestSeat()?(touch?'坐下':'坐下 · Z 躺下'):'');
+        const action=interaction(door)?.label||'';
         seatHint.hidden=!action;
         if(seatHint.dataset.action!==action){
           seatHint.dataset.action=action;
@@ -642,16 +873,22 @@ function nearbyInteriors(entrances,camera,touch,request,limit){
         }
         if(!camera.inside)activities.update(dt,actors,!!action||!!rest);
         const guide=!camera.inside&&!panelsOpen()&&!activities.active()&&!rest;
-        const chase=apples.update(dt,actors,guide,buddies.animal);
-        const task=buddies.update(dt,actors,slide,guide,snow.ready());
-        relay.update(actors,guide,chase||task);
+        apples.update(dt,actors,guide);
+        relay.update(actors,guide);
         company.update(dt,actors);
         app.classList.toggle('carrying',company.carrying());
         if(!camera.inside)snow.update(dt,actors);
         map.draw();
+        if(operatedToy&&camera.inside===prepared?.door)
+          drawOperatedProp(actors,camera.inside,operatedToy,dt,animate);
       }
-      marketHands(actors,camera);
-      if(motion()>0)cupSteam(actors,camera,elapsed);
+      clockHands(actors,camera,dials);
+      if(animate){
+        cupSteam(actors,camera,elapsed);
+        chimneySmoke(actors,camera,chimneys,elapsed);
+      }
+      app.classList.toggle('indoors',!!camera.inside);
+      camera.roomMotion=animate&&!!camera.inside;
       festival.update(actors,walking,!panelsOpen()&&!activities.active());
       camera.quality=settings.quality();
       camera.visibility=settings.visibility();
@@ -705,7 +942,7 @@ function nearbyInteriors(entrances,camera,touch,request,limit){
         if(rest?.lying)rise();
         else if(rest)recline(rest.seat);
         else{
-          const bed=nearbyBed(),seat=!bed&&closestSeat();
+          const bed=bedInReach(camera,prepared,occupied,false),seat=!bed&&closestSeat();
           if(seat)recline(seat);else lieDown(bed);
         }
         return;
@@ -716,16 +953,8 @@ function nearbyInteriors(entrances,camera,touch,request,limit){
         return;
       }
       if(!rest&&e.code==='KeyF'){
-        const door=doorway();
-        if(door&&!activities.active()&&!lift&&!velocity&&!snow.scooping()){openDoor(door);return}
-        if(!activities.active()&&!lift&&!velocity&&!snow.scooping()){
-          if(mail.near()){mail.open();return}
-          if(apples.act())return;
-        }
-        const bed=nearbyBed();
-        if(bed){lieDown(bed);return}
-        const seat=closestSeat();
-        if(seat){sit(seat);return}
+        const action=interaction(doorway());
+        if(action){action.run();return}
       }
       if(rest?.lying&&!['KeyH','KeyR'].includes(e.code))return;
       if(!camera.inside&&activities.key(e.code,true)){

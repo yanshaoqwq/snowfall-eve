@@ -69,7 +69,8 @@ test('solo cocoa validates ingredients, timing, order expiry and next shift',()=
 
 test('cocoa HUD joins, switches orders, brews, releases keys on leaving',()=>{
   const game=createCocoaGame();
-  const hud={style:{},setAttribute(){},getContext(){return new Proxy({},{get:()=>()=>{}})}};
+  const hud={style:{},getAttribute(key){return this[key]},setAttribute(key,value){this[key]=value},
+    getContext(){return new Proxy({},{get:()=>()=>{}})}};
   const document={createElement:()=>hud,querySelector:()=>({append(){}})};
   const ui=runInNewContext(readFileSync(new URL('./cocoa.js',import.meta.url),'utf8')+'\ncreateCocoa',{document});
   const client=ui({camera:{x:-6,z:-33},flash(){},send:p=>{
@@ -94,4 +95,26 @@ test('cocoa HUD joins, switches orders, brews, releases keys on leaving',()=>{
   client.key('KeyF',true);
   assert.equal(client.active(),false);
   assert.equal(client.key('KeyE',true),false);
+});
+
+test('touch cocoa board expands the selected recipe and restores the join card on exit',()=>{
+  const state=createCocoaGame(),labels=[];
+  const pen=new Proxy({fillText:t=>labels.push(t)},{get:(o,k)=>o[k]??(()=>{})});
+  const hud={style:{},getAttribute(k){return this[k]},setAttribute(k,v){this[k]=v},getContext:()=>pen,
+    parentElement:{classList:{contains:name=>name==='touch-layout'}}};
+  const document={createElement:()=>hud,querySelector:()=>({append(){}})};
+  const create=runInNewContext(readFileSync(new URL('./cocoa.js',import.meta.url),'utf8')+'\ncreateCocoa',{document});
+  const client=create({camera:{x:-6,z:-33},flash(){},send:p=>state.action(1,p)});
+  const render=()=>{client.sync({...state.state(),me:1,joined:true});client.update(.01)};
+  state.join(1);render();
+  assert.deepEqual([hud.width,hud.height,hud['data-playing']],[640,448,'yes']);
+  assert.deepEqual(labels.filter(t=>t.startsWith('#')),['#1','#2','#3']);
+  assert.match(hud['aria-label'],/第 1 单.*需要黑巧.*已选黑巧/);
+  client.key('ArrowDown',true);render();
+  assert.match(hud['aria-label'],/已选白巧/);
+  client.key('KeyE',true);render();
+  assert.match(hud['aria-label'],/第 2 单/);
+  client.clear();client.update(.01);
+  assert.deepEqual([hud.width,hud.height,hud['data-playing']],[1128,568,'no']);
+  assert.match(hud['aria-label'],/点加入/);
 });

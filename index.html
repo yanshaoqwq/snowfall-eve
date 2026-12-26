@@ -5,13 +5,14 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#14233b">
   <title>雪落之夜 · Snowfall Eve</title>
-  <meta name="description" content="在同一座雪镇相遇。写张圣诞明信片，追一只抱着金苹果的雪兔，或等半点的烟花。电脑和手机浏览器都能玩。">
+  <meta name="description" content="在同一座雪镇相遇。写张圣诞明信片，在平安树下交换苹果，或等半点的烟花。电脑和手机浏览器都能玩。">
   <meta property="og:title" content="雪落之夜 · 圣诞邮局开门了">
   <meta property="og:description" content="在红邮筒里留一封信，给下一位路过雪镇的人。">
   <meta property="og:image" content="https://yanshaoqwq.github.io/snowfall-eve/postcard.jpg">
   <link rel="stylesheet" href="style.css">
   <link rel="stylesheet" href="mobile.css">
-  <link rel="icon" href="snow.svg">
+  <link rel="stylesheet" href="winter.css">
+  <link rel="icon" type="image/svg+xml" href="snow.svg">
 </head>
 <body>
   <main id="app">
@@ -21,7 +22,7 @@
       <canvas id="snowEdge" aria-hidden="true"></canvas>
       <header>
         <div class="logo">
-          <img src="snow.svg" alt="">
+          <img src="snow.svg" width="56" height="56" alt="">
           <h1>雪落之夜<small>SNOWFALL EVE</small></h1>
         </div>
         <nav aria-label="设置">
@@ -63,7 +64,6 @@
             <div id="meetOptions" hidden>
               <label>昵称<input id="nickname" maxlength="12" placeholder="街上旅人" autocomplete="off"></label>
               <label>约见地点<select id="meeting"><option value="">不约地点</option></select></label>
-              <label>雪伙伴<select id="buddy"><option value="0">独自散步</option></select></label>
               <label>公共房间<select id="townRoom"><option value="0">自动分配</option></select></label>
               <span id="roomCount" role="status">开始漫步后联机</span>
               <small>同区域可见 · 按 H 招手 · 地图上看约见点</small>
@@ -98,7 +98,6 @@
               </button>
             </div>
             <label class="option">星灯接力 · 踩亮地星，雪球击星<input type="checkbox" id="showRelay" checked></label>
-            <label class="option">雪伙伴 · 雪堆、提示和跟随<input type="checkbox" id="showBuddies" checked></label>
             <label class="option">节日灯会 · 报时、烟花和提示<input type="checkbox" id="showEve" checked></label>
             <div class="option"><span id="quality-label">画质</span>
               <div class="choices" role="radiogroup" aria-labelledby="quality-label">
@@ -246,6 +245,11 @@
         <div id="albumTotal"></div>
         <div id="albumPages"></div>
         <p id="albumLine"></p>
+        <div class="album-route" aria-live="polite">
+          <strong>一条冬夜短线</strong>
+          <span id="albumRouteStatus">平安树 · 面包摊小铺 · 4号街角咖啡馆 · 玻璃街 B 机位</span>
+          <button type="button" id="albumRouteStart">开始四站短线</button>
+        </div>
         <div class="album-actions">
           <button type="button" id="albumGuide"></button>
           <button type="button" id="albumShoot"></button>
@@ -280,8 +284,10 @@
         <small id="chatStatus" role="status"></small>
       </form>
     </aside>
-    <div id="seatHint" hidden><kbd>F</kbd> 坐下</div>
-    <div id="toast" role="status"></div>
+    <div id="interaction">
+      <div id="seatHint" hidden><kbd>F</kbd> 坐下</div>
+      <div id="toast" role="status"></div>
+    </div>
     <div id="failure" role="alert" hidden></div>
   </main>
   <script src="textures.js"></script>

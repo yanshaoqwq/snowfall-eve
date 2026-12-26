@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 88" preserveAspectRatio="none">
+  <defs>
+    <linearGradient id="silk" x2=".07" y2="1"><stop stop-color="#dd4850"/><stop offset=".19" stop-color="#bd303e"/><stop offset=".86" stop-color="#90223b"/><stop offset="1" stop-color="#6a1f34"/></linearGradient>
+    <pattern id="warp" width="4" height="4" patternUnits="userSpaceOnUse"><path stroke="#ffdfa6" opacity=".11" stroke-width=".8" d="M-1 1L1-1M0 4L4 0M3 5L5 3"/></pattern>
+    <path id="front" d="M24 12Q112 2 179 7T335 5L331 71Q256 78 181 73Q84 69 29 80Z"/>
+  </defs>
+  <path fill="#8e2239" stroke="#632233" stroke-width="1.5" d="M1 20L51 16L58 87L3 84L14 51ZM355 14L306 17L300 82L359 78L345 49Z"/>
+  <path fill="#53182e" d="M29 79L58 87L57 65ZM330 70L300 82L299 65Z"/>
+  <use href="#front" fill="url(#silk)" stroke="#721e36" stroke-width="1.5"/>
+  <use href="#front" fill="url(#warp)"/>
+  <path d="M27 17Q112 7 179 12T332 10M32 75Q89 65 180 68T329 66" fill="none" stroke="#ffdb87" stroke-width="1.4"/>
+  <path d="M29 20Q112 10 179 15T330 13M34 72Q89 62 180 65T327 63" fill="none" stroke="#ffd593" stroke-width="1" stroke-dasharray="3 4"/>
+  <path d="M18 16Q20 6 31 8Q40 0 57 4Q68 0 76 7Q90 4 93 11Q77 12 73 15Q66 11 55 14Q49 21 46 15Q29 13 18 16ZM270 10Q277 0 291 5Q308-1 316 4Q333 0 337 10Q322 7 313 11Q305 8 295 13Q281 8 270 10Z" fill="#f7fdff" stroke="#c0e1e8"/>
+</svg>

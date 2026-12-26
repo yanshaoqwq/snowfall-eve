@@ -253,15 +253,16 @@ function createBells({camera,flash,send}){
   function drawHud(){
     if(!nearby()){hud.hidden=true;return}
     hud.hidden=false;
+    const playingCard=game?'yes':'no';
+    if(hud.getAttribute('data-playing')!==playingCard)hud.setAttribute('data-playing',playingCard);
     pen.clearRect(0,0,412,118);
     const label='市集 · 铜铃合奏';
     const touch=hud.parentElement?.classList.contains('touch-layout');
     if(!game){
-      rect(95,71,222,41,21,'#0c1b30dc');
       text('Do    Re    Mi    Fa    Sol    La    Si',206,53,15,milk,'center');
-      if(touch)text(label+'　点「加入」',206,92,15,gold,'center');
+      if(touch)text(label+'　点「加入」',206,92,15,'#fff','center');
       else{
-        rect(109,80,23,23,6,'#ffebbe');
+        rect(109,80,23,23,3,'#f4faff');
         text('F',120,91,14,'#342920','center');
         text(label+'　加入',144,92,14);
       }
@@ -272,10 +273,6 @@ function createBells({camera,flash,send}){
     const seat=id=>players.indexOf(id)+1;
     const mine=me===turn;
     const done=phase==='complete',listening=phase==='listen',playing=phase==='play';
-    rect(3,4,406,111,19,'#0b1d33e8');
-    pen.strokeStyle='#ffe4b555';
-    pen.lineWidth=1;
-    pen.stroke();
     text('铜铃合奏    '+round+' / 3',20,24,15,gold);
     text('你是 '+seat(me)+' 号   ·   '+players.length+' 人',212,24,13,dim,'center');
     text(touch?'点「离开」':'F 离开',389,24,13,dim,'right');

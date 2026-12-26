@@ -1,7 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createTown} from './town-server.mjs';
-import starRelay from './relay.js';
 import {readFileSync} from 'node:fs';
 import {runInNewContext} from 'node:vm';
 
@@ -22,13 +21,7 @@ function play(t,options){
     s.move();return s;
   }
   function advance(ms=750){now+=ms;town.tick()}
-  function shoot(s){
-    const goal=starRelay().hare(s.state.chase||{start:now+200},now+200);
-    s.move(goal.x,goal.z+3);
-    s.post({type:'snow',x:goal.x,y:1.4,z:goal.z+3,vx:0,vy:(goal.y-1.4+.1962)/.2,vz:-15});
-    advance(200);s.appleAction('hunt');
-  }
-  return {join,advance,shoot};
+  return {join,advance};
 }
 
 test('only the server can put fruit in another visitor’s hands',t=>{
@@ -90,8 +83,7 @@ test('apple handoff checks proximity, facing and room, consumes one fruit and pr
     assert.equal(a.state.event,'miss');
     if(target!==a)assert.equal(target.state.event,undefined);
   }
-  b.move(11.9,-19.5,{nickname:'冬夜',buddy:2});
-  assert.equal(b.pose.buddy,2);
+  b.move(11.9,-19.5,{nickname:'冬夜'});
   advance();a.appleAction('give',b);
   assert.equal(a.state.event,'sent');assert.equal(a.state.who,'冬夜');
   assert.equal(a.state.held,false);assert.equal(b.state.held,true);assert.equal(b.state.event,'received');
@@ -116,23 +108,30 @@ test('tree basket survives an empty square without saving identities and only on
   assert.equal(b.state.basketFruit,false);assert.equal(c.state.basketFruit,false);
 });
 
-test('only verified throws count, teammates share gold and a new hunt starts after cooldown or timeout',t=>{
-  const {join,advance,shoot}=play(t);
-  const a=join(),b=join(),watcher=join();
-  a.appleAction('hunt');assert.ok(!a.state.chase);
-  shoot(a);a.appleAction('hunt');
-  assert.equal(b.state.chase.hits,1);
-  shoot(b);assert.equal(a.state.chase.hits,2);
-  advance();shoot(a);
-  assert.equal(b.state.held,'gold');assert.equal(a.state.held,'gold');
-  assert.equal(watcher.state.held,false);
-  advance();assert.ok(watcher.guests.every(p=>p.held==='gold'));
-  a.move();a.appleAction('leave');
-  assert.equal(a.state.basketFruit,'gold');assert.equal(watcher.state.basketFruit,'gold');
-  watcher.appleAction('take');
-  assert.equal(watcher.state.held,'gold');
-  advance(10001);assert.equal(a.state.chase,null);
-  shoot(b);advance(30001);assert.equal(b.state.event,'escaped');
-  assert.equal(a.state.chase,null);
-  shoot(a);assert.equal(b.state.chase.hits,1);
+test('obsolete actions and poses cannot start a chase or delay a real apple pickup',t=>{
+  const {join,advance}=play(t),a=join(),b=join();
+  a.move(11.9,-18,{buddy:2});
+  const previous=a.state;
+  a.appleAction('hunt');
+  assert.equal(a.state,previous);
+  assert.equal(a.state.chase,undefined);
+  assert.equal(a.state.held,false);
+  a.appleAction('pick');advance();
+  assert.equal(a.state.held,true);
+  assert.ok(b.guests.length);
+  assert.ok(b.guests.every(p=>p.buddy===undefined));
+});
+
+test('an old room snapshot cannot add snowball targets or a chase to the tree',()=>{
+  const status={},notices=[];
+  const create=runInNewContext(readFileSync('buddies.js','utf8')+';peaceApples',{
+    document:{querySelector:()=>status},matchMedia:()=>({matches:false})
+  });
+  const apples=create({x:11.9,z:-18,yaw:0},{people:()=>[]},msg=>notices.push(msg));
+  apples.sync({event:'won',chase:{hits:2},held:false});
+  assert.equal(apples.targets,undefined);
+  assert.equal(apples.prompt(),'摘苹果 · 平安树');
+  assert.deepEqual(notices,[]);
+  apples.sync({held:true,waiting:false});
+  assert.match(apples.prompt(),/寄存/);
 });

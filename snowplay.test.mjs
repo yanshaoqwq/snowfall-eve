@@ -113,6 +113,28 @@ test('fresh snow follows a turning visitor and transient marks melt away',()=>{
   assert.equal(marks.length,0);
 });
 
+test('powder follows the posed sleeve, coat and pleats at the original hit coordinates',()=>{
+  const source=['geometry','portraits','character','frost'].map(f=>readFileSync(f+'.js','utf8')).join('\n');
+  const draw=runInNewContext(source+`
+    const frost=paintFrost;
+    paintFrost=(...args)=>{args[0].surface=args.at(-1);frost(...args)};
+    paintGuest`);
+  for(const [look,y,angle] of [[1,1.088,Math.PI/2],[2,.843,0],[3,.74,0]]){
+    const positions=[];
+    for(const change of [{},{walk:.9,phase:1.1},{seat:1,y:1.33}]){
+      let first;
+      const g={vertex(){},rod(){},drift(){},face(a,b,c,d,color,mode){if(mode===-2)first??=a}};
+      draw(g,{id:look,look,x:0,y:1.62,z:0,yaw:0,walk:0,phase:0,time:1,marks:[{angle,y,age:0}],...change},5);
+      const {limbs,coat,skirt}=g.surface,offset=.007+.21*(look===1?.051:.082);
+      const target=look===1?limbs[1].sleeve(1,angle,offset):look===3?skirt(angle,y,offset):coat(angle,y,offset);
+      assert.ok(first.every((v,i)=>Math.abs(v-target[i])<1e-6));
+      positions.push(first);
+    }
+    assert.notDeepEqual(positions[0],positions[1]);
+    assert.notDeepEqual(positions[0],positions[2]);
+  }
+});
+
 test('gravity leaves a transient mark on the road, cleared after eight seconds',()=>{
   const {tick,tap,mesh}=setup();
   tap('gather');tick(.7);tap('throw');tick(.9);

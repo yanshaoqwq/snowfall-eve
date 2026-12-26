@@ -1,0 +1,77 @@
+/* Snow and type stay white above the street. The snow bank carries the
+   start action, with no separate banner over the illustration. */
+#intro h1,#intro h1 small {color:#fff}
+#intro .logo img {height:auto;filter:none}
+#intro nav button {
+  padding-inline:12px;background:none;border:0;color:white;border-radius:4px;
+  text-shadow:0 1px 5px #061833,0 1px 14px #061833;backdrop-filter:none;
+}
+#intro nav svg {filter:drop-shadow(0 1px 3px #061933)}
+#intro nav button:hover {background:#ffffff1c}
+#settings {
+  background:linear-gradient(160deg,#fff 40%,#f6faff);border-radius:18px;
+  box-shadow:0 18px 72px #03182d50;--cream:#204665;color:#213d55;
+}
+#settings .settings-footer {background:#fff;border-top:1px solid #e4edf3}
+#settings :is(button,#invitation,.choices,.choices span) {border-radius:7px}
+#settings :focus-visible {outline:2px solid #32739d;outline-offset:2px}
+#settings .studio {color:#fff}
+#settings .studio :focus-visible {outline-color:white}
+#settings #resume {color:#fff;background:#254965}
+#settings #resume:hover {background:#183750}
+#settings #changeLook[aria-expanded=true],#settings .looks button[aria-pressed=true] {
+  background:#edf5fa;border-color:#7e9fb8;box-shadow:none;
+}
+@media(max-width:550px){
+  #intro nav button {padding-inline:8px}
+  #intro h1 {font-size:clamp(19px,5.9vw,26px)}
+  #intro h1 small {font-size:8px;letter-spacing:.28em}
+}
+@media(max-width:380px){
+  #intro .logo img {width:32px}
+  #intro nav {gap:0}
+}
+
+/* Unboxed shortcuts and a small shadow stay legible over both snow and sky.
+   Only an open editor needs an opaque writing surface. */
+#chat :is(#chatButton,#talk,#mailButton,#albumButton) {
+  background:none;border:0;color:#fff;letter-spacing:.04em;
+  border-radius:3px;padding:7px 9px;margin:0;min-height:38px;
+  text-shadow:0 1px 3px #08162a,0 0 6px #07172b,0 1px 12px #061329;
+}
+#chat :is(#chatButton,#talk,#mailButton,#albumButton):hover {background:#0e1d343d}
+#chat #mailButton.has-reply,#chat #talk[aria-pressed=true] {color:#ffe4ad}
+#chat button kbd {
+  display:inline;color:inherit;font:11px system-ui;opacity:.8;
+  border:0;border-left:1px solid #ffffff70;border-radius:0;padding:0 0 0 6px;
+  background:none;box-shadow:none;
+}
+.touch-layout #chat button kbd {display:none}
+#starWalk,#starWalk.compact,#albumHint,#appleStatus:not([hidden]),#speaking:not([hidden]) {
+  border:0;border-radius:0;color:#fff;background:none;
+  text-shadow:0 1px 3px #031223,0 0 7px #031223,0 1px 15px #031223;
+}
+#starWalk strong {color:white}
+.indoors #chat :is(#speaking,#appleStatus):not([hidden]) {border:0;background:none}
+#starWalk {text-align:right}
+#mapCard,#chat:has(form:not([hidden])) {border-radius:8px;background:#0b1b30ed;border-color:#ffffff30}
+#interaction :is(#seatHint,#toast) {
+  border:0;border-radius:0;backdrop-filter:none;color:#fff;line-height:1.55;
+  background:none;
+  text-align:center;white-space:normal;overflow-wrap:anywhere;
+  text-shadow:0 1px 3px #071324,0 1px 7px #061329,0 0 14px #061329;
+  padding-inline:16px;
+}
+#interaction #seatHint kbd {
+  color:#163148;background:#f4faff;border:0;box-shadow:none;
+  padding:1px 5px;margin-right:4px;border-radius:3px;text-shadow:none;
+}
+#eve:not([hidden]) {background:none;text-shadow:0 1px 4px #031223,0 0 12px #031223}
+.activity-card[data-playing=no] {filter:drop-shadow(0 1px 2px #061325) drop-shadow(0 1px 5px #061325)}
+.touch-layout:is([data-touch-game=bells],[data-touch-game=cocoa]) #interaction #toast {
+  background:none;border:0;border-radius:0;
+}
+@media(pointer:coarse){
+  #chat :is(#chatButton,#talk,#mailButton,#albumButton){min-height:42px}
+}
+@media(prefers-reduced-motion:reduce){#intro #enterButton svg {transition:none}}
