@@ -342,7 +342,7 @@ export function furnishRoom(id,kind=id===5?'church':id===4?'cafe':'home',assets,
       box(x,-.064,center,board,.128,depth,tone(finish.wood,i%2?1:.91));
       for(let j=1;3.6*j+i%2<depth;j++)box(x,.001,6-3.6*j-i%2,board-.007,.003,.012,dark);
     }
-    if(!levels||preview)box(mid,h+.1,halfway,width+.4,.2,inside,cream);
+    if(!levels)box(mid,h+.1,halfway,width+.4,.2,inside,cream);
     for(const side of [-1,1]){
       const wall=side<0?left:right;
       // Exterior apertures are in door metres. Convert once, then build the
@@ -3726,7 +3726,7 @@ export function furnishRoom(id,kind=id===5?'church':id===4?'cafe':'home',assets,
     parcel(x+dir*(spread?1.43:1.29),z+.56,.51,green);
     parcel(x+dir*(spread?.33:.53),z+(retail?1.185:1.12),.31,cream);
   }
-  if(levels&&!preview)buildTower();
+  if(levels)buildTower();
   function buildTower(){
     const {left:a,right:b,split:m,start:s,turn:t,end:e}=stairs;
     const ceilingHeight=2.89,top=levels.at(-1)+ceilingHeight+.06;
@@ -3773,19 +3773,31 @@ export function furnishRoom(id,kind=id===5?'church':id===4?'cafe':'home',assets,
         const paint=[wallColor,0xb4beb6,0xb3afbb,0xe2bf9c,0x87a5a2,0xba9d84,0x8c9da6,0xc5c199,0xc0b49d,0x93a693][i]||wallColor;
         // Terminate walls inside the ceiling, below the next finished floor.
         const wallH=ceilingHeight+.03;
-        for(const x of [left,right])box(x,base+wallH/2,halfway,.17,wallH,inside,paint);
+        box(right,base+wallH/2,halfway,.17,wallH,inside,paint);
+        const corner=door.upperSide?6+door.upperSide[0]/door.length:front;
+        box(left,base+wallH/2,(rear+corner)/2,.17,wallH,corner-rear,paint);
+        if(corner<front){
+          const depth=front-corner,center=(front+corner)*.5;
+          box(left,base+.31,center,.17,.62,depth,walnut);
+          box(left,base+.62,center,.29,.065,depth,oak);
+          box(left,base+wallH-.14,center,.17,.28,depth,cream);
+          box(left,base+2.12,center,.15,.045,depth,brass);
+          for(let j=0;j<=4;j++)box(left,base+wallH/2,corner+j*depth/4,.17,wallH,.135,iron);
+        }
         box(mid,base+wallH/2,rear+.1,width,wallH,.2,accent);
         box(mid,base+.31,front-.07,width,.62,.14,walnut);
         box(mid,base+.62,front-.12,width,.065,.23,oak);
         box(mid,base+wallH-.14,front-.08,width,.28,.18,cream);
-        const bay=width/10;
+        // The frame lines follow the ten exterior bays, including the
+        // masonry returns at the two ends of the room.
+        const bay=(width+.64)/10;
         for(let j=0;j<=10;j++){
-          const x=left+j*bay;
+          const x=Math.max(left,Math.min(right,left-.32+j*bay));
           box(x,base+wallH/2,front-.07,.135,wallH,.16,iron);
-          if(j<10)box(x+bay/2,base+2.12,front-.08,bay,.045,.12,brass);
         }
+        box(mid,base+2.12,front-.08,width,.045,.12,brass);
         // Shift the drawn curtains between visits to the same plan.
-        const bayIndex=1+(i*3)%8,edge=left+bayIndex*bay;
+        const bayIndex=1+(i*3)%8,edge=left-.32+bayIndex*bay;
         for(const sign of [-1,1]){
           const u=edge+sign*bay*.5;
           box(u,base+2.647,front-.179,bay,.103,.098,walnut);
@@ -3799,7 +3811,7 @@ export function furnishRoom(id,kind=id===5?'church':id===4?'cafe':'home',assets,
         // object rotate independently of the apartment plan, so a repeated
         // home is recognisable from the window side without another heavy
         // furniture layout or a new collision footprint.
-        const sillBay=(i*3+2)%10,sillX=left+(sillBay+.5)*bay,sillZ=front-.34;
+        const sillBay=(i*3+2)%10,sillX=left-.32+(sillBay+.5)*bay,sillZ=front-.34;
         box(sillX,base+.628,sillZ,bay*.72,.078,.31,home.wood);
         box(sillX,base+.674,sillZ-.018,bay*.61,.022,.246,cream);
         switch((i-1)%4){
@@ -3811,10 +3823,52 @@ export function furnishRoom(id,kind=id===5?'church':id===4?'cafe':'home',assets,
             break;
           default: mug(sillX,base+.682,sillZ-.037,'empty',(i%2)?-1:1);
         }
-        // A shallow print above the living-room sideboard changes with the
-        // floor while staying clear of the circulation and exterior view.
+        // The outer ledge stays visible above the street even when the
+        // sofa is hidden by the sill. Stagger the trees and lanterns between
+        // neighbouring homes, leaving the window seats free.
+        const treeBay=[2,8,4,7][(i-1)%4],lampBay=treeBay<5?8:3;
+        for(const j of [treeBay,lampBay]){
+          if(j===sillBay)continue;
+          const u=left-.32+(j+.5)*bay,x=u+(i%2?.46:-.46),y=base+.681,z=front-.314;
+          box(u,base+.628,z,bay*.72,.078,.47,home.wood);
+          box(u,base+.674,z,bay*.68,.018,.44,oak);
+          if(j===treeBay){
+            rod([x,y,z],[x,y+.23,z],.107,red,8,.154);
+            for(let k=0;k<3;k++){
+              const bottom=y+.19+k*.217;
+              rod([x,bottom,z],[x,bottom+.429,z],.29-k*.056,k===1?green:pine,9,.012);
+              for(const sign of [-1,1]){
+                const a=x+sign*(.159-k*.034),b=bottom+.081;
+                box(a,b,z+.115,.055,.055,.052,sign>0?cream:brass,1);
+              }
+            }
+            star(g,x,y+1.082,z,.131);
+          }else{
+            const h=y+.69+.093*(i%3);
+            round(x,y,z,.147,.069,walnut,8);
+            wire([x,y+.062,z],[x,h,z],.028,brass);
+            rod([x,h-.12,z],[x,h+.206,z],.219,0xffd78f,10,.144,1);
+            round(x,h+.196,z,.151,.026,home.wood,10);
+            g.glow(x,h,z+.13,0xffb346,1.73,.26);
+          }
+        }
+        // Paper stars hang behind the glass, between the centre rails.
+        // The small offset keeps both the cord and the star clear of the drape.
+        for(const j of [1,6]){
+          const x=left-.32+(j+.5)*bay+(i%2?.62:-.62),y=base+1.58+.11*((i+j)%3);
+          wire([x,y,front-.35],[x,base+2.68,front-.35],.012,brass);
+          star(g,x,y,front-.35,j===1?.31:.23);
+          g.glow(x,y,front-.35,0xffba56,1.37,.18);
+        }
+        // Timber reveals run into the room. From below, they break up the
+        // underside of the slab and show the distance to the landing lights.
+        for(let j=1;j<10;j+=2){
+          const x=left-.32+j*bay;
+          box(x,base+2.832,front-1.43,.114,.13,2.58,home.wood);
+        }
+        // Hang the print on the solid pier beyond the corner glazing.
         const frame=[0x9d6b49,0x587d78,0x8c5d77,0x7d7592,0xb07a4e][(i-1)%5];
-        const artZ=1.48;
+        const artZ=door.upperSide?corner-1.16:1.48;
         box(left+.078,base+1.86,artZ,.028,.82,.74,frame);
         framedView(left+.094,base+1.86,artZ,.57,1,(i+1)%3);
         // Each landing has its own runner and a lit floor number.
@@ -3845,12 +3899,14 @@ export function furnishRoom(id,kind=id===5?'church':id===4?'cafe':'home',assets,
         for(let j=0;j<count;j++){
           const z=t+run*(j+.5),surface=y((j+.5)/count);
           box(x,surface-.135,z,2.39,.27,run+.001,oak);
+          if(preview)continue;
           box(x,surface+.006,z,1.62,.012,run,accent);
           box(x,surface+.007,z-side*run*.44,2.35,.014,.036,brass);
           if(j%3===1)g.point(m+side*.12,surface+.21,z,0xffc279,.09,1);
         }
         for(const u of [m+side*.16,m+side*2.24]){
           rod([u,y(0)+.92,t],[u,y(1)+.92,s],.042,brass,8);
+          if(preview)continue;
           for(let k=0;k<=6;k++)box(u,y(k/6)+.44,t+(s-t)*k/6,.041,.96,.041,walnut);
         }
       }
@@ -4167,7 +4223,7 @@ export function furnishRoom(id,kind=id===5?'church':id===4?'cafe':'home',assets,
       along(-3.4,-14,-5.9);
       across(-14,-3.4,3.5);
       for(const z of [-9.4,-14.88,-18.77])pendant(-4.7,z);
-      kitchen();washroom();
+      if(!preview){kitchen();washroom()}
       // Coats and wet boots stay by the landing.
       box(5.69,.45,-.49,.61,.087,2.35,oak);
       box(5.69,.13,-.49,.58,.056,2.31,walnut);
@@ -4188,8 +4244,17 @@ export function furnishRoom(id,kind=id===5?'church':id===4?'cafe':'home',assets,
         box(x+.91,.343,3.91,.66,.686,.62,walnut);
         g.block(x+.91,3.91,.66,.62,.69);
         mug(x+.91,.686,3.91);
+        // A brass reading light sits behind the cup on the same end table.
+        // Its shade and reflection are visible from either side of the window.
+        const u=x+1.054,v=4.081;
+        round(u,.687,v,.115,.045,walnut);
+        wire([u,.721,v],[u,1.237,v],.023,brass);
+        rod([u,1.074,v],[u,1.348,v],.174,0xffda94,12,.105,1);
+        round(u,1.34,v,.108,.022,brass);
+        g.glow(u,1.17,v,0xffb95b,1.54,.23);
+        pool(u,v,1.63);
       }
-      for(const z of [-10.18,-12.33])shelves(-2.85,z,1,2);
+      if(!preview)for(const z of [-10.18,-12.33])shelves(-2.85,z,1,2);
     });
     function slattedScreen(x,start,end,color){
       const z=(start+end)/2,d=end-start,n=Math.ceil(d/.178);
@@ -4266,8 +4331,12 @@ export function furnishRoom(id,kind=id===5?'church':id===4?'cafe':'home',assets,
         for(let j=0;j<5;j++)box(-11.72+j*.019,.839+j*.078,-5.38,.58,.074,.361,[green,red,oak][j%3]);
         pot(-10.19,.8,-5.36,1.3);
       }
-      bedroom(bed,color,false,name==='gallery'||name==='garden',name);
-      bedroom(spare,guest,true,name==='vinyl',name);
+      // Bedrooms are behind the solid cross wall and the pocket doors.
+      // The street model reuses the actual lounge furniture and light plans.
+      if(!preview){
+        bedroom(bed,color,false,name==='gallery'||name==='garden',name);
+        bedroom(spare,guest,true,name==='vinyl',name);
+      }
       // Bedrooms always precede the lounge seats and study in the ID list.
       if(name==='vinyl'){
         rug(-9.75,-1.48,5.6,5.48,color);

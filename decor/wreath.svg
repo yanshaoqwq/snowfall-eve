@@ -1,0 +1,47 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 150 154">
+  <defs>
+    <linearGradient id="gold" x2="1" y2=".42">
+      <stop stop-color="#995023"/><stop offset=".27" stop-color="#ffd275"/><stop offset=".43" stop-color="#fff6c3"/><stop offset=".74" stop-color="#e2983e"/><stop offset="1" stop-color="#ffda85"/>
+    </linearGradient>
+    <radialGradient id="fruit" cx=".32" cy=".28" r=".67"><stop stop-color="#ffad8a"/><stop offset=".4" stop-color="#ee4e44"/><stop offset="1" stop-color="#95223a"/></radialGradient>
+    <g id="blade">
+      <path d="M0 0Q-8-3-8-9Q-3-10-5-17Q0-18 2-26Q5-18 10-16Q6-11 10-8Q7-2 0 0" fill="#2b735f" stroke="#163f42" stroke-width=".9"/>
+      <path d="M0 0L2-24Q4-18 9-16Q5-11 9-8Q7-3 0 0" fill="#569477"/>
+      <path d="M0 1L2-24M1-6L-5-11M1-11L6-15" fill="none" stroke="#c2d693" stroke-width="1"/>
+    </g>
+    <g id="pine" stroke-linecap="round" fill="none">
+      <path d="M-20 31Q-9 9 14 0" stroke="#163f3e" stroke-width="4"/>
+      <path d="M-17 26L-21 9M-13 20L-12 1M-7 14L-5-4M0 9L6-5M-18 28L-1 25M-14 23L6 17M-9 16L11 11M-3 10L16 5" stroke="#134b48" stroke-width="3.5"/>
+      <path d="M-16 26L-18 11M-12 20L-10 4M-7 15L-3 1M0 9L7-2M-17 28L-2 23M-11 20L5 15M-6 14L11 9M-1 9L13 3" stroke="#72aa89" stroke-width="1.7"/>
+    </g>
+    <g id="bough">
+      <use href="#pine" transform="translate(71 2) rotate(14)"/>
+      <use href="#blade" transform="translate(81 29) rotate(-36)"/>
+      <use href="#blade" transform="translate(67 30) rotate(64) scale(.86)"/>
+      <use href="#blade" transform="translate(69 19) rotate(120) scale(.78)"/>
+      <circle cx="65" cy="19" r="5.5" fill="url(#fruit)"/><circle cx="74" cy="15" r="4.4" fill="url(#fruit)"/>
+      <circle cx="84" cy="24" r="2.6" fill="#ffe49b"/>
+    </g>
+    <g id="bell">
+      <path d="M-4 2Q-6-10 0-10Q6-10 4 2" fill="none" stroke="#f6bd60" stroke-width="3"/>
+      <path d="M-22 33Q-14 23-15 13Q-13-1 0-1Q13-1 15 13Q14 23 22 33Z" fill="url(#gold)" stroke="#974323" stroke-width="1.6"/>
+      <path d="M-15 22Q0 18 15 22M-17 26Q0 22 17 26" fill="none" stroke="#aa602e" stroke-width="1.5"/>
+      <ellipse cy="33" rx="22" ry="5" fill="#69362b" stroke="#ffe09a" stroke-width="3"/>
+      <circle cy="35" r="5.7" fill="url(#gold)"/>
+      <path d="M-9 7L-10 15" stroke="#fffae0" stroke-width="3" stroke-linecap="round"/>
+    </g>
+  </defs>
+  <circle cx="75" cy="73" r="50" fill="#112f39" fill-opacity=".5" stroke="#143f41" stroke-width="19"/>
+  <circle cx="75" cy="73" r="41" fill="none" stroke="#f3cf81" stroke-width="1.5"/>
+  <use href="#bough"/><use href="#bough" transform="rotate(45 75 73)"/><use href="#bough" transform="rotate(90 75 73)"/>
+  <use href="#bough" transform="rotate(135 75 73)"/><use href="#bough" transform="rotate(180 75 73)"/>
+  <use href="#bough" transform="rotate(225 75 73)"/><use href="#bough" transform="rotate(270 75 73)"/><use href="#bough" transform="rotate(315 75 73)"/>
+  <path fill="#fff" stroke="#bcdfea" stroke-width="2" d="M17 44Q16 34 27 32Q30 18 43 20Q49 8 64 10Q70 0 80 7Q96 5 104 16Q118 13 123 27Q133 31 132 39Q125 35 121 38Q114 38 113 30Q103 33 100 25Q85 29 83 20Q69 24 63 19Q57 26 44 25Q44 33 34 34Q28 42 17 44Z"/>
+  <use href="#bell" transform="translate(69 53) rotate(23) scale(.98)"/>
+  <use href="#bell" transform="translate(82 52) rotate(-24) scale(.9)"/>
+  <path d="M75 115Q58 126 51 148L64 143L70 152L77 121L87 151L92 143L107 149Q99 129 79 114" fill="#ae233b" stroke="#791b34" stroke-width="2"/>
+  <path d="M73 112Q40 88 40 111Q34 139 73 121M76 112Q108 87 111 110Q120 137 77 121" fill="url(#fruit)" stroke="#802038" stroke-width="2"/>
+  <path d="M44 120Q45 111 69 116Q51 129 44 120M106 117Q104 109 81 116Q101 126 106 117" fill="#7a2435"/>
+  <rect x="67" y="106" width="16" height="18" rx="5" fill="url(#fruit)" stroke="#ffbc79" stroke-width="2"/>
+  <path fill="#fff7cc" d="M45 42L47 48L53 50L47 52L45 59L43 52L37 50L43 48ZM103 35L105 41L111 43L105 45L103 51L101 45L95 43L101 41Z"/>
+</svg>

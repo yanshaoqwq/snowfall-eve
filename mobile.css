@@ -9,6 +9,8 @@
   --key:clamp(51px,14.6vmin,68px);
   --stick:clamp(108px,30vmin,154px);
   --gap:clamp(7px,2.4vmin,14px);
+  --order-key:clamp(92px,29vmin,134px);
+  --usable:calc(100vw - var(--left) - var(--right));
   -webkit-tap-highlight-color:transparent;
   -webkit-text-size-adjust:100%;
 }
@@ -72,7 +74,7 @@
 #touchPad.seated .touch-actions {grid-template-columns:auto}
 .touch-orders,.touch-brew {display:none}
 #touchPad[data-game=cocoa] :is(.touch-orders,.touch-brew) {display:grid}
-#touchPad :is(.touch-orders,.touch-brew) button {width:clamp(92px,29vmin,134px);height:44px;border-radius:22px;font-size:14px}
+#touchPad :is(.touch-orders,.touch-brew) button {width:var(--order-key);height:44px;border-radius:22px;font-size:14px}
 #touchPad .touch-brew [data-input=Space] {background:var(--cream);color:#15283b;text-shadow:none}
 #touchPad .touch-brew [data-input=Space].pressed {background:#ffbf67}
 
@@ -101,13 +103,61 @@
   bottom:calc(var(--bottom) + var(--stick) + var(--gap) + var(--edge) + 52px)!important;
 }
 .touch-layout .cocoa-hud {width:min(564px,144vw)!important}
+.touch-layout:has(#composer:not([hidden])) .activity-card {visibility:hidden}
+.touch-layout #chat:has(#composer:not([hidden])) {
+  display:flex;flex-direction:column;
+  max-height:calc(100dvh - var(--top) - var(--bottom) - 18px);
+  max-width:calc(var(--usable) - 2 * var(--edge));
+}
+.touch-layout #composer:not([hidden]) {flex:none}
+.touch-layout #chat:has(#composer:not([hidden])) #messages {min-height:0}
+/* Reserve one line for the latest message. Full history stays in the composer. */
+.touch-layout:is([data-touch-game=bells],[data-touch-game=cocoa]) {
+  --notice-bottom:calc(var(--bottom) + var(--edge) + 144px + 2 * var(--gap));
+  --notice-width:min(92vw,440px);
+}
+.touch-layout[data-touch-game=bells] {
+  --notice-bottom:calc(var(--bottom) + var(--edge) + max(var(--stick) + var(--gap) + 44px, 2 * var(--key) + var(--gap)) + 12px);
+}
 .touch-layout:is([data-touch-game=bells],[data-touch-game=cocoa]) #chat:not(:has(form:not([hidden]))) :is(#albumButton,#mailButton):not([hidden]) {display:none}
+.touch-layout:is([data-touch-game=bells],[data-touch-game=cocoa]) :is(#toast,#chat.recent:not(:has(form:not([hidden]))) #messages) {
+  position:fixed;left:calc((100vw + var(--left) - var(--right)) / 2);transform:translateX(-50%);
+  bottom:var(--notice-bottom);top:auto;max-width:var(--notice-width);width:max-content;
+  font-size:12px;line-height:1.45;text-align:center;
+}
+.touch-layout:is([data-touch-game=bells],[data-touch-game=cocoa]) #toast {
+  padding:5px 10px;background:#0c2037ef;border-radius:8px;
+}
+.touch-layout:is([data-touch-game=bells],[data-touch-game=cocoa]) #chat.recent:not(:has(form:not([hidden]))) #messages {
+  width:var(--notice-width);
+}
+.touch-layout:is([data-touch-game=bells],[data-touch-game=cocoa]) #chat.recent:not(:has(form:not([hidden]))) #messages p {
+  max-width:100%;margin:0 auto;padding:6px 10px;white-space:nowrap;text-overflow:ellipsis;overflow:hidden;
+  border-radius:8px;background:#0b233df0;
+}
+.touch-layout:is([data-touch-game=bells],[data-touch-game=cocoa]) #chat:not(:has(form:not([hidden]))) #messages p:not(:last-child),
+.touch-layout:is([data-touch-game=bells],[data-touch-game=cocoa]):has(#toast.show) #chat.recent:not(:has(form:not([hidden]))) #messages {
+  display:none;
+}
+.touch-layout #chat.recent:has(#messages p) #chatButton {border-color:#ffe0a1;color:#ffdfa4}
+.touch-layout:is([data-touch-game=bells],[data-touch-game=cocoa]) .activity-card {
+  left:calc((100vw + var(--left) - var(--right)) / 2)!important;
+}
 @media (orientation:portrait) {
   .touch-layout:is([data-touch-game=bells],[data-touch-game=cocoa]) #chat {
     top:calc(var(--top) + 12px);
   }
   .touch-layout:is([data-touch-game=bells],[data-touch-game=cocoa]) #touchPad [data-input=KeyH] {display:none}
-  .touch-layout[data-touch-game=bells] #messages {margin-top:calc(min(27.5vw,118px) + 16px)}
+  .touch-layout.walking[data-touch-game=""]:has(.activity-card:not([hidden])) #toast {
+    bottom:calc(var(--bottom) + var(--edge) + var(--stick) + var(--gap) + 60px + min(80px,19vw));
+  }
+  .touch-layout.walking[data-touch-game=""]:has(.activity-card:not([hidden])) #chat:not(:has(form:not([hidden]))) #messages {
+    max-height:16dvh;
+  }
+  .touch-layout[data-touch-game=cocoa] .cocoa-hud {
+    top:calc((100dvh + var(--top) + 14px - var(--notice-bottom)) / 2);
+    width:min(96vw,430px,calc((100dvh - var(--top) - var(--notice-bottom) - 106px) * 10 / 7))!important;
+  }
   .touch-layout.walking #chat:not(:has(form:not([hidden]))) {
     display:grid;grid-template-columns:52px 100px;justify-items:start;column-gap:4px;
   }
@@ -121,10 +171,8 @@
   top:calc(var(--top) + 64px);bottom:auto!important;width:min(96vw,412px)!important;
 }
 .touch-layout[data-touch-game=cocoa] .cocoa-hud {
-  top:48%;bottom:auto!important;transform:translate(-50%,-50%)!important;
-  width:min(98vw,600px)!important;
+  bottom:auto!important;transform:translate(-50%,-50%)!important;
 }
-.touch-layout[data-touch-game=bells] #toast {top:auto;bottom:calc(var(--bottom) + var(--stick) + var(--edge) + 58px)}
 .touch-layout header {
   left:calc(var(--left) + var(--edge));right:calc(var(--right) + var(--edge));
 }
@@ -146,18 +194,43 @@
 .touch-layout #settings #guide {gap:8px}
 .touch-layout #changeLook {margin-left:0;padding:8px 10px;white-space:nowrap}
 @media (orientation:landscape) {
-  .touch-layout[data-touch-game=bells] #chat:not(:has(form:not([hidden]))) {max-width:18vw}
   .touch-layout .activity-card {bottom:calc(var(--bottom) + var(--edge))!important}
+  .touch-layout[data-touch-game=""] .cocoa-hud {
+    width:min(564px,calc((var(--usable) - 2 * (var(--thumb-inset) + var(--edge) + 2 * var(--key) + var(--gap) + 6px)) * 2))!important;
+  }
+  .touch-layout:is([data-touch-game=bells],[data-touch-game=cocoa]) {
+    --notice-bottom:calc(var(--bottom) + var(--edge));
+    --notice-width:min(440px,calc(var(--usable) - 2 * (var(--edge) + var(--thumb-inset) + max(var(--stick), 2 * var(--key) + var(--gap)) + 8px)));
+    --game-width:calc(var(--usable) - 2 * (var(--edge) + var(--order-key) + 8px));
+  }
+  .touch-layout:is([data-touch-game=bells],[data-touch-game=cocoa]) #chat:not(:has(form:not([hidden]))) {
+    top:calc(var(--top) + 10px);width:var(--order-key);display:flex;
+    flex-direction:column;align-items:flex-start;gap:5px;
+  }
+  .touch-layout:is([data-touch-game=bells],[data-touch-game=cocoa]) #chat #talk {
+    margin:0;padding-inline:5px;max-width:100%;font-size:12px;
+  }
+  .touch-layout:is([data-touch-game=bells],[data-touch-game=cocoa]) #touchPad [data-input=KeyH] {
+    left:auto;right:calc(var(--right) + var(--edge));top:calc(var(--top) + 59px);
+  }
   .touch-layout[data-touch-game=bells] .bells-hud {
-    top:calc(var(--top) + 6px);width:min(412px,60vw,122dvh)!important;
+    top:calc(var(--top) + 6px);width:min(412px,var(--game-width),122dvh)!important;
   }
   .touch-layout[data-touch-game=cocoa] .cocoa-hud {
-    width:min(580px,calc(100vw - var(--left) - var(--right) - clamp(232px,70vmin,350px)),154dvh)!important;
+    top:calc((100dvh + var(--top) - var(--notice-bottom) - 40px) / 2);
+    width:min(430px,var(--game-width),calc((100dvh - var(--top) - var(--notice-bottom) - 68px) * 10 / 7))!important;
   }
-  .touch-layout #toast,.touch-layout[data-touch-game=bells] #toast {
-    top:calc(var(--top) + 12px);bottom:auto;max-width:min(440px,calc(100vw - var(--left) - var(--right) - 236px));
+  .touch-layout.walking[data-touch-game=""]:not(.indoors) #toast {
+    top:calc(var(--top) + 12px);bottom:auto;transform:none;margin-inline:auto;
+    left:calc(var(--left) + var(--edge) + 210px);right:calc(var(--right) + var(--edge) + 85px);
+    max-width:min(440px,calc(var(--usable) - 2 * var(--edge) - 295px));padding:5px 10px;
   }
-  .touch-layout[data-touch-game=bells] #toast {top:auto;bottom:calc(var(--bottom) + var(--edge))}
+}
+@media (orientation:landscape) and (max-height:480px) {
+  .touch-layout[data-touch-game=""] #chat.recent:not(:has(form:not([hidden]))) #messages p:not(:last-child) {display:none}
+  .touch-layout[data-touch-game=""] #chat.recent:not(:has(form:not([hidden]))) #messages p:last-child {
+    max-width:100%;padding:4px 8px;margin:3px 0 0;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+  }
 }
 @media (orientation:landscape) and (max-height:540px) {
   .touch-layout #settings:has(#wardrobe:not([hidden])) .settings-body {padding-block:8px}

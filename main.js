@@ -33,8 +33,8 @@ function mouseLook(turn){
 }
 
 // The network already supplies a world-space position and support height.
-// A stair landing belongs to the nearest storey. A jump in the street never
-// opens an apartment, even if the visitor is in front of its window.
+// A stair landing belongs to the nearest storey. Only a real resident
+// warrants the detailed model at a distance. Empty windows still transmit.
 function occupiedFloors(d,people,camera){
   if(!d||camera.inside===d)return 0;
   let mask=0;
@@ -52,10 +52,11 @@ function occupiedFloors(d,people,camera){
 // The cached plane is for sight lines only. It never gets a door or a handle.
 const sideViews=new WeakMap();
 function sideView(d){
-  if(!d.sideWindows?.length)return;
+  if(!d.sideWindows?.length&&!d.upperSide)return;
   if(sideViews.has(d))return sideViews.get(d);
-  const u=d.sideWindows[0][4],s=Math.sign(u);
-  const windows=d.sideWindows.map(([a,b,lo,hi])=>s<0?[a,b,lo,hi,0]:[-b,-a,lo,hi,0]);
+  const u=d.upperSide?.[2]??d.sideWindows[0][4],s=Math.sign(u);
+  const windows=d.upperSide?[[d.upperSide[0],d.upperSide[1],d.levels[1]+.59,d.levels.at(-1)+2.66,0]]:
+    d.sideWindows.map(([a,b,lo,hi])=>s<0?[a,b,lo,hi,0]:[-b,-a,lo,hi,0]);
   const face={x:d.x+u*d.nz,z:d.z-u*d.nx,nx:s*d.nz,nz:-s*d.nx,
     left:Math.min(...windows.map(w=>w[0])),right:Math.max(...windows.map(w=>w[1])),windows};
   sideViews.set(d,face);
@@ -68,7 +69,7 @@ function nearbyInteriors(entrances,camera,touch,request,limit){
     const current=camera.inside;
     return {door:null,detail:current,fronts:streetView(current,entrances,camera,limit)};
   }
-  let door=null,distance=2.32;
+  let door=null,distance=2.32,tower;
   const nearby=[],range=touch?32:42,fx=Math.sin(camera.yaw),fz=-Math.cos(camera.yaw);
   for(const d of entrances){
     const x=camera.x-d.x,z=camera.z-d.z;
@@ -86,27 +87,29 @@ function nearbyInteriors(entrances,camera,touch,request,limit){
       if(distance>=-.08)gap=Math.min(gap,Math.hypot(distance,Math.max(0,side.left-along,along-side.right)));
     }
     const occupied=d.levels&&camera.occupiedFloors;
-    if(gap>(occupied?98:range)+(camera.fronts?.includes(d)?4:0))continue;
     const facing=-(x*fx+z*fz)/Math.max(.1,Math.hypot(x,z));
+    // The roofline is visible from well beyond the shop preview radius.
+    // Reserve a view, never the handle, when looking across the avenue.
+    const skyline=d.levels&&facing>.28;
+    if(gap>(occupied||skyline?98:range)+(camera.fronts?.includes(d)?4:0))continue;
+    if(skyline)tower=d;
     const score=gap-(occupied&&facing>.1?86:0)+(1-facing)*9-(camera.fronts?.includes(d)?2:0)-(d===request?2:0);
     nearby.push({d,gap,score});
   }
   nearby.sort((a,b)=>a.score-b.score);
   const focus=door||nearby[0]?.d;
-  const fronts=focus?[focus]:[];
+  const fronts=door&&!door.hall?streetView(door,entrances,camera,limit):focus?[focus]:[];
   for(const {d} of nearby){
-    if(d!==focus&&!d.hall)fronts.push(d);
     if(fronts.length===limit)break;
+    if(!d.hall&&!fronts.includes(d))fronts.push(d);
   }
-  // A lobby preview is enough while passing an empty apartment block.
+  // The street model includes the upper windows but owns no collision data.
   // Start preparing the stairs before the handle comes within reach.
   const detailRange=(focus?.levels?5:touch?12:17)+(focus===request?5:0);
-  const needsDetail=focus&&(door||focus.hall||focus.levels&&camera.occupiedFloors||nearby[0].gap<detailRange);
-  if(door&&!door.hall){
-    const through=streetView(door,entrances,camera,limit);
-    for(const d of fronts)if(through.length<limit&&!through.includes(d))through.push(d);
-    return {fronts:through,door,detail:door};
-  }
+  const needsDetail=focus&&(door||focus.hall||(focus.levels?
+    camera.occupiedFloors||Math.hypot(camera.x-focus.x,camera.z-focus.z)<detailRange:
+    nearby[0].gap<detailRange));
+  if(tower&&limit>1&&!fronts.includes(tower))fronts[limit-1]=tower;
   return {fronts,door,detail:needsDetail?focus:null};
 }
 
@@ -152,6 +155,7 @@ function streetView(current,entrances,camera,limit){
         }
       }
       if(f.span)project(-f.span*.5,f.span*.5,-(f.recess||0));
+      if(f.levels)project(f.left,f.right,-.521);
       for(const [lo,hi,,,v] of f.windows||[])project(lo,hi,v);
       if(miss===Infinity)return;
       // Penalise a face behind the viewer, retaining it as a fallback while
@@ -166,7 +170,7 @@ function streetView(current,entrances,camera,limit){
     }
   }
   through(current);
-  const side=sideView(current);
+  const side=current.sideWindows?.length&&sideView(current);
   if(side)through(side);
   const options=Array.from(scores,([d,score])=>({d,score}));
   options.sort((a,b)=>a.score-b.score);
@@ -373,7 +377,7 @@ function drawOperatedProp(g,door,toy,dt,animate){
   function buildRoom(door,signal,preview=false,lane=preview?1:0){
     const fallback=async()=>{
       if(signal.aborted)return;
-      const {loadDecor,furnishRoom}=await import('./interiors.js?v=1d082826af70');
+      const {loadDecor,furnishRoom}=await import('./interiors.js?v=e3baddb85948');
       const assets=preview?null:await loadDecor(door.kind,signal);
       if(!signal.aborted)return furnishRoom(door.id,door.kind,assets,door,preview);
     };
@@ -391,7 +395,7 @@ function drawOperatedProp(g,door,toy,dt,animate){
       };
       signal.addEventListener('abort',()=>{builder?.postMessage({});resolve()},{once:true});
       const scripts=Array.from(document.scripts,s=>s.src).filter(s=>/\/(renderer|geometry|town)\.js(\?|$)/.test(s));
-      builder.postMessage({job:id,door,preview,scripts,source:new URL('./interiors.js?v=1d082826af70',location.href).href});
+      builder.postMessage({job:id,door,preview,scripts,source:new URL('./interiors.js?v=e3baddb85948',location.href).href});
     }).catch(error=>{
       if(signal.aborted)return;
       console.warn('Room worker unavailable',error);
@@ -404,17 +408,18 @@ function drawOperatedProp(g,door,toy,dt,animate){
     return roomSurface(door,{obstacles,bounds,tower,seats,beds,props});
   }
   function previewFronts(list){
-    const upper=d=>!!(d.levels&&camera.occupiedFloors);
+    // Always secure the lightweight floors first. A separate request can
+    // add detailed furniture for the residents while the lobby stays open.
+    const upper=d=>!!(d.levels&&camera.occupiedFloors&&d!==request&&device.hasPreview(d));
     if(previewJob){
       if(list.includes(previewDoor)&&previewDetailed===upper(previewDoor)&&
-          !(previewDetailed&&previewDoor===request)&&!device.hasPreview(previewDoor,previewDetailed))return;
+          !device.hasPreview(previewDoor,previewDetailed))return;
       previewJob.abort();previewJob=null;
     }
     // Looking through another shop's glass may put an occupied apartment
     // in the secondary slot. Build it in the preview lane, leaving door
     // control and the active room's collision model alone.
-    const d=list.find(d=>!d.hall&&!skippedPreviews.has(d)&&
-      !(upper(d)&&d===request)&&!device.hasPreview(d,upper(d)));
+    const d=list.find(d=>!d.hall&&!skippedPreviews.has(d)&&!device.hasPreview(d,upper(d)));
     if(!d)return;
     previewDoor=d;
     previewJob=new AbortController();

@@ -14,6 +14,14 @@ function createCocoa({camera,flash,send}){
   document.querySelector('#app').append(hud);
   const ctx=hud.getContext('2d');
   ctx.scale(2,2);
+  let compact=false;
+  function sizePanel(small){
+    if(small===compact)return;
+    compact=small;
+    hud.width=2*(small?320:w);
+    hud.height=2*(small?224:h);
+    ctx.scale(2,2);
+  }
   const gold='#ffd898',milk='#fffaf0',dim='#c4d7ed',mint='#91edcb',rose='#ffab99';
   let board=null,slot=0,choice=0,time=0,age=0,waiting=0;
   function nearby(){
@@ -108,6 +116,63 @@ function createCocoa({camera,flash,send}){
     text(people?'同单伙伴 × '+people:o.helpers?'已做 '+o.step+' 步':'待制作',x+10,123,11,people?mint:dim);
     if(selected)text('当前',x+160,123,11,gold,'right');
   }
+  // On a phone, keep all three timers visible and expand only the selected recipe.
+  function drawCounter(){
+    const {left,crew,orders,score,cups,combo,event}=board;
+    const me=crew.find(p=>p.id===board.me),o=orders[slot];
+    if(!left){
+      cup(160,54,3);
+      text('今夜打烊  ·  '+score+' 分',160,90,19,gold,'center',650);
+      text('送出 '+cups+' 杯    合作 '+board.teamwork+' 杯    超时 '+board.lost+' 单',160,121,14,milk,'center');
+      text('最长连单 × '+board.longest+'    你完成了 '+me.steps+' 步',160,148,13,dim,'center');
+      text('点「制作 / 交杯」再开一班',160,184,14,gold,'center');
+      return;
+    }
+    text('电车可可铺',15,29,15,gold,'left',650);
+    text(cups+' 杯  ·  连单 ×'+combo,153,29,12,dim,'center');
+    text(score+' 分',255,29,13,mint,'right');
+    text(Math.ceil(left)+'s',304,29,14,left<=12?rose:milk,'right',650);
+    orders.forEach((order,i)=>{
+      const x=13+100*i,selected=slot===i;
+      rect(x,45,94,50,6,selected?'#923447':'#d5ecff16');
+      if(selected){ctx.lineWidth=1.5;ctx.strokeStyle=gold;ctx.stroke()}
+      text('#'+order.id,x+8,59,12,selected?gold:dim);
+      text(Math.ceil(order.life)+'s',x+86,59,12,order.life<9?rose:milk,'right');
+      text(stages[order.step],x+47,79,14,selected?milk:dim,'center',selected?650:500);
+    });
+    o.recipe.forEach((item,i)=>{
+      const color=i<o.step?mint:i===o.step?gold:dim;
+      text((i<o.step?'✓ ':i===o.step?'▸ ':'')+ingredients[i][item],60+100*i,111,13,color,'center');
+    });
+    if(o.step===3){
+      cup(45,154,3);
+      text('点「制作 / 交杯」趁热送出',82,144,15,gold);
+      text(solo?'下一份订单马上就来':'和伙伴合做一单，额外 +25',82,166,13,dim);
+    }else{
+      ingredients[o.step].forEach((label,i)=>{
+        const x=13+100*i;
+        rect(x,126,94,26,4,i===choice?milk:'#c3d6ec18');
+        text(label,x+47,139,13,i===choice?'#4b262d':dim,'center');
+      });
+      gauge(o,20,169,280);
+    }
+    const partners=crew.filter(p=>p.id!==board.me&&p.slot===slot).length;
+    const hint=o.step===3?'制作完成':o.recipe[o.step]===choice?'光点进金区时点制作':'用右侧选料键切换配料';
+    const note=me.note||event||hint;
+    text(note,160,192,13,me.note||event?gold:milk,'center');
+    if(partners)text('同单伙伴 × '+partners,160,207,11,mint,'center');
+  }
+  function gauge(o,x,y,width){
+    const {phase,center,radius}=o.gauge;
+    const mid=x+width*center,half=width*radius,bonus=width*.067;
+    rect(x,y-3, width,7,3,'#b4c8e745');
+    rect(mid-half,y-6,2*half,13,6,'#c3824a');
+    rect(mid-bonus,y-6,2*bonus,13,5,gold);
+    const t=(phase+Math.min(age,.12)*(.51+.09*o.step))%2;
+    const point=x+width*(1-Math.abs(1-t));
+    rect(point-7,y-9,14,19,7,'#302220');
+    rect(point-5,y-8,10,16,5,milk);
+  }
   function draw(touch){
     const p=board.crew.find(entry=>entry.id===board.me);
     const {left,crew,score,cups,combo,event,orders}=board;
@@ -121,8 +186,6 @@ function createCocoa({camera,flash,send}){
       text(touch?'点「制作 / 交杯」再开一班，或点「离开」':'空格  再开一班        F  离开',282,238,15,gold,'center');
       return;
     }
-    rect(2,2,w-4,h-4,21,'#091a30f2');
-    ctx.lineWidth=1;ctx.strokeStyle='#f4dbba70';ctx.stroke();
     text('电车可可铺',18,28,17,gold,'left',650);
     text(crew.length+' 人  ·  '+cups+' 杯  ·  连单 ×'+combo,124,29,13,dim);
     text(score+' 分',355,28,16,mint,'right');
@@ -135,7 +198,7 @@ function createCocoa({camera,flash,send}){
       text(touch?'完成了！点「制作 / 交杯」送出这一杯':'完成了！按空格送出这一杯',78,161,16,gold);
       text(solo?'送出这杯后会收到下一份订单':'队友也可以帮忙交付，多人完成同一单有额外奖励',78,191,14,dim);
     }else{
-      const options=ingredients[o.step],gauge=o.gauge;
+      const options=ingredients[o.step];
       text('需要 '+options[o.recipe[o.step]],78,161,15,gold);
       options.forEach((name,i)=>{
         const x=180+i*66,selected=i===choice;
@@ -143,14 +206,7 @@ function createCocoa({camera,flash,send}){
         text(name,x+30,161,13,selected?'#422e26':dim,'center');
       });
       text(o.recipe[o.step]===choice?'配料正确':'↑ ↓  换配料',543,161,14,o.recipe[o.step]===choice?mint:rose,'right');
-      const center=78+464*gauge.center,half=464*gauge.radius;
-      rect(78,190,464,7,3,'#b4c8e745');
-      rect(center-half,187,2*half,13,6,'#c3824a');
-      rect(center-31,187,62,13,5,gold);
-      const phase=(gauge.phase+Math.min(age,.12)*(.51+.09*o.step))%2;
-      const point=78+464*(1-Math.abs(1-phase));
-      rect(point-7,184,14,19,7,'#302220');
-      rect(point-5,185,10,16,5,milk);
+      gauge(o,78,193,464);
     }
     const hint=o.step===3?'趁热送出，别让它凉掉':o.recipe[o.step]===choice?
       '光点进金区'+(touch?'点制作':'按空格加工')+'，正中额外 +8':'按 ↑ ↓ 选中订单需要的材料';
@@ -171,8 +227,16 @@ function createCocoa({camera,flash,send}){
       return;
     }
     hud.hidden=false;
+    const playing=board?.joined?'yes':'no';
+    if(hud.getAttribute('data-playing')!==playing)hud.setAttribute('data-playing',playing);
+    sizePanel(!!(touch&&board?.joined));
+    const current=board?.joined&&board.orders[slot];
+    const caption=!current?'电车可可铺 · '+(touch?'点加入':'按 F 加入'):!board.left?'打烊 · '+board.cups+' 杯':
+      '第 '+(slot+1)+' 单 · '+stages[current.step]+(current.step<3?' · 需要'+ingredients[current.step][current.recipe[current.step]]+' · 已选'+ingredients[current.step][choice]:'');
+    if(hud.getAttribute('aria-label')!==caption)hud.setAttribute('aria-label',caption);
     ctx.clearRect(0,0,w,h);
-    if(board?.joined)draw(touch);
+    if(compact)drawCounter();
+    else if(board?.joined)draw(touch);
     else{
       rect(153,235,258,42,21,'#0c1b30ee');
       if(touch)text(waiting?'正在连接…':'电车可可铺　点「加入」',282,256,15,gold,'center');

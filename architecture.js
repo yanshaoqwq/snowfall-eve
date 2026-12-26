@@ -1026,7 +1026,13 @@ function streetDoors(g){
       d.back=d.depth+Math.abs((x-building.x)*nx+(z-building.z)*nz)-d.depth*.5;
       d.hall=building.kind==='church'||building.kind==='clock';
       d.length=d.hall?1:Math.min(1,d.back/12);
-      if(building.levels)d.levels=building.levels;
+      if(building.levels){
+        d.levels=building.levels;
+        // The four bays around the plaza corner belong to the lounge.
+        // Beyond them the bedrooms have solid headboard walls.
+        const edge=d.depth-d.back;
+        d.upperSide=[edge-4*d.depth/Math.round(d.depth/2.72),edge,d.left-.32-.139];
+      }
       // Generate door hardware only after the accessible face is known.
       for(const face of building.doors){
         face.draw(face===d,face.nx===-nx&&face.nz===-nz);

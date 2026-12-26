@@ -1,0 +1,217 @@
+/* Snow, woven trim and illustrated stationery share the street's cold blue shadows. */
+:root {
+  --berry:#a32640;
+  --spruce:#164b4d;
+  --brass:#f7ce83;
+  --fir:url("decor/fir.svg?v=29708b47ac1d");
+  --seam:url("decor/stitches.svg?v=5ca2b4c6af6e");
+  --drift:url("decor/powder.svg?v=30d0d4c8a47a");
+  --village:url("decor/village.svg?v=373621983823");
+  --ribbon:url("decor/ribbon.svg?v=b4ecad6b79c3");
+  --wreath:url("decor/wreath.svg?v=d75c97d3bb9a");
+  --felt:url("decor/felt.svg?v=30724c0ca26a");
+  --linen:repeating-linear-gradient(25deg,#9b723409 0 1px,transparent 1px 4px),
+    repeating-linear-gradient(115deg,#43665d08 0 1px,transparent 1px 5px),
+    linear-gradient(134deg,#fffffb,#faf3df 65%,#f1e6cb);
+}
+#intro::before {
+  content:"";position:absolute;pointer-events:none;bottom:-1px;left:-3px;
+  width:min(41vw,75vh,670px);aspect-ratio:580/195;
+  background:var(--village) left bottom/100% auto no-repeat;
+  filter:drop-shadow(0 -2px 10px #0b274c54);
+}
+#intro::after {
+  content:"";pointer-events:none;position:absolute;left:-1px;top:-6px;
+  width:clamp(156px,min(20vw,30vh),312px);aspect-ratio:240/104;
+  background:var(--fir) left top/100% auto no-repeat;
+  transform-origin:top left;transform:rotate(-15deg);z-index:0;
+}
+#intro header {z-index:1;top:calc(clamp(27px,5.7vh,72px) + env(safe-area-inset-top,0px))}
+#intro .logo {gap:clamp(9px,1.2vw,24px);filter:drop-shadow(1px 3px 5px #08142ecc)}
+#intro .logo img {width:clamp(68px,7.6vw,132px);filter:none}
+#intro h1 {color:#fff9e9;letter-spacing:.14em;font-weight:600;text-shadow:0 2px 1px #1c3542,0 0 14px #10172e}
+#intro h1 small {color:#ffdc9c;font:600 .28em Georgia,serif;letter-spacing:.4em;margin-top:.55em}
+#intro nav {gap:17px}
+#intro nav button,#chat :is(#chatButton,#talk,#mailButton,#albumButton),#touchPad>button,#touchPad [data-input=ShiftLeft] {
+  position:relative;color:#fff8e3;border:1px solid #ffe3a39c;border-radius:5px 9px 6px 8px;
+  background:linear-gradient(168deg,#235c5be8,#102f41ef);
+  box-shadow:inset 0 -3px #00172b45,0 2px 6px #05132960;text-shadow:0 1px 2px #112d3a;
+}
+#touchPad>button {position:absolute}
+#intro nav #inviteFriends,#chat #mailButton {background:linear-gradient(158deg,#b63749,#77213bea)}
+#intro nav button::before,#chat :is(#chatButton,#mailButton,#albumButton)::before,
+#touchPad :is([data-input=settings],[data-input=Tab])::before,
+#mapCard::before,#chat:has(#composer:not([hidden]))::before {
+  content:"";position:absolute;pointer-events:none;inset:-7px -2px auto;
+  height:10px;background:var(--drift) center/100% 100% no-repeat;
+}
+#intro nav button::before {height:13px;top:-9px}
+#intro nav button:hover,#chat button:hover {filter:brightness(1.17)}
+#intro #enterButton {
+  padding:.74em clamp(40px,3.4vw,68px) 1.06em;min-height:68px;
+  color:#fff8da;text-shadow:0 1px 2px #66162c;background:var(--ribbon) center/100% 100% no-repeat;
+  filter:drop-shadow(1px 5px 5px #3d273760);transition:filter .2s;
+}
+#enterButton small {color:#ffe6a2}
+#intro #enterButton:hover {filter:drop-shadow(1px 5px 7px #461b30a6) brightness(1.12)}
+#enterButton::before {
+  content:"";position:absolute;pointer-events:none;width:29%;aspect-ratio:240/104;
+  background:var(--fir) center/contain no-repeat;top:-18%;left:-5%;transform:rotate(-12deg);
+}
+#intro #enterButton svg {stroke:#ffe6a2}
+@media(max-width:760px),(max-height:450px){
+  #intro .logo img{width:54px}
+  #intro #enterButton{padding:13px 34px 19px;min-height:58px}
+  #intro header{top:calc(18px + env(safe-area-inset-top,0px))}
+  #intro::after{width:121px;top:-11px}
+  #intro nav{gap:9px}
+}
+@media(max-width:540px){
+  #intro h1{font-size:clamp(19px,5.8vw,25px);letter-spacing:.07em}
+  #intro h1 small{font-size:8px;letter-spacing:.24em}
+  #intro .logo img{width:clamp(44px,13vw,62px)}
+  #intro nav button{height:40px;width:40px;padding:0;gap:0}
+  #intro::before{width:56vw}
+  #intro #enterButton{bottom:calc(8vh + env(safe-area-inset-bottom,0px))}
+}
+
+/* A printed page, brass section markers and a skyline along the bottom margin. */
+#settings,#postOffice,#album {
+  background:var(--linen);border:1px solid #fffcee;color:#203d43;
+  border-radius:12px 7px 14px 8px;box-shadow:0 16px 66px #08152187,inset 0 0 0 4px #fffdf299;
+  /* Deckled paper with a folded lower corner. Keep every notch in the margin. */
+  clip-path:polygon(0 12px,8px 4px,19% 1px,32% 4px,42% 2px,69% 5px,91% 0,100% 4px,
+    100% calc(100% - 21px),calc(100% - 21px) 100%,72% calc(100% - 2px),
+    34% 100%,18% calc(100% - 3px),0 100%,2px 66%,0 53%,2px 25%);
+}
+#album section,#postOffice .postal-paper {background:var(--linen)}
+#settings {--cream:#174a47}
+#settings .settings-body,#album section,#postOffice .postal-paper {
+  background-image:var(--fir),var(--linen);
+  background-position:right 75px top -4px,center,center,center;
+  background-size:136px auto,auto,auto,auto;background-repeat:no-repeat,repeat,repeat,no-repeat;
+  background-attachment:local;
+}
+#settings .settings-footer::after,#album section::after,#postOffice .postal-paper::after {
+  content:"";position:absolute;right:0;bottom:0;width:22px;height:22px;pointer-events:none;
+  background:linear-gradient(135deg,#ead4a1,#fff7d5 48%,#a3845f 50%,transparent 54%);
+  border-top-left-radius:5px;filter:drop-shadow(-1px -2px 1px #55351035);
+}
+#settings #guide,#postOffice h2,#album h2 {color:#843249;font-weight:600}
+#settings h2 img{filter:none;width:41px}
+#settings #changeLook,#settings #invitation,#settings .option button:not([aria-pressed=true]),
+#settings #gift,#settings #backToTitle,#album .album-actions :is(a,button):not(#albumGuide) {
+  color:#1a4c4d;background-color:#fffdf1;border:1px solid #ac956c96;border-radius:6px 4px;
+}
+#settings #changeLook:hover,#settings #changeLook[aria-expanded=true],#settings #gift:hover {background:#fae6c5}
+#settings h3 {display:flex;align-items:center;gap:7px;font-weight:600}
+#settings h3::before {
+  width:21px;height:18px;margin:0;transform:none;
+  background:radial-gradient(circle at 40% 60%,#df3d3d 0 2.2px,transparent 2.9px),
+    radial-gradient(circle at 64% 74%,#a72d3f 0 2.3px,transparent 3px),
+    radial-gradient(ellipse 27% 18% at 69% 37%,#3d7758 92%,transparent),
+    radial-gradient(ellipse 16% 27% at 24% 29%,#22604b 92%,transparent);
+}
+#settings h3::after {content:"";flex:1;border-top:1px dashed #bd925278}
+#settings [type=checkbox],#settings input[type=range] {accent-color:var(--berry)}
+#settings .choices {background:#dccfa973}
+#settings .choices input:checked+span,#settings #musicToggle[aria-pressed=true],
+#postOffice .postal-tabs button[aria-pressed=true],#album #albumGuide {background:var(--spruce);color:#fff8dc}
+#settings .settings-footer {
+  position:relative;border-top:1px dashed #ac8567;
+  background:var(--village) 46% bottom/auto 92% no-repeat,linear-gradient(#eef3eb,#cbe4e8);
+}
+#settings #qqGroup {color:#174444;background:#fffdf2ee;border:1px dashed #b39463;border-radius:4px 8px 6px 9px}
+#settings #qqGroup span {color:#8c3041}
+#settings .settings-footer #resume {
+  color:#fff9dc;font-weight:600;text-shadow:0 1px 1px #662133;
+  border:none;background:var(--ribbon) center/100% 100% no-repeat;padding:10px 20px 14px;border-radius:0;
+}
+#settings #resume:hover {filter:brightness(1.15)}
+#settings .looks button[aria-pressed=true] {background:#fff7dd;border-color:#bc763d;box-shadow:0 0 0 1px #db994b}
+#albumPages button {border-radius:2px;background:#fffdf4;box-shadow:0 2px 5px #53391a33}
+#albumPages button:nth-child(3n+1){transform:rotate(-.85deg)}
+#albumPages button:nth-child(3n){transform:rotate(.75deg)}
+#albumPages button[aria-pressed=true]{color:#fff9de;background:#92354a;outline-color:#92354a}
+#album .album-route {background:#e3eedf;border-color:#9eb595}
+#postOffice .postal-paper::before {height:5px}
+@media(max-width:745px),(max-height:480px){
+  #settings .settings-body,#album section,#postOffice .postal-paper {background-size:78px auto,auto,auto,auto;background-position:right 58px top -2px,center,center,center}
+  #settings .settings-footer {background-position:left bottom,center;background-size:auto 52px,auto}
+  #settings h2 img{width:30px}
+}
+@media(max-width:745px){
+  #settings .settings-footer:has(#backToTitle:not([hidden])) {background-image:linear-gradient(#f7f5e8,#deeceb)}
+  #settings #qqGroup {width:auto;padding:4px 7px}
+}
+@media(max-width:555px){
+  #settings #qqGroup {width:100%}
+  #settings .settings-footer {background-size:min(40vw,150px) auto,auto}
+}
+@media(max-width:425px){
+  #settings .settings-body {background-image:var(--linen);background-size:auto;background-position:center}
+}
+
+/* Keep decoration out of the aiming area and the text's hit targets. */
+#mapCard,#chat:has(#composer:not([hidden])) {
+  background:linear-gradient(126deg,#123c43fa,#102b42fb 68%,#163c44fb);
+  border:1px solid #e6bd75;margin:0;border-radius:7px 11px 5px 9px;
+  box-shadow:0 8px 26px #08142752;
+}
+#mapCard::before,#chat:has(#composer:not([hidden]))::before {height:15px;top:-10px}
+#mapCard::after,#chat:has(#composer:not([hidden]))::after {
+  content:"";position:absolute;pointer-events:none;top:-4px;left:-5px;width:74px;height:34px;
+  background:var(--fir) left top/contain no-repeat;transform:rotate(-14deg);transform-origin:top left;
+}
+#mapCard h2 {color:#ffe2a4}
+#mapCard p {padding-bottom:14px;background:var(--seam) center bottom/48px 12px repeat-x}
+#chat #mailButton.has-reply,#chat #talk[aria-pressed=true]{background:#ffe0a2;color:#63263a;text-shadow:none}
+#chat #albumButton {background:linear-gradient(158deg,#275b77,#263b58e6)}
+#chat #composer button{border-radius:5px;background:#e3eee4;color:#184444}
+#chat #composer button[type=submit]{background:#a62d40;color:#fff8dc}
+#composer label {color:#ffdfa1}
+#chat #messages p {border-left:2px solid #f0c779;border-radius:3px 6px 7px 3px;background-color:#0d2f3be6}
+#chat #messages b {color:#ffe1a5}
+#chat:has(#composer:not([hidden])) #messages p {border:0;background:none;padding-inline:0}
+#toast,#seatHint,#starWalk,#appleStatus:not([hidden]),#albumHint {
+  border:1px solid #d7b77994;background:linear-gradient(110deg,#113b41ef,#102d43f5);
+  border-radius:5px 9px 5px 7px;color:#fffae9;
+}
+#seatHint kbd {background:var(--berry);color:#fff7da;border:1px solid #ffda9b}
+.indoors #seatHint,.indoors #toast {background:linear-gradient(100deg,transparent,#112f3def 10% 90%,transparent)}
+#seatHint::before,#starWalk::before,#albumHint::before {
+  content:"";position:absolute;pointer-events:none;top:-8px;left:1%;width:70%;height:11px;
+  background:var(--drift) center/100% 100% no-repeat;
+}
+.indoors:not(.touch-layout) #interaction #seatHint {
+  position:relative;inset:auto;background:var(--felt) center/100% 100% no-repeat;
+  padding:9px 28px;border:0;filter:drop-shadow(0 2px 4px #0b203ca6);
+}
+.indoors #seatHint::before{content:none}
+#touchPad [data-input=move] {
+  background:radial-gradient(circle,#17394548 47%,#ffd58e9c 48%,#19384c51 51%,#0c303aa6 70%);
+  border:1px dashed #ffe6abbd;
+}
+#touchPad [data-input=move] i {
+  background:var(--wreath) center/contain no-repeat,#143e48c7;
+  border:0;box-shadow:0 2px 9px #030e2375;width:47%;
+}
+#touchPad .touch-actions button:not(:disabled):not(.pressed),
+#touchPad .touch-orders button:not(.pressed),#touchPad .touch-brew button:not(.pressed) {
+  background:linear-gradient(145deg,#255d60ed,#152e46e8);border:1px solid #f8dc9dba;color:#fff9e8;
+}
+#touchPad .touch-actions button:nth-child(n) {border-radius:42% 42% 48% 48%}
+#touchPad .touch-orders button,#touchPad .touch-brew button {border-radius:7px}
+#touchPad .touch-actions button:is([data-input=KeyF],[data-input=KeyQ]):enabled:not(.pressed),
+#touchPad .touch-brew button[data-input=Space]:not(.pressed) {
+  color:#fff5da;background:linear-gradient(156deg,#b03743f5,#781e36f2);border-color:#ffe0a3;
+}
+#touchPad.indoors .touch-actions [data-input=KeyF] {border-radius:7px 5px}
+#touchPad.indoors .touch-actions [data-input=KeyF]::before,
+#touchPad .touch-brew [data-input=Space]::before {
+  content:"";position:absolute;pointer-events:none;inset:-5px 0 auto;height:8px;
+  background:var(--drift) center/100% 100% no-repeat;
+}
+#touchPad button:is(.pressed,[aria-pressed=true]) {background:#ffe5a8;color:#183f46;text-shadow:none}
+.activity-card[data-playing="yes"] {background:var(--felt) center/100% 100% no-repeat;filter:drop-shadow(0 3px 4px #081c2d63)}
+@media (prefers-reduced-motion:reduce){#intro #enterButton,#intro #enterButton svg {transition:none}}

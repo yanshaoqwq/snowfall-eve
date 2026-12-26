@@ -175,11 +175,37 @@ function winterLight(scene,x,z){
   }
   return {sky,haze,ground};
 }
-function visibleFloors(d,camera){
-  if(camera.inside!==d)return camera.occupiedFloors||0;
+function inFrustum(view,c,x,y,z,zx,zy){
+  for(let i=0;i<4;i++){
+    const k=i>>1,s=(i%2?1:-1)*(k?zy:zx);
+    const a=view[2]+s*view[k],b=view[5]+s*view[k+3],d=view[8]+s*view[k+6];
+    if(a*x+b*y+d*z+Math.abs(a)*c.w+Math.abs(b)*c.h+Math.abs(d)*c.d<0)return false;
+  }
+  return true;
+}
+// Test the glazed strips, not the lobby or the full depth of the building.
+// Both the transparent pass and the cut in the masonry use this exact mask.
+function visibleFloors(d,camera,view,zx,zy){
   let mask=0;
-  for(let i=1;i<d.levels.length;i++){
-    if(Math.abs(d.levels[i]+1.5-camera.y)<4.65)mask|=1<<(i-1);
+  if(camera.inside===d){
+    for(let i=1;i<d.levels.length;i++){
+      if(Math.abs(d.levels[i]+1.5-camera.y)<4.65)mask|=1<<(i-1);
+    }
+    return mask;
+  }
+  function strip(l,r,v,nx,nz){
+    const half=(r-l)*.5,mid=(r+l)*.5;
+    const x=d.x+nx*v+nz*mid-camera.x,z=d.z+nz*v-nx*mid-camera.z;
+    if(x*nx+z*nz>=0)return;
+    const box={w:nx?.13:half,h:1.12,d:nx?half:.13};
+    for(let i=1;i<d.levels.length;i++){
+      if(inFrustum(view,box,x,d.levels[i]+1.625-camera.y,z,zx,zy))mask|=1<<(i-1);
+    }
+  }
+  strip(d.left,d.right,-.521,d.nx,d.nz);
+  if(d.upperSide){
+    const [lo,hi,u]=d.upperSide;
+    strip(lo,hi,-u,-d.nz,d.nx);
   }
   return mask;
 }
@@ -192,7 +218,13 @@ function shopGlazing(d){
   function quad(l,r,b,t,v,dir=0){
     data.push(l,b,v,dir,r,b,v,dir,r,t,v,dir,l,b,v,dir,r,t,v,dir,l,t,v,dir);
   }
-  if(d.levels)for(const y of d.levels.slice(1))quad(d.left,d.right,y+.59,y+2.66,-.53);
+  if(d.levels)for(const y of d.levels.slice(1)){
+    quad(d.left,d.right,y+.59,y+2.66,-.521);
+    if(d.upperSide){
+      const [lo,hi,u]=d.upperSide;
+      quad(lo,hi,y+.59,y+2.66,u,2);
+    }
+  }
   d.windows.forEach((w,i)=>{
     panes.set(w.slice(0,4),4*i);
     quad(...w);
@@ -397,6 +429,7 @@ function renderer(canvas) {
   const frontLimit=gl.getParameter(gl.MAX_FRAGMENT_UNIFORM_VECTORS)>=80?3:2;
   const shopPlanes=new Float32Array(frontLimit*4),shopBounds=shopPlanes.slice(),shopDoors=shopPlanes.slice();
   const shopPanes=new Float32Array(frontLimit*48);
+  const upperSide=new Float32Array(3);
   let shopCount=0;
   const shopUniforms=`
     uniform int shopCount;
@@ -412,6 +445,17 @@ function renderer(canvas) {
       vec4 bounds=shopBounds[${k}];
       vec2 q=shopPoint(world.xz,shopPlanes[${k}]);
       vec4 entry=shopDoors[${k}];
+      if(entry.z>0. && world.y>4.05){
+        bool front=q.x>bounds.x && q.x<bounds.y && q.y> -1.28 && q.y<.04 &&
+          (kind>=3. || q.y<-.54);
+        bool side=q.y>upperSide.x && q.y<upperSide.y && q.x<bounds.x &&
+          q.x>upperSide.z-.02 && (kind>=3. || q.x>upperSide.z+.018);
+        if(front || side){
+          float level=floor((world.y-4.05)/3.12);
+          float height=mod(world.y-4.05,3.12);
+          if(height>.58 && height<2.67 && mod(floor((entry.z+.25)/exp2(level)),2.)>.5)discard;
+        }
+      }
       // Return panes occupy the tail of the existing twelve-rectangle
       // budget. Cut only the shell, backing and original opaque pane. Keep
       // the outer rails, the blind back wall and the other corner intact.
@@ -429,11 +473,6 @@ function renderer(canvas) {
           if(leafGlass(kind,tile.xy))discard;
         }else if(kind>=0. || q.y<-.42*bounds.w){
           if(q.y> -1.28 && abs(q.x)<entry.x && world.y<entry.y)discard;
-          if(entry.z>0. && world.y>4.05 && q.y> -1.28 && (kind>=3. || q.y<-.54)){
-            float level=floor((world.y-4.05)/3.12);
-            float height=mod(world.y-4.05,3.12);
-            if(height>.58 && height<2.67 && mod(floor((entry.z+.25)/exp2(level)),2.)>.5)discard;
-          }
           if(world.y<3.55){
             if(q.y< -bounds.z+.26){
               if(q.y> -bounds.z && world.y<.015)discard;
@@ -466,6 +505,7 @@ function renderer(canvas) {
     uniform float interior;
     uniform float shellDepth;
     uniform float towerLayouts;
+    uniform vec3 upperSide;
     uniform vec2 opening;
     uniform vec4 panes[${frontLimit*12}],shopDoors[${frontLimit}];
     bool windowAt(vec4 bounds,vec2 p){
@@ -728,7 +768,7 @@ function renderer(canvas) {
               if(u<2.53 && (p.y<-.65 || world.y<.015))discard;
             }
           }
-          if(world.y<3.55 || towerLayouts>0.){
+          if(world.y<3.55 || upperSide.z<0.){
             ${Array.from({length:frontLimit},(_,k)=>cutFront(k)).join('\n')}
           }
         }
@@ -1239,12 +1279,7 @@ function renderer(canvas) {
   }
   function inView(c,x,y,z,zx,zy){
     if(reflecting&&mirror[0]*c.x+mirror[1]*c.z+mirror[2]+Math.abs(mirror[0])*c.w+Math.abs(mirror[1])*c.d<.14)return false;
-    for(let i=0;i<4;i++){
-      const k=i>>1,s=(i%2?1:-1)*(k?zy:zx);
-      const a=view[2]+s*view[k],b=view[5]+s*view[k+3],d=view[8]+s*view[k+6];
-      if(a*x+b*y+d*z+Math.abs(a)*c.w+Math.abs(b)*c.h+Math.abs(d)*c.d<0)return false;
-    }
-    return true;
+    return inFrustum(view,c,x,y,z,zx,zy);
   }
   function drawSections(grid,camera){
     gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,grid.b);
@@ -1489,27 +1524,33 @@ function renderer(canvas) {
     rooms.delete(door);rooms.set(door,item);
     return item.surface;
   }
-  function hasPreview(door,upper){
-    const item=rooms.get(door)||previews.get(door);
-    return upper?!!item?.tower:!!item;
+  function hasPreview(door,detailed){
+    if(detailed)return rooms.has(door);
+    return previews.has(door)||!door.levels&&rooms.has(door);
   }
   function visibleRooms(camera){
     const list=[];
     shopCount=0;
+    upperSide.fill(0);
     openShells.length=0;
     const fronts=camera.inside&&camera.fronts?.[0]!==camera.inside?[camera.inside]:camera.fronts||[];
     for(const d of fronts){
-      const item=rooms.get(d)||previews.get(d);
+      const preview=previews.get(d);
+      const distant=d.levels&&d!==camera.inside&&d!==camera.building&&!camera.occupiedFloors;
+      const item=distant&&preview?preview:rooms.get(d)||preview;
       if(!item||d.hall&&d!==camera.building)continue;
-      if(previews.has(d)){
-        const p=previews.get(d);
-        previews.delete(d);previews.set(d,p);
+      if(preview){
+        previews.delete(d);previews.set(d,preview);
       }
       if(!d.hall){
         // Keep the cache warm while turning, but skip geometry, bulbs and
         // glass for neighbouring interiors completely outside the frustum.
         const box=item.bounds;
-        item.floors=item.tower?visibleFloors(d,camera):0;
+        item.floors=item.tower?visibleFloors(d,camera,view,zoomX,zoomY):0;
+        if(item.floors){
+          if(d.upperSide)upperSide.set(d.upperSide);
+          else upperSide[2]=-1; // Front only, with a zero-width return.
+        }
         if(!item.floors&&d!==camera.building&&
             !inView(box,box.x-camera.x,2-camera.y,box.z-camera.z,zoomX,zoomY))continue;
         const i=shopCount++;
@@ -1572,10 +1613,6 @@ function renderer(canvas) {
       room=null;
     }else{
       const cache=model.preview?previews:rooms;
-      if(model.tower){
-        freeRoom(previews.get(door));
-        previews.delete(door);
-      }
       freeRoom(cache.get(door));
       cache.delete(door);
       // Keep the last two detailed interiors and a short ring of street views.
@@ -1662,7 +1699,7 @@ function renderer(canvas) {
       gl.uniform4fv(s['shopBounds[0]'],shopBounds);
     }
     if(s===glass){
-      gl.uniform1f(s.floors,d.levels?visibleFloors(d,camera):0);
+      gl.uniform1f(s.floors,room.floors||0);
       gl.uniform1i(s.currentFrame,filter?6:0);
       gl.uniform1i(s.sceneDepth,filter?8:0);
       gl.uniform1i(s.checkDepth,filter?1:0);
@@ -1678,12 +1715,15 @@ function renderer(canvas) {
       gl.uniform1f(s.cathedral,d?.kind==='church'?1:0);
       gl.uniform1f(s.porch,d?.kind==='church'?32.5:d?.kind==='clock'?19:0);
       gl.uniform1f(s.shellDepth,d&&buf===world?d.back+.68:0);
-      gl.uniform1f(s.towerLayouts,buf===world?(camera.occupiedFloors||camera.inside?.levels?1:0):
-        buf===room?.mesh?room.tower?.layouts.length||0:0);
-      if(storey)gl.uniform3fv(s.roomSlides,room.surface.tower.doors.floors[d.levels.indexOf(storey)].slide);
+      gl.uniform1f(s.towerLayouts,buf===room?.mesh?room.tower?.layouts.length||0:0);
+      if(storey){
+        if(room.surface)gl.uniform3fv(s.roomSlides,room.surface.tower.doors.floors[d.levels.indexOf(storey)].slide);
+        else gl.uniform3f(s.roomSlides,0,0,0);
+      }
       const length=d?.hall?(d.kind==='church'?32:12):d?.back||12;
       gl.uniform1f(s.floorDepth,buf===room?.mesh?length/d.length:length);
       if(d&&buf===world){
+        gl.uniform3fv(s.upperSide,upperSide);
         gl.uniform2f(s.opening,d.span*.5,d.top);
         gl.uniform4fv(s['panes[0]'],shopPanes);
         gl.uniform4fv(s['shopDoors[0]'],shopDoors);
@@ -1784,10 +1824,26 @@ function renderer(canvas) {
       if(first&&(program!==steam||!eye.level))
         draw(program,buf,mode,eye,time,program===mesh&&eye.y>7.6?tower.ground:0,first);
       if(!room.floors)return;
+      // Keep the detailed lobby and occupied flats. Repeating the downloaded
+      // sofas and kitchen fittings on every empty floor is wasteful outdoors.
+      const street=eye.inside!==room.door&&room.surface&&previews.get(room.door);
+      const simple=street?room.floors&~eye.occupiedFloors:0;
+      if(!simple){drawUpper(program,buf,mode,eye,field,room.floors);return}
+      const detail=room;
+      if(room.floors&~simple)drawUpper(program,buf,mode,eye,field,room.floors&~simple);
+      room=street;
+      if(program===mesh){
+        gl.activeTexture(gl.TEXTURE2);gl.bindTexture(gl.TEXTURE_2D,room.art);
+      }
+      drawUpper(program,program===mesh?room.mesh:room.lights,mode,eye,field,simple);
+      room=detail;
+    }
+    function drawUpper(program,buf,mode,eye,field,mask){
+      const tower=room.tower;
       for(let i=1;i<tower.levels.length;i++){
         if(program===steam&&i!==eye.level)continue;
         const y=tower.levels[i];
-        if(!(room.floors&(1<<(i-1))))continue;
+        if(!(mask&(1<<(i-1))))continue;
         for(const range of [tower.common,tower.layouts[tower.byLevel[i]]]){
           const start=range[field],end=range[field+'End'];
           if(end>start)draw(program,buf,mode,eye,time,start,end,y);
@@ -1860,7 +1916,10 @@ function renderer(canvas) {
     gl.enable(gl.BLEND);
     gl.depthMask(false);
     gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);
-    for(const [i,item] of fronts.entries())draw(glass,item.glass,gl.TRIANGLES,eyes[i],time);
+    for(const [i,item] of fronts.entries()){
+      room=item;
+      draw(glass,item.glass,gl.TRIANGLES,eyes[i],time);
+    }
     draw(snow,flakes,gl.POINTS,camera,time);
     gl.depthMask(true);
     gl.disable(gl.BLEND);

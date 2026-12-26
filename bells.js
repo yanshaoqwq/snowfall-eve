@@ -253,6 +253,8 @@ function createBells({camera,flash,send}){
   function drawHud(){
     if(!nearby()){hud.hidden=true;return}
     hud.hidden=false;
+    const playingCard=game?'yes':'no';
+    if(hud.getAttribute('data-playing')!==playingCard)hud.setAttribute('data-playing',playingCard);
     pen.clearRect(0,0,412,118);
     const label='市集 · 铜铃合奏';
     const touch=hud.parentElement?.classList.contains('touch-layout');
@@ -272,10 +274,6 @@ function createBells({camera,flash,send}){
     const seat=id=>players.indexOf(id)+1;
     const mine=me===turn;
     const done=phase==='complete',listening=phase==='listen',playing=phase==='play';
-    rect(3,4,406,111,19,'#0b1d33e8');
-    pen.strokeStyle='#ffe4b555';
-    pen.lineWidth=1;
-    pen.stroke();
     text('铜铃合奏    '+round+' / 3',20,24,15,gold);
     text('你是 '+seat(me)+' 号   ·   '+players.length+' 人',212,24,13,dim,'center');
     text(touch?'点「离开」':'F 离开',389,24,13,dim,'right');
