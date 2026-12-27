@@ -120,6 +120,31 @@ function guestPose(p){
       const single=side<0?rightFree:waveFree;
       blend(hand,[apple.x+side*(.122-.052*single),apple.y-.15-.013*single,apple.z-.097]);
     }
+    // Interior actions use a believable two-stage reach. The dominant hand
+    // rises toward the face for a drink or bite, while the other hand steadies
+    // a pot or an open book. This is only applied to the player's first-person
+    // mesh, so remote visitors keep the existing network pose contract.
+    const propType=p.propAction?.prop?.type;
+    const use=smooth(p.propAction?.progress||0);
+    if(p.firstPerson&&use&&['coffee','tea','pot','cake','book'].includes(propType)){
+      const support=propType==='book'||propType==='pot';
+      if(side>0){
+        const targetX=propType==='book'?.12:.17;
+        hand[0]+=(targetX-hand[0])*.74*use;
+        hand[1]+=(1.12-hand[1])*.74*use;
+        hand[2]+=(.265-hand[2])*.74*use;
+        elbow[0]+=(side*.24-elbow[0])*.48*use;
+        elbow[1]+=(1.18-elbow[1])*.48*use;
+        elbow[2]+=(.19-elbow[2])*.48*use;
+      }else if(support){
+        hand[0]+=( -.12-hand[0])*.58*use;
+        hand[1]+=(1.03-hand[1])*.58*use;
+        hand[2]+=(.24-hand[2])*.58*use;
+        elbow[0]+=( -.23-elbow[0])*.38*use;
+        elbow[1]+=(1.12-elbow[1])*.38*use;
+        elbow[2]+=(.15-elbow[2])*.38*use;
+      }
+    }
     limbs.push({side,u,toe,forward,swing,reach,hip,knee,ankle,shoulder,elbow,hand,cup});
   }
   return {t,lift,sit,walk,breath,wind,at,local,dir,head,headNormal,limbs,flat,ground,apple,rest};
@@ -702,12 +727,12 @@ function paintGuest(g,p,dist,firstPerson=false){
     const fruit=(u,v,w)=>at(x+size*u,y+size*v,z+size*w);
     const skin=golden?0xffb622:0xef213e;
     // Rolled shoulders around a recessed stem, with a folded two-tone leaf.
-    const profile=[[-.081,.001],[-.091,.038],[-.078,.063],[-.045,.084],[.002,.098],
+      const profile=[[-.081,.001],[-.091,.038],[-.078,.063],[-.045,.084],[.002,.098],
       [.04,.097],[.069,.085],[.084,.065],[.088,.044],[.083,.027],[.064,.001]];
     let last;
     for(const [j,[h,r]] of profile.entries()){
       const [y0,r0]=profile[Math.max(0,j-1)],[y1,r1]=profile[Math.min(j+1,profile.length-1)];
-      const ring=[],count=near?26:mid?10:4,len=Math.hypot(y1-y0,r0-r1);
+      const ring=[],count=near?16:mid?10:4,len=Math.hypot(y1-y0,r0-r1);
       for(let i=0;i<count;i++){
         const a=i*tau/count,u=Math.sin(a),v=Math.cos(a),radius=r*(1+.026*Math.cos(5*a));
         ring.push([fruit(radius*u,h,.96*radius*v),dir(u*(y1-y0)/len,(r0-r1)/len,v*(y1-y0)/len)]);
@@ -728,6 +753,78 @@ function paintGuest(g,p,dist,firstPerson=false){
       }
     }
   }
+  // Interior props use the same first-person mesh as the articulated hands.
+  // The table copy remains in the cached room while this copy travels to the
+  // palm, which makes the pickup and use readable without changing collision.
+  if(firstPerson&&p.propAction?.prop){
+    const action=p.propAction,prop=action.prop,type=prop.type;
+    const blend=(a,b,t)=>a.map((v,i)=>v+(b[i]-v)*t);
+    const add=(a,b,s=1)=>a.map((v,i)=>v+b[i]*s);
+    const ease=x=>{x=Math.max(0,Math.min(1,x));return x*x*(3-2*x)};
+    const t=ease(action.progress||0),time=action.time||0;
+    const primary=limbs.find(l=>l.side>0)||limbs[limbs.length-1];
+    const right=dir(1,0,0),forward=dir(0,0,1);
+    const hand=at(primary.hand[0],primary.hand[1]+.055,primary.hand[2]+.075);
+    const table=[prop.x,prop.y,prop.z];
+    const held=['coffee','tea','pot','cake','book'].includes(type);
+    const centre=held?blend(table,hand,t):table;
+    const disk=(c,r,color)=>{
+      const points=[];
+      for(let i=0;i<12;i++){
+        const a=i*tau/12;
+        points.push(add(add(c,right,Math.cos(a)*r),forward,Math.sin(a)*r));
+      }
+      for(let i=0;i<points.length;i++)g.face(c,points[i],points[(i+1)%points.length],null,color,5,[0,1,0]);
+    };
+    const cup=(c,color,scale=1)=>{
+      g.rod(add(c,[0,-.045*scale,0]),add(c,[0,.045*scale,0]),.039*scale,color,10,.032*scale,5);
+      disk(add(c,[0,-.048*scale,0]),.053*scale,0xffdfad);
+      const start=add(c,right,.044*scale),end=add(c,right,.103*scale);
+      g.rod(start,add(start,[0,.028*scale,0]),.009*scale,0xffdfad,6);
+      g.rod(add(start,[0,.028*scale,0]),add(end,[0,.028*scale,0]),.009*scale,0xffdfad,6);
+      g.rod(add(end,[0,.028*scale,0]),end,.009*scale,0xffdfad,6);
+      for(let i=0;i<2;i++){
+        const a=time*1.3+i*2.8;
+        g.rod(add(c,[0,.048*scale,0]),add(add(c,[0,.16*scale,0]),right,.016*Math.sin(a)*scale),.0035*scale,0xfff0c7,5,0);
+      }
+    };
+    if(type==='coffee'||type==='tea')cup(centre,type==='coffee'?0x9b4b3d:0x3c6d6a);
+    else if(type==='pot'){
+      cup(centre,0x486678,1.35);
+      g.rod(add(centre,right,-.105),add(centre,right,-.22),.018,0x9d633b,8,.012,5);
+      g.rod(add(centre,right,.09),add(centre,right,.16),.012,0xe7af60,7,.009,5);
+    }else if(type==='cake'){
+      const c=add(centre,[0,.01,0]);
+      g.box(c[0],c[1],c[2],.14,.075,.12,0xe7a55e);
+      g.box(c[0],c[1]+.044,c[2],.132,.018,.112,0xffe5ae);
+      g.point(...add(c,forward,.02),0xe9475a,.035,.4);
+    }else if(type==='book'){
+      const pageY=centre[1]+.008,half=.17;
+      const left=add(centre,right,-half),mid=centre;
+      const a=add(left,forward,-.11),b=add(mid,forward,-.11),c=add(mid,forward,.11),d=add(left,forward,.11);
+      g.face(a,b,c,d,0xfff0cf,5,[0,1,0]);
+      const e=add(mid,right,half),f=add(e,forward,-.11),h=add(e,forward,.11);
+      g.face(b,f,h,c,0xfff7d7,5,[0,1,0]);
+      g.rod(add(centre,forward,-.12),add(centre,forward,.12),.008,0x7c4a3d,6,.005,5);
+      for(let i=-2;i<=2;i++)g.rod(add(add(centre,right,i*.052),forward,-.075),add(add(centre,right,i*.052),forward,-.01),.002,0xa9846e,4,0,5);
+      // Lift the outer page while the opening gesture is in progress.
+      if(t<1){
+        const lift=.055*Math.sin(t*Math.PI);
+        g.rod(add(b,[0,.006,0]),add(add(b,right,.13),[0,lift,0]),.003,0xfff0cf,5,0,5);
+      }
+    }else if(type==='candle'){
+      const flame=.12+.025*Math.sin(time*8);
+      g.point(prop.x,prop.y+.16,prop.z,0xffb24a,-.34,.28+.55*t);
+      g.rod([prop.x,prop.y-.04,prop.z],[prop.x,prop.y+.09,prop.z],.017,0xffe7ac,8,.009,5);
+      g.rod([prop.x,prop.y+.082,prop.z],[prop.x,prop.y+.082+flame,prop.z],.024,0xffa33f,7,0,5);
+    }else if(type==='record'){
+      const spin=time*3.4,r=.19,c=[prop.x,prop.y+.008,prop.z];
+      disk(c,r,0x29263b);
+      const a=spin,b=spin+.12;
+      g.rod(add(c,right,Math.cos(a)*r*.78),add(c,right,Math.cos(b)*r*.78),.006,0xffd37b,5,.003,5);
+      g.rod(add(add(c,right,-.024),forward,0),add(add(c,right,.024),forward,0),.008,0xffd37b,6,.006,5);
+    }
+  }
   // A soft fitted waist, an asymmetric fall over the hips and a lined hem.
   // The front rests over the thighs when seated, the back stays on the seat.
   const hem=[.689,.748,.54,.895][look],back=-.018-walk*.01;
@@ -741,7 +838,7 @@ function paintGuest(g,p,dist,firstPerson=false){
   // flatten across the thighs and turn down at the knees when seated.
   const dressHem=.595;
   if(look===3){
-    const folds=20,segments=fine?144:near?80:mid?56:16;
+    const folds=20,segments=fine?60:near?80:mid?56:16;
     const rings=fine?[0,.16,.33,.48,.63,.76,.845,.877,.891,.934,.95,.988,1,1.015]:
       near?[0,.33,.63,.845,.877,.891,.934,.95,1,1.015]:[0,.46,.78,.89,.93,1];
     const skirt=[];
@@ -1121,7 +1218,9 @@ function paintGuest(g,p,dist,firstPerson=false){
     [1.618,.177,.119,0,-.054],[1.68,.173,.141,0,-.026],[1.72,.17,.168],[1.792,.159,.163]],
     tone(hair,.73),near?20:n,7);
   if(mid){
-      for(const sections of hairSections(haircut,fine?3:near?2:0)){
+      // Keep the near-world strand spacing readable without letting the
+      // layered crown overwhelm the coat mesh at walking distance.
+      for(const sections of hairSections(haircut,fine?2:near?1:0)){
       let last;
       for(const section of sections){
         const row=section.map(p=>[
