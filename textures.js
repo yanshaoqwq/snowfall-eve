@@ -270,16 +270,6 @@ function upperAtlas(){
   function local(x,y,scale,draw){
     g.save();g.translate(x,y);g.scale(scale,scale);draw();g.restore();
   }
-  function star(x,y,r){
-    const p=[];
-    for(let i=0;i<10;i++){
-      const a=i*Math.PI/5,d=i%2?r*.46:r;
-      p.push(x+d*Math.sin(a),y-d*Math.cos(a));
-    }
-    halo(x,y,2.4*r);shape(cream,...p);
-    for(let i=0;i<20;i+=4)shape('#ffbf51',x,y,...p.slice(i,i+4));
-    oval(x,y,r*.2,r*.2,'#ffffed');
-  }
   function books(x,y,w,h){
     const spines=['#a24d37','#bd763d','#517068','#e4ac66','#58303b','#39505c','#87634b'];
     for(let u=x;u<x+w-9;){
@@ -300,48 +290,6 @@ function upperAtlas(){
       rect(-13,-24,6,19,'#955034');
     });
   }
-  function bow(x,y,s){
-    local(x,y,s,()=>{
-      shape('#922331',-18,-10,18,10,18,-10,-18,10);
-      for(const side of [-1,1]){
-        oval(10*side,-2,10,7,'#bb3431',-.44*side);
-        shape('#a8202c',0,0,7*side,2,15*side,27,6*side,22);
-      }
-      oval(0,1,5,6,'#ea6041');
-    });
-  }
-  function wreath(x,y,r){
-    for(let i=0;i<42;i++){
-      const a=i*2.4,u=x+Math.sin(a)*r,v=y+Math.cos(a)*r;
-      oval(u,v,r*.24,r*.43,i%2?pine:'#306049',-a+.8);
-      if(!(i%3))oval(u,v,r*.118,r*.118,i%2?'#fbc056':'#e04d34');
-    }
-    bow(x,y+r,r/35);
-  }
-  function parcel(x,y,w,h,c){
-    rect(x,y-h,w,h,c);rect(x-2,y-h,w+4,6,'#fddca34a');
-    rect(x+w*.4,y-h,w*.15,h,brass);bow(x+w*.48,y-h,.65);
-  }
-  function tree(x,y,scale){
-    local(x,y,scale,()=>{
-      halo(0,-109,119);
-      rect(-13,-39,26,39,walnut);
-      for(let i=5;i>=0;i--){
-        const v=-170+i*22,w=19+i*9;
-        for(let j=-4;j<=4;j++){
-          const u=j*w/4,h=v+46-Math.abs(j)*2+rand()*7;
-          shape(j%2?'#153532':'#21513b',0,v-15,u-8,h-8,u,h+2,u+7,h-7);
-        }
-        for(let j=-3;j<=3;j++){
-          const u=w*(j+.35*(i%2))/4,h=v+36-u*u*8/(w*w);
-          if((j+i)%3===0)oval(u,h,5,6,i%2?'#c83e25':'#ce9345');
-          else{halo(u,h,11);oval(u,h,2.8,2.8,cream)}
-        }
-      }
-      star(0,-184,19);
-      parcel(-53,0,47,29,'#992b2b');parcel(-16,0,57,36,'#376668');parcel(29,0,32,21,'#bd6643');
-    });
-  }
   function lamp(x,y,r,style=0,top=0){
     if(top<y){
       rect(x-2,top,4,y-top,ink);rect(x-10,top,20,5,walnut);
@@ -350,8 +298,7 @@ function upperAtlas(){
     if(style===1){
       oval(x,y,r,r,cream);oval(x-r*.23,y-r*.2,r*.64,r*.62,'#fffee0');
       for(let i=-2;i<=2;i++)rect(x-r*.87,y+i*r*.3,r*1.74,2,'#d69e5944');
-    }else if(style===2)star(x,y,r);
-    else{
+    }else{
       shape(fade(y-r,r,'#96502f','#ffc572','#ffecab'),x-r*.52,y-r*.81,x+r*.52,y-r*.81,x+r,y,x-r,y);
       oval(x,y,r,r*.19,'#ffffdf');rect(x-6,y-r*.93,12,r*.17,brass);
     }
@@ -384,24 +331,18 @@ function upperAtlas(){
       for(const x of [7,115,342])bookcase(x,104);
       painting(243,53,76,85);
     }else if(i===1){
-      // Plaster chimney breast, brass rail and stocking hooks.
-      rect(144,0,192,224,'#9c4939');rect(152,0,176,224,'#c16540');
-      for(let j=0;j<13;j++)rect(154,16*j,172,2,'#84433480');
-      rect(157,125,166,99,'#66332a');rect(177,140,126,84,ink);
-      for(let j=0;j<11;j++){
-        const u=182+j*10;
-        shape('#ffab36',u,212,u+3,171+22*rand(),u+16,212);
+      // Bedroom headboard, bedside shelves and a pair of framed prints.
+      rect(89,91,306,112,'#59403a');
+      rect(97,99,290,92,'#956d56');
+      for(const x of [130,261])painting(x,25,83,43);
+      for(const x of [23,403]){
+        rect(x,154,54,70,'#513633');rect(x+5,159,44,22,'#855840');
+        rect(x+24,118,5,36,ink);lamp(x+26,124,24,0,124);
       }
-      halo(240,194,58);rect(130,115,220,13,walnut);rect(128,114,224,3,brass);
-      wreath(240,61,29);
-      for(const x of [154,296]){
-        rect(x,126,18,30,'#9e222e');rect(x,149,27,12,'#9e222e');rect(x,125,18,7,cream);
-      }
-      painting(28,53,78,63);plant(414,191,1);
     }else if(i===2){
       for(let j=0;j<3;j++)painting(70+j*125,j===1?24:45,100,j===1?106:74);
       rect(50,153,376,71,'#6e3930');rect(45,148,386,8,brass);
-      plant(40,148,.58);books(347,149,72,25);
+      plant(64,148,.58);books(347,148,72,25);
     }else if(i===3){
       for(let x=16;x<449;x+=76){
         rect(x,12,73,67,'#26524b');rect(x+7,18,59,54,'#396759');rect(x+31,64,15,3,brass);
@@ -446,7 +387,8 @@ function upperAtlas(){
         for(let t=y+9;t<143;t+=13)if(rand()<.62)rect(x+6,t,8,5,brass);
       }
       for(const x of [23,135,240,345,446])rect(x,24,11,126,ink);
-      rect(24,52,432,6,ink);plant(72,164,.7);
+      rect(24,52,432,6,ink);
+      rect(27,161,99,63,walnut);rect(23,156,107,6,brass);plant(72,156,.7);
     }
     rect(0,0,480,10,walnut);rect(0,10,480,3,brass);
     halo(i%2?95:334,58,147,'#ffdc8e');
@@ -478,8 +420,8 @@ function upperAtlas(){
     if(i===0){
       lamp(336,68,38);sofa(117,146,265,'#803638');plant(62,223,1.27);
     }else if(i===1){
-      lamp(125,53,27,1);sofa(62,150,150,'#245050');
-      rect(383,83,7,140,ink);rect(357,215,59,9,ink);
+      lamp(125,53,27,1);sofa(62,146,150,'#245050');
+      rect(383,101,7,122,ink);rect(357,215,59,9,ink);
       lamp(387,101,39,0,101);books(236,178,76,28);rect(230,178,89,46,walnut);
     }else if(i===2){
       lamp(167,71,26,1);lamp(307,48,32,1);
@@ -490,14 +432,27 @@ function upperAtlas(){
       }
       oval(241,148,22,8,pine);plant(242,155,.5);
     }else if(i===3){
-      lamp(123,75,35,2);tree(346,224,1);sofa(21,163,146,'#884437');
+      // Pillows and a folded throw just above a low bed frame.
+      rect(79,158,326,66,'#493b40');
+      for(const x of [99,247]){
+        rect(x,124,130,40,'#dbd3c0');oval(x+65,128,65,10,'#e9e2cd');
+        rect(x+9,146,114,12,'#c0b6aa');
+      }
+      rect(78,152,328,54,fade(152,54,'#a1b9ba','#627989','#3d5062'));
+      rect(78,162,328,7,'#d4cdb7');rect(289,155,88,58,'#977464');
     }else if(i===4){
-      tree(96,224,.88);lamp(369,56,29);
+      // A music cabinet with two speakers and records.
+      rect(34,139,159,85,walnut);rect(42,147,143,75,'#2c272f');
+      books(45,218,135,75);
+      for(const x of [44,144]){
+        rect(x,78,42,61,'#534039');oval(x+21,117,15,15,ink);oval(x+21,91,7,7,ink);
+      }
+      rect(92,129,46,10,ink);lamp(369,56,29);
       rect(224,161,234,64,'#442127');rect(219,157,243,7,'#916244');
       books(246,157,111,42);plant(407,157,.7);
     }else if(i===5){
       lamp(288,74,32,1);lamp(355,43,19,1);
-      plant(75,223,1.54);plant(155,223,.95);sofa(215,151,230,'#36534c');
+      plant(75,223,1.54);plant(155,223,.95);sofa(215,146,230,'#36534c');
     }else{
       for(const x of [110,373])rect(x,0,3,i===6?53:29,ink);
       const h=i===6?50:27;
@@ -515,102 +470,83 @@ function upperAtlas(){
     }
   }
   function sill(i){
-    if(i===0||i===3){
-      // A scalloped strand hangs above the glass, with a few paper stars.
-      const height=x=>10+34*Math.abs(Math.sin(x*Math.PI/240));
-      for(let x=0;x<=480;x+=3){
-        const h=height(x);
-        oval(x,h,3,2,i?pine:walnut);
-        if(i)oval(x,h+3,5,11,x%2?pine:'#37644b',x%2?.76:-.71);
-        if(!(x%24)){halo(x,h+5,18);oval(x,h+5,4,4,cream)}
+    // In the nearest plane the fabric hangs from the window head and
+    // the bottom of every object rests on the sill, even in short bays.
+    function curtain(left,w,color){
+      g.save();g.translate(left?0:480,0);g.scale(left?1:-1,1);
+      for(let j=0;j<9;j++){
+        const x=w*j/9,d=w/9+1,fold=j%2?'#171d2e51':'#fff7da1a';
+        const hem=218+2*Math.sin(j*2.4);
+        for(const tone of [color,fold])
+          shape(tone,x,0,x+d,0,(x+d)*.72,124,x+d*.85,hem,x*.95,hem,x*.71,124);
       }
-      if(i){
-        bow(240,18,1.37);parcel(65,222,58,42,pine);parcel(104,222,47,31,'#9e3331');
-      }else for(const x of [76,389])lamp(x,height(x)+39,19,2);
+      rect(0,125,.76*w,6,'#563f3e');g.restore();
+    }
+    function blind(drop){
+      rect(0,0,480,drop,fade(0,drop,'#383d48','#78695b','#b29574'));
+      for(let y=4;y<drop;y+=9){
+        rect(0,y,480,2,'#261e2480');rect(0,y+2,480,1,'#ffe0b478');
+      }
+      for(const x of [44,436])rect(x,0,2,drop,'#392b3290');
+      rect(0,drop-5,480,5,'#443939');
+      rect(450,drop,2,22,ink);oval(451,drop+20,3,5,walnut);
+    }
+    if(i===0){
+      curtain(true,86,'#764d43');curtain(false,62,'#79534b');
     }else if(i===1){
       plant(398,218,.81);books(303,218,60,38);
     }else if(i===2){
-      // Cathedral roofs and lit casements on the ledge.
-      for(let j=0;j<4;j++){
-        const x=53+j*52,y=187-j%3*12;
-        rect(x,y,39,34+j%3*12,j%2?'#7e4231':'#27504c');
-        shape('#502625',x-6,y+1,x+19,y-22,x+44,y+1);
-        rect(x+29,y-19,6,16,walnut);
-        for(let t=0;t<2;t++)rect(x+7+t*17,y+6,9,14,cream);
-        halo(x+15,y+11,24);
-      }
-      tree(305,218,.52);
+      curtain(true,159,'#455569');curtain(false,113,'#43566b');
+      plant(303,218,.58);
+    }else if(i===3){
+      // A translucent roller shade, lowered for privacy.
+      rect(0,0,480,181,fade(0,181,'#605850e8','#c3a983db','#ccb999ce'));
+      rect(0,179,480,5,walnut);rect(452,0,2,205,ink);
+      oval(453,204,3,5,walnut);
     }else if(i===4){
-      rect(91,0,5,57,walnut);wreath(93,84,32);plant(351,217,.63);
+      blind(61);plant(81,218,.54);
     }else if(i===5){
-      // Curled tail, back and pointed ears of a cat watching the street.
+      curtain(false,64,'#53605e');
       g.beginPath();g.moveTo(182,207);g.bezierCurveTo(113,213,103,171,125,164);
       g.strokeStyle=ink;g.lineWidth=11;g.lineCap='round';g.stroke();
       oval(198,194,42,25,ink);oval(220,170,20,33,ink);
       oval(219,141,21,17,ink);
       shape(ink,200,142,199,120,216,133,237,119,236,143);
-      rect(202,155,34,5,'#bf382d');
       for(const x of [211,227])oval(x,141,2.5,3,brass);
-      lamp(393,94,24,2);
     }else if(i===6){
-      for(let j=-2;j<=2;j++){
-        const x=124+j*24,y=142+Math.abs(j)*19;
-        rect(x-4,y,9,221-y,walnut);rect(x-4,y,9,11,brass);
-        halo(x,y-6,21);oval(x,y-6,4,8,cream);
-      }
-      rect(63,211,122,12,walnut);
+      rect(0,0,480,12,'#444146');blind(103);
     }else{
-      for(let j=0;j<2;j++){
-        const x=385+j*33;
-        rect(x,0,2,35+j*27,walnut);oval(x,40+j*27,10,11,j?brass:'#ae3934');
-        oval(x-3,36+j*27,3,3,cream);
-      }
+      blind(224);
     }
-    rect(0,218,480,18,ink);rect(0,217,480,3,brass);
+    rect(0,218,480,18,ink);rect(0,217,480,3,'#7d6555');
   }
   function finish(i){
     if(i<4){
-      // Views from underneath: cedar beams, a brass ceiling rose,
-      // recessed linear lights or a pair of softly lit wooden coffers.
-      const shade=['#bd8056','#ffd69c','#e5c8ac','#e59c56'][i];
-      rect(-16,-16,512,256,fade(0,224,'#352331',shade,shade,'#85523e'));
-      if(i===0||i===2){
-        for(let j=0;j<480;j+=i?120:52)rect(j,0,i?3:2,224,'#3d212964');
-        for(const y of [40,126,201]){
-          rect(0,y,480,i?5:12,i?'#68463b':walnut);
-          rect(0,y+1,480,2,'#ce945b');
-        }
-        for(const x of [77,252,411]){
-          halo(x,74,98,'#ffcd80');
-          if(i){
-            rect(x-49,68,98,16,walnut);rect(x-43,70,86,11,cream);
-          }else{
-            oval(x,74,18,23,'#642f28');oval(x,74,14,19,brass);oval(x,74,10,14,cream);
-          }
+      // Ceiling returns are most visible from the street. Leave most of
+      // the plaster in shade, with a fitting centred over the work area.
+      const shade=['#af9278','#b9a38c','#b9b3a7','#a49580'][i];
+      rect(-16,-16,512,256,fade(0,224,'#49404a',shade,shade,'#635456'));
+      rect(0,0,480,12,'#423c40');rect(0,12,480,5,'#746154');
+      if(i===2){
+        for(let j=0;j<480;j+=120)rect(j,0,2,224,'#65575770');
+        for(const y of [64,149])rect(0,y,480,2,'#65575770');
+        for(const x of [114,356]){
+          halo(x,107,75,'#e3e4da');rect(x-47,98,94,18,'#615b59');
+          rect(x-43,101,86,12,'#fff6dd');
         }
       }else if(i===1){
-        oval(240,101,98,85,'#98553e');oval(240,101,91,79,brass);
-        oval(240,101,86,74,walnut);
-        for(let j=0;j<12;j++){
-          const a=j*Math.PI/6;
-          oval(240+64*Math.cos(a),101+54*Math.sin(a),14,7,cream,a);
-        }
-        star(240,101,51);
-        for(const x of [71,408])halo(x,90,103,'#ffe09c');
-      }else{
-        for(const x of [12,247]){
-          rect(x,36,221,154,walnut);rect(x+6,42,209,142,brass);
-          rect(x+10,46,201,134,fade(46,134,'#834132','#edb372','#9e5440'));
-          for(const u of [x+49,x+171]){
-            halo(u,98,67);oval(u,98,10,13,cream);
-          }
+        halo(240,119,109,'#ffdc98');
+        oval(240,117,48,35,'#705344');oval(240,119,44,31,'#ffedc8');
+      }else if(i===0){
+        for(const x of [48,412])rect(x,0,12,224,'#73533f');
+        for(const x of [110,370]){
+          halo(x,129,55);oval(x,129,12,9,walnut);oval(x,129,9,6,cream);
         }
       }
-      rect(0,16,480,5,'#ffdc99');
     }else if(i===7){
       rect(-16,-16,512,256,fade(0,224,'#46222b','#98603b','#542c2c'));
       for(let x=0;x<480;x+=37)rect(x,0,2,224,'#2b202b55');
-      rect(96,36,288,163,'#883331');rect(105,44,270,145,brass);rect(111,49,258,135,'#76352b');
+      rect(96,36,288,163,'#6a6661');rect(105,44,270,145,brass);rect(111,49,258,135,'#514a4c');
     }else{
       rect(-16,-16,512,256,fade(0,224,'#874e34','#ffcf90','#864634'));
       rect(0,0,480,12,walnut);rect(0,13,480,3,brass);rect(0,163,480,62,walnut);

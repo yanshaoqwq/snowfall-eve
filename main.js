@@ -36,7 +36,7 @@ function mouseLook(turn){
 // A stair landing belongs to the nearest storey. Only a real resident
 // warrants the detailed model at a distance. Empty windows still transmit.
 function occupiedFloors(d,people,camera){
-  if(!d||camera.inside===d)return 0;
+  if(!d)return 0;
   let mask=0;
   for(const p of people){
     if(!(p.base>2)||Math.hypot(p.x-camera.x,p.y-camera.y,p.z-camera.z)>=98)continue;
@@ -181,14 +181,21 @@ function streetView(current,entrances,camera,limit){
 // Interaction points already include the room's translation and floor height.
 // Rotate the attachment around that point, finishing parallel to the aisle.
 function drawOperatedProp(g,door,toy,dt,animate){
-  if(toy.mesh){
+  // The room mesh is cached, so an inspected object is represented by a
+  // small animated overlay. The player's first-person body receives the same
+  // state through camera.propAction below.
+  toy.time=(toy.time||0)+(animate?dt:0);
+  if(!animate)toy.progress=1;
+  if(animate&&toy.progress<1)toy.progress=Math.min(1,toy.progress+dt/.9);
+  const ease=t=>t*t*(3-2*t);
+  const t=ease(toy.progress||0),p=toy.prop,train=p.type==='train';
+  if(toy.mesh&&['train','sail'].includes(p.type)&&toy.progress>=1){
     const start=g.data.reserve(toy.mesh.length);
     g.data.data.set(toy.mesh,start);
     return;
   }
-  const start=g.data.n,p=toy.prop,train=p.type==='train';
-  const t=toy.progress=animate?Math.min(1,toy.progress+dt/.9):1;
-  const angle=(train?2:1)*Math.PI*(1-t*t*(3-2*t));
+  const start=g.data.n;
+  const angle=(train?2:1)*Math.PI*(1-t);
   const u=Math.sin(angle)*door.width,v=Math.cos(angle)*door.length;
   const dx=door.nz*u+door.nx*v,dz=door.nz*v-door.nx*u;
   const at=(r,h)=>[p.x+r*dx,p.y+h,p.z+r*dz];
@@ -206,7 +213,7 @@ function drawOperatedProp(g,door,toy,dt,animate){
         last=next;
       }
     }
-  }else{
+  }else if(p.type==='sail'){
     // The pointer and swallowtail pivot together above the mast socket.
     g.rod(at(0,-.006),at(0,.096),.013,brass,8);
     g.rod(at(0,.096),at(0,.13),.023,edge,8,0);
@@ -216,9 +223,66 @@ function drawOperatedProp(g,door,toy,dt,animate){
     g.face(at(-.077,.071),at(-.077,.014),at(-.215,.014),notch,red);
     g.face(notch,at(-.215,.128),at(-.077,.128),at(-.077,.071),red);
     g.rod(at(-.077,.014),at(-.077,.128),.006,edge,6);
+  }else if(p.type==='record'){
+    // Keep the turntable visibly running after the initial inspection.
+    const spin=(toy.time||0)*3.4;
+    const c=[p.x,p.y+.004,p.z],r=.19;
+    for(let i=0;i<18;i++){
+      const a=i*Math.PI/9+spin,b=(i+1)*Math.PI/9+spin;
+      g.face(c,[c[0]+Math.cos(a)*r,c[1],c[2]+Math.sin(a)*r],
+        [c[0]+Math.cos(b)*r,c[1],c[2]+Math.sin(b)*r],null,0,[0,1,0]);
+    }
+    g.rod([p.x-.11,p.y+.085,p.z+.13],[p.x-.11+Math.cos(spin)*.11,p.y+.087,p.z+.13+Math.sin(spin)*.11],.008,0xffd77a,5);
+  }else if(p.type==='candle'){
+    const glow=.25+.55*t;
+    g.point(p.x,p.y+.12,p.z,0xffb44f,-.35,glow);
+    g.rod([p.x,p.y-.03,p.z],[p.x,p.y+.095,p.z],.018,0xffe7a7,8,.009);
+    g.rod([p.x,p.y+.085,p.z],[p.x,p.y+.18+.018*Math.sin(toy.time*7),p.z],.026,0xffa43d,7,0);
+  }else if(p.type==='book'){
+    // A page edge lifts and settles, making the page turn legible from the
+    // room even when the held copy is outside the camera's near plane.
+    const fold=.5+.5*Math.sin((toy.time||0)*5.5)*Math.max(0,1-t);
+    const y=p.y+.074,half=.19;
+    const page=(side,amount)=>{
+      const x0=p.x+side*.012,x1=p.x+side*(.012+half*amount);
+      g.face([x0,y,p.z-.13],[x1,y+.025,p.z-.11],[x1,y+.025,p.z+.13],[x0,y,p.z+.13],0xfff0cf,5,[0,1,0]);
+    };
+    page(-1,fold);page(1,1-fold);
+  }else if(p.type==='cake'){
+    const bob=.006*Math.sin((toy.time||0)*4);
+    g.box(p.x,p.y+.045+bob,p.z,.16,.09,.13,0xe8a85b);
+    g.box(p.x,p.y+.094+bob,p.z,.145,.018,.12,0xffe2aa);
+    g.point(p.x-.045,p.y+.112+bob,p.z+.02,0xe94b5e,.035,.4);
+  }else if(p.type==='coffee'||p.type==='tea'||p.type==='pot'){
+    const steam=p.type==='pot'?2:1;
+    for(let i=0;i<steam;i++){
+      const a=(toy.time||0)*1.7+i*2.1;
+      g.rod([p.x-.025+i*.05,p.y+.08,p.z],[p.x-.025+i*.05+.018*Math.sin(a),p.y+.22,p.z+.018*Math.cos(a)],.004,0xffefc7,5,0);
+    }
   }
   // Reuse only this visit's settled vertices, never the whole actor stream.
-  if(t===1)toy.mesh=g.data.data.slice(start,g.data.n);
+  if(toy.progress>=1&&['train','sail'].includes(p.type))toy.mesh=g.data.data.slice(start,g.data.n);
+}
+
+// Measure the line of sight to the nearest point along a mattress.
+// The far end should work even when the pillow is outside the view.
+function bedInReach(camera,room,occupied,requireView=true){
+  if(!camera.inside||camera.flight!=null)return;
+  let best,score=Infinity;
+  for(const bed of room.beds){
+    if((bed.level||0)!==(camera.level||0))continue;
+    const s=Math.sin(bed.yaw),c=Math.cos(bed.yaw);
+    const along=Math.max(0,Math.min(1.44,(camera.x-bed.x)*s-(camera.z-bed.z)*c));
+    const dx=bed.x+along*s-camera.x,dz=bed.z-along*c-camera.z;
+    const distance=Math.hypot(dx,dz);
+    if(distance>=1.66)continue;
+    const facing=(dx*Math.sin(camera.yaw)-dz*Math.cos(camera.yaw))/Math.max(.01,distance);
+    if(requireView&&(facing<.22||camera.pitch>.65))continue;
+    const cost=distance+.95*(1-facing);
+    if(cost>=score||occupied(bed.id)||room.canReach&&!room.canReach(camera,bed))continue;
+    best=bed;score=cost;
+  }
+  return best;
 }
 
 (function(){
@@ -375,13 +439,13 @@ function drawOperatedProp(g,door,toy,dt,animate){
   function buildRoom(door,signal,preview=false,lane=preview?1:0){
     const fallback=async()=>{
       if(signal.aborted)return;
-      const {loadDecor,furnishRoom}=await import('./interiors.js?v=e3baddb85948');
+      const {loadDecor,furnishRoom}=await import('./interiors.js?v=1351771367e5');
       const assets=preview?null:await loadDecor(door.kind,signal);
       if(!signal.aborted)return furnishRoom(door.id,door.kind,assets,door,preview);
     };
     if(!background)return fallback();
     return new Promise((resolve,reject)=>{
-      const builder=builders[lane]??=new Worker('./room-worker.js?v=126df53c0aa9');
+      const builder=builders[lane]??=new Worker('./room-worker.js?v=5131ecdae2ab');
       const id=++job;
       builder.onerror=e=>reject(Error(e.message));
       builder.onmessage=({data})=>{
@@ -393,7 +457,7 @@ function drawOperatedProp(g,door,toy,dt,animate){
       };
       signal.addEventListener('abort',()=>{builder?.postMessage({});resolve()},{once:true});
       const scripts=Array.from(document.scripts,s=>s.src).filter(s=>/\/(renderer|geometry|town)\.js(\?|$)/.test(s));
-      builder.postMessage({job:id,door,preview,scripts,source:new URL('./interiors.js?v=e3baddb85948',location.href).href});
+      builder.postMessage({job:id,door,preview,scripts,source:new URL('./interiors.js?v=1351771367e5',location.href).href});
     }).catch(error=>{
       if(signal.aborted)return;
       console.warn('Room worker unavailable',error);
@@ -402,8 +466,8 @@ function drawOperatedProp(g,door,toy,dt,animate){
     });
   }
   // Surface queries retain their input. Never give them the upload buffers.
-  function roomCollisions(door,{obstacles,bounds,tower,seats,beds,props}){
-    return roomSurface(door,{obstacles,bounds,tower,seats,beds,props});
+  function roomCollisions(door,{obstacles,bounds,tower,roomDoors,seats,beds,props}){
+    return roomSurface(door,{obstacles,bounds,tower,roomDoors,seats,beds,props});
   }
   function previewFronts(list){
     // Always secure the lightweight floors first. A separate request can
@@ -465,7 +529,7 @@ function drawOperatedProp(g,door,toy,dt,animate){
       device.prepareRoom(model,door,prepared);
       if(pendingEntry===door){
         pendingEntry=null;
-        if(walking&&!settings.isOpen()&&!rest&&!lift&&!velocity&&!snow.scooping()&&doorway()===door)openDoor(door);
+        if(walking&&interaction(doorway())?.door===door)openDoor(door);
       }
     }).catch(error=>{
       if(signal.aborted)return;
@@ -524,9 +588,11 @@ function drawOperatedProp(g,door,toy,dt,animate){
   };
   const pages=new Map();
   let noteRoom,noteText,operatedToy;
+  const actionProps=new Set(['coffee','tea','pot','cake','book','candle','record','train','sail']);
   function clearNotes(){
     if(noteText&&$('#toast').textContent===noteText)$('#toast').classList.remove('show');
     pages.clear();operatedToy=noteRoom=noteText=undefined;
+    delete camera.propAction;
   }
   function inspectProp(p){
     const [,first,next,look]=notes[p.type];
@@ -541,13 +607,34 @@ function drawOperatedProp(g,door,toy,dt,animate){
       noteText=page?next:first;
       pages.set(p,!page);
     }
+    if(actionProps.has(p.type)){
+      // A second inspection repeats the physical gesture. At the settled
+      // state the object remains in the player's hand until leaving the room.
+      const same=operatedToy?.prop===p;
+      operatedToy=same?{...operatedToy,progress:0,mesh:undefined}: {
+        prop:p,progress:0,time:0,mesh:undefined
+      };
+      camera.propAction=operatedToy;
+    }
     flash(noteText);
   }
-  function roomAction(){
-    if(nearbyBed())return '躺下';
+  // Resolve the hint and the action together, including the mobile F button.
+  // Looking directly at a small item takes precedence over nearby furniture.
+  function interaction(door){
+    if(rest||lift||velocity||snow.scooping()||activities.active()||panelsOpen())return;
     const prop=focusedProp(camera,prepared);
-    if(prop)return notes[prop.type][operatedToy?.prop===prop?3:0];
-    return closestSeat()?(touch?'坐下':'坐下 · Z 躺下'):'';
+    if(prop)return {label:notes[prop.type][operatedToy?.prop===prop?3:0],run:()=>inspectProp(prop)};
+    const handle=door&&{door,label:(opened?'关门':'开门')+' · '+door.name,run:()=>openDoor(door)};
+    if(door&&(door.x-camera.x)*Math.sin(camera.yaw)-(door.z-camera.z)*Math.cos(camera.yaw)>=0)return handle;
+    if(mail.near())return {label:'邮局 · 写信或拾信',run:()=>mail.open()};
+    const apple=apples.prompt();
+    if(apple)return {label:apple,run:()=>apples.act()};
+    const bed=bedInReach(camera,prepared,occupied);
+    if(bed)return {label:'躺下',run:()=>lieDown(bed)};
+    const seat=closestSeat();
+    if(seat)return {label:touch?'坐下':'坐下 · Z 躺下',run:()=>sit(seat)};
+    // Allow closing an open door behind us while walking away.
+    if(opened)return handle;
   }
   let foot=1,lift=0,velocity=0,pace=0,seats=[],rest=null,vx=0,vz=0;
   function occupied(id){
@@ -589,19 +676,6 @@ function drawOperatedProp(g,door,toy,dt,animate){
     camera.seatYaw=seat.yaw;
     seatHint.hidden=true;
     flash(touch?'点躺下休息，推摇杆起身':'Z 躺下 · F、空格或移动起身');
-  }
-  function nearbyBed(){
-    if(!camera.inside||camera.flight!=null)return;
-    const room=roomPoint(camera.inside,camera);
-    for(const bed of prepared.beds){
-      if((bed.level||0)!==(camera.level||0))continue;
-      if(bed.roomSide&&(room.z> -1.16||room.z< -5.23||room.x*bed.roomSide<.88||Math.abs(room.x)>4.75))continue;
-      const dx=camera.x-bed.x,dz=camera.z-bed.z;
-      const along=dx*Math.sin(bed.yaw)-dz*Math.cos(bed.yaw);
-      const across=dx*Math.cos(bed.yaw)+dz*Math.sin(bed.yaw);
-      if(Math.hypot(across,along-Math.max(0,Math.min(1.44,along)))<1.66&&
-        (!prepared.canReach||prepared.canReach(camera,bed)))return bed;
-    }
   }
   function recline(seat){
     if(!rest)sit(seat);
@@ -837,7 +911,7 @@ function drawOperatedProp(g,door,toy,dt,animate){
       if(walking){
         const x=camera.x,z=camera.z;
         updateLook(dt);
-        if(camera.inside&&prepared?.tower)prepared.tower.doors.update(dt,camera,company.people());
+        if(camera.inside)prepared?.doors?.update(dt,camera,company.people());
         if(rest)sitting(dt);
         else move(dt);
         breathe(dt,Math.hypot(camera.x-x,camera.z-z));
@@ -845,9 +919,7 @@ function drawOperatedProp(g,door,toy,dt,animate){
         if(noteRoom&&noteRoom!==camera.inside)clearNotes();
         const door=doorway();
         drawDoor(dt);
-        const action=rest||lift||velocity||snow.scooping()||activities.active()||panelsOpen()?''
-          :door?((opened?'关门':'开门')+' · '+door.name):mail.near()?'邮局 · 写信或拾信':apples.prompt()||
-            roomAction();
+        const action=interaction(door)?.label||'';
         seatHint.hidden=!action;
         if(seatHint.dataset.action!==action){
           seatHint.dataset.action=action;
@@ -861,8 +933,10 @@ function drawOperatedProp(g,door,toy,dt,animate){
         app.classList.toggle('carrying',company.carrying());
         if(!camera.inside)snow.update(dt,actors);
         map.draw();
-        if(operatedToy&&camera.inside===prepared?.door)
+        if(operatedToy&&camera.inside===prepared?.door){
           drawOperatedProp(actors,camera.inside,operatedToy,dt,animate);
+          camera.propAction=operatedToy;
+        }else delete camera.propAction;
       }
       clockHands(actors,camera,dials);
       if(animate){
@@ -924,7 +998,7 @@ function drawOperatedProp(g,door,toy,dt,animate){
         if(rest?.lying)rise();
         else if(rest)recline(rest.seat);
         else{
-          const bed=nearbyBed(),seat=!bed&&closestSeat();
+          const bed=bedInReach(camera,prepared,occupied,false),seat=!bed&&closestSeat();
           if(seat)recline(seat);else lieDown(bed);
         }
         return;
@@ -935,20 +1009,8 @@ function drawOperatedProp(g,door,toy,dt,animate){
         return;
       }
       if(!rest&&e.code==='KeyF'){
-        const door=doorway();
-        if(door&&!activities.active()&&!lift&&!velocity&&!snow.scooping()){openDoor(door);return}
-        if(!activities.active()&&!lift&&!velocity&&!snow.scooping()){
-          if(mail.near()){mail.open();return}
-          if(apples.act())return;
-        }
-        const bed=nearbyBed();
-        if(bed){lieDown(bed);return}
-        if(!activities.active()&&!lift&&!velocity&&!snow.scooping()&&!panelsOpen()){
-          const prop=focusedProp(camera,prepared);
-          if(prop){inspectProp(prop);return}
-        }
-        const seat=closestSeat();
-        if(seat){sit(seat);return}
+        const action=interaction(doorway());
+        if(action){action.run();return}
       }
       if(rest?.lying&&!['KeyH','KeyR'].includes(e.code))return;
       if(!camera.inside&&activities.key(e.code,true)){

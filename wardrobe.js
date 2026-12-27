@@ -111,7 +111,7 @@ function characterStudio(canvas){
       if(tile.z<-.5)c=vec3(.93,.97,1.);
       gl_FragColor=vec4(c,1.);
     }
-  `);
+  `,!!gl.getExtension('OES_standard_derivatives'));
   gl.useProgram(program.p);
   portraitTexture(gl,0);
   gl.enable(gl.DEPTH_TEST);

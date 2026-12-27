@@ -28,13 +28,30 @@ function solidBay(plan,i,entry){
   return plan?.spacing&&Math.abs(i-entry)>1&&(i+plan.variant)%plan.spacing===0;
 }
 
-// Group adjacent openings in wall coordinates. A wider end room takes an
-// odd bay, alternating ends upstairs. The pitch includes the solid piers.
+// Each upper storey of the walkable apartment is one home. These are the
+// evening light levels in its corner lounge, dining area and stair hall.
+// Use the same values on the distant façade and inside the real windows.
+const apartmentLights=[
+  [.81,.58,.31],[.09,.12,.25],[.14,.67,.3],[.63,.12,.22],[.07,.08,.19],
+  [.88,.52,.37],[.11,.09,.24],[.21,.78,.38],[.66,.16,.24]
+];
+// Measured from the lobby door. The two boundaries are mullions after
+// bays four and seven on the ten-bay elevation, not the centre of a pane.
+const apartmentDividers=[-4.05,4.05];
+function apartmentZone(u){
+  return u<apartmentDividers[0]?0:u<apartmentDividers[1]?1:2;
+}
+// Back wall and furniture are a single choice. A bed belongs at a
+// headboard, a table in the kitchen and workstations in the offices.
+const homeFurnishings=[[0,0],[0,1],[1,3],[2,0],[2,4],[3,2],[4,1],[4,4],[4,5],[5,0],[5,2],[5,5],[0,4],[2,1],[0,5],[2,5],[6,7],[2,7],[0,7],[4,2],[6,4],[6,1],[6,0],[5,4],[5,1],[0,2],[2,2],[4,0],[6,5],[5,7]];
+const officeFurnishings=[[0,7],[0,6],[2,2],[2,7],[2,6],[7,2],[6,2],[6,6],[6,7],[7,6],[7,7]];
+// Group openings by vertical stacks. A three-bay end room absorbs the
+// extra opening of an odd elevation, including its very last pane.
 // This stream is independent of the town generator and the camera.
-function upperRoom(x,z,floor,i,count,pitch,office=false,alwaysLit=false){
-  const first=count%2&&floor%2&&count>=3?3:0;
-  const start=i<first?0:first+2*Math.floor((i-first)/2);
-  const bays=i<first||count-start===3?3:Math.min(2,count-start);
+function upperRoom(x,z,floor,i,count,pitch,office=false){
+  const end=count%2&&count>=3?count-3:count;
+  const start=Math.min(2*Math.floor(i/2),end);
+  const bays=count-start===3?3:Math.min(2,count-start);
   const row=Math.round(x*113)+Math.round(z*391)*31+floor*7919;
   const key=row+start*1223;
   // Scramble before starting the linear generator so whole rows don't
@@ -42,15 +59,19 @@ function upperRoom(x,z,floor,i,count,pitch,office=false,alwaysLit=false){
   const random=randomSource(Math.floor(Math.sin(key)*1e9));
   // Each of the three planes has its own drawing. The two spare bits
   // mirror the arrangement and change the depth of the room.
-  const back=office?[0,2,6,6,7,7][Math.floor(random()*6)]:Math.floor(random()*6);
-  const middle=office?[2,5,6,7,6,7][Math.floor(random()*6)]:Math.floor(random()*6);
+  const options=office?officeFurnishings:homeFurnishings;
+  const [back,middle]=options[Math.floor(random()*options.length)];
   // Step through the nearest silhouettes without duplicating neighbours.
-  const pattern=(Math.abs(row)+3*Math.floor(start/2))%8;
+  const offset=Math.floor(4*(1+Math.sin(row*1.687)));
+  const pattern=(offset+3*Math.floor(start/2))%8;
   const ledge=office?[1,4,6,7][pattern%4]:pattern;
   const seed=back+middle*8+64*Math.floor(random()*4);
-  const lit=alwaysLit||random()<(office?.61:.69);
+  // Shared working hours, with the odd late desk. Residential rooms
+  // keep a warmer, less regular rhythm and a few low reading lamps.
+  const late=Math.sin(row*1.553)>.58;
+  const lit=random()<(office?(late?.53:.12):.39);
   // Negative values select cool white lamps. Low values are moonlit rooms.
-  const light=lit?(office&&random()<.75?-1:1)*(.85+.33*random()):.14+.14*random();
+  const light=lit?(office&&random()<.84?-1:1)*(.58+.34*random()):.052+.129*random();
   return {span:bays*pitch,offset:(i-start+.5-bays*.5)*pitch,seed,ledge,light};
 }
 
@@ -183,7 +204,9 @@ class World {
     const mode=!glass?2:room?3.0625+room.seed/1024:3;
     if(glass&&this.windows)this.windows.push({x,y,z,width:Math.abs(width),height,leaf,alongX:!!side,area:Math.abs(width*height)});
     const ceiling=Math.max(2.89,height);
-    const tint=room?[room.light,room.span/ceiling,room.ledge]:[brightness,brightness,brightness];
+    // Store the vertical inset in the fractional part. The wall spans
+    // floor to ceiling, but a blind or sill fits the actual opening.
+    const tint=room?[room.light,room.span/ceiling,room.ledge+.5*(1-height/ceiling)]:[brightness,brightness,brightness];
     const dx=side?0:width,dz=-side*width;
     const corner=(a,b)=>{
       const t=leaf?(a+(leaf>0?1:0))*.5:a;

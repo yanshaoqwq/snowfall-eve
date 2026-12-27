@@ -1,18 +1,19 @@
 'use strict';
 
 // Attach powder to the same joints used to draw the moving outfit.
-function paintFrost(g,p,dist,at,lift,walk,{limbs,head,chest,hem,back}){
+function paintFrost(g,p,dist,at,lift,walk,{limbs,head,chest,hem,back,coat}){
   if(dist>45)return;
   const close=dist<13;
   if(close){
-    if((p.look??p.id%4)===3)g.drift(...head(-.079,1.94,-.05),.052,.012,.038,ice,8);
+    if((p.look??p.id%4)===3)g.drift(...head(-.073,1.911,-.05),.041,.011,.034,ice,8);
     else{
-      g.drift(...head(.075,2.022,-.05),.042,.016,.044,ice,7);
-      g.drift(...head(-.054,1.905,-.041),.065,.028,.058,ice,7);
+      g.drift(...head(.123,1.964,-.085),.033,.014,.035,ice,7);
+      g.drift(...head(-.043,1.903,-.041),.05,.019,.045,ice,7);
     }
     for(const side of [-1,1]){
-      g.drift(...chest(side*.205,1.401,-.013),.044,.014,.039,ice,7);
-      g.drift(...head(side*.127,1.815,.153),.035,.016,.03,ice,7);
+      const cape=(p.look??p.id%4)===0;
+      g.drift(...chest(side*.189,cape?1.387:1.382,-.013),.029,.011,.028,ice,7);
+      g.drift(...head(side*.122,1.82-.005*side,.156),.026,.011,.023,ice,7);
     }
   }
   for(const {angle,y,age} of p.marks||[]){
@@ -24,21 +25,32 @@ function paintFrost(g,p,dist,at,lift,walk,{limbs,head,chest,hem,back}){
     const scale=(leg||sleeve?.051:hat?.039:scarf?.057:.082)*Math.min(1,(12-age)/4);
     function surface(u,v,depth){
       const h=center+v;
-      if(hat)return head((.22+depth)*Math.sin(angle+u/.22),Math.max(1.754,Math.min(1.81,h)),(.222+depth)*Math.cos(angle+u/.22));
+      if(hat){
+        const a=angle+u/.21,beret=(p.look??p.id%4)===3;
+        const x=((beret?.205:.213)+depth)*Math.sin(a),z=((beret?.207:.216)+depth)*Math.cos(a);
+        return head(x,Math.max(1.76,Math.min(1.805,h))+.06*z-(beret?.12:.041)*x,z);
+      }
+      if(sleeve&&limb.sleeve){
+        // Material coordinate 0 is the armhole, 1 the elbow and 2 the
+        // cuff. Keep the snow on that same triangle when the arm lifts.
+        const t=1+(1.088-h)/(h>1.088?.241:.211);
+        return limb.sleeve(Math.max(.07,Math.min(2,t)),angle+u/.073,depth);
+      }
       if(leg||sleeve){
-        const upper=leg?h>.49:h>1.103;
+        const upper=leg?h>.487:h>1.088;
         const a=leg?(upper?limb.knee:limb.ankle):(upper?limb.elbow:limb.hand);
         const b=leg?(upper?limb.hip:limb.knee):(upper?limb.shoulder:limb.elbow);
-        const f=leg?(upper?(h-.49)/.348:(h-.186)/.304):(upper?(h-1.103)/.228:(h-.902)/.201);
-        const r=(leg?(upper?.082:.067):.101)+depth;
+        const f=leg?(upper?(h-.487)/.367:(h-.186)/.301):(upper?(h-1.088)/.241:(h-.877)/.211);
+        const r=(leg?(upper?.055+.028*f:.062):upper?.074:.068)+depth;
         const theta=angle+u/r;
         return at(a[0]+(b[0]-a[0])*f+Math.sin(theta)*r,a[1]+(b[1]-a[1])*f,a[2]+(b[2]-a[2])*f+Math.cos(theta)*r);
       }
       const flare=Math.max(0,Math.min(1,(1-h)/(1-hem-.073)));
       const bust=Math.min(1,Math.max(0,(h-1.076)/.173));
-      const r=scarf?.226:.179+flare*.087+bust*.034;
-      const d=scarf?.188:.133+flare*.059+bust*.026;
+      const r=scarf?.194:.179+flare*.087+bust*.034;
+      const d=scarf?.184:.133+flare*.059+bust*.026;
       const theta=angle+u/r;
+      if(coat&&!scarf)return coat(theta,h,depth);
       return chest((r+depth)*Math.sin(theta),h,(d+depth)*Math.cos(theta)+(scarf?.009:flare*back+bust*.011));
     }
     function patch(u,v,size,steps){

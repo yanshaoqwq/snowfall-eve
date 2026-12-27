@@ -238,10 +238,9 @@ function createCocoa({camera,flash,send}){
     if(compact)drawCounter();
     else if(board?.joined)draw(touch);
     else{
-      rect(153,235,258,42,21,'#0c1b30ee');
-      if(touch)text(waiting?'正在连接…':'电车可可铺　点「加入」',282,256,15,gold,'center');
+      if(touch)text(waiting?'正在连接…':'电车可可铺　点「加入」',282,256,15,'#fff','center');
       else{
-        rect(167,244,24,24,6,gold);
+        rect(167,244,24,24,3,'#f4faff');
         text('F',179,256,14,'#342920','center');
         text(waiting?'正在连接…':'电车咖啡铺 · '+(solo?'做热可可':'合作做热可可'),202,256,14);
       }

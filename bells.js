@@ -259,11 +259,10 @@ function createBells({camera,flash,send}){
     const label='市集 · 铜铃合奏';
     const touch=hud.parentElement?.classList.contains('touch-layout');
     if(!game){
-      rect(95,71,222,41,21,'#0c1b30dc');
       text('Do    Re    Mi    Fa    Sol    La    Si',206,53,15,milk,'center');
-      if(touch)text(label+'　点「加入」',206,92,15,gold,'center');
+      if(touch)text(label+'　点「加入」',206,92,15,'#fff','center');
       else{
-        rect(109,80,23,23,6,'#ffebbe');
+        rect(109,80,23,23,3,'#f4faff');
         text('F',120,91,14,'#342920','center');
         text(label+'　加入',144,92,14);
       }

@@ -23,7 +23,7 @@ function buildProgram(gl,vertex,fragment,derivatives=false) {
     const p = gl.createProgram();
     for(const [type,src] of [[gl.VERTEX_SHADER,vertex],[gl.FRAGMENT_SHADER,fragment]]) {
       const shader = gl.createShader(type);
-      const ext=derivatives&&type===gl.FRAGMENT_SHADER?'#extension GL_OES_standard_derivatives : enable\n':'';
+      const ext=derivatives&&type===gl.FRAGMENT_SHADER?'#extension GL_OES_standard_derivatives : enable\n#define CLOTH_NORMALS\n':'';
       gl.shaderSource(shader,ext+'precision highp float;\n'+src);
       gl.compileShader(shader);
       if (!gl.getShaderParameter(shader,gl.COMPILE_STATUS)) throw Error(gl.getShaderInfoLog(shader));
@@ -245,6 +245,23 @@ function renderer(canvas) {
   const gl = canvas.getContext('webgl',{antialias:false,alpha:false,powerPreference:'high-performance'});
   if (!gl) throw Error('需要支持 WebGL 的浏览器，请打开硬件加速。');
   const program=(v,f)=>buildProgram(gl,v,f);
+  // The glass street uses the same lighting for the room surfaces and the
+  // additive lamp sprites. Both are in door coordinates before placement.
+  const apartmentLight=`
+    uniform float occupiedHomes;
+    float homePower(vec3 p){
+      if(p.y<4.04)return 1.;
+      float floorId=floor((p.y-4.04)/3.12);
+      if(mod(floor((occupiedHomes+.25)/exp2(floorId)),2.)>.5)return 1.;
+      vec3 plan=vec3(.2);
+      ${apartmentLights.map((zones,i)=>'if(abs(floorId-'+i+'.)<.5)plan=vec3('+zones.join(',')+');').join('\n')}
+      vec2 jamb=vec2(${apartmentDividers.join(',')});
+      vec2 blend=smoothstep(jamb-.96,jamb+.96,vec2(p.x));
+      float light=mix(mix(plan.x,plan.y,blend.x),plan.z,blend.y);
+      // A small guide light stays on at the two stair landings.
+      return max(light,.44*smoothstep(5.8,6.6,p.x)*(1.-smoothstep(1.,2.,p.z)));
+    }
+  `;
   const globals = `
     uniform vec3 eye;
     uniform mat3 view;
@@ -343,7 +360,7 @@ function renderer(canvas) {
     uniform float attributeScale;
     uniform bool animateWicks;
     uniform float slideDoor;
-    uniform vec3 roomSlides;
+    uniform vec4 roomSlides,moreSlides;
     uniform vec2 hinge;
     varying float doorLeaf;
     varying vec3 world, col, N, tile;
@@ -364,8 +381,11 @@ function renderer(canvas) {
         world+=bend*vec3(.145*lean,.083*flutter,.097*sin(seconds*4.3-phase));
         col.gb*=1.+.044*flutter;
       }
-      if(storey>0. && tile.z==0. && abs(tile.y)>1.5){
-        float gap=abs(tile.y)<2.5?roomSlides.x:(abs(tile.y)<3.5?roomSlides.y:roomSlides.z);
+      if(roomScale.x>0. && tile.z==0. && abs(tile.y)>1.5){
+        float slot=(abs(tile.y)-2.)*(storey>0.?1.:2.);
+        vec4 gaps=slot<4.?roomSlides:moreSlides;
+        slot=mod(slot,4.);
+        float gap=slot<.5?gaps.x:(slot<1.5?gaps.y:(slot<2.5?gaps.z:gaps.w));
         world.xz+=vec2(1.-tile.x,tile.x)*sign(tile.y)*gap;
       }
       if(abs(tile.x)>1.01 && tile.z>=0. && tile.z<3.5){
@@ -426,32 +446,35 @@ function renderer(canvas) {
           surface=28.+mod(back,3.);
           wall.x=slope.x<0.?z:1.-z;
         }else{
-          surface=slope.y<0.?24.+mod(middle,4.):31.;
+          surface=slope.y<0.?24.+(middle>=6.?2.:mod(middle,4.)):31.;
           wall.y=z;
         }
       }
       vec3 c=roomLayer(surface,wall).rgb;
       c*=.68+.32*smoothstep(.0,.38,depth);
-      // Stop both cutouts at the first solid surface. Premultiplied mipmaps
-      // preserve the thin cords and needles against a luminous background.
+      // Stop the furniture at the first wall. The fabric at the glass
+      // stays anchored to the window, including at oblique street angles.
       if(depth>.43 && dist<96.){
         vec4 furniture=roomLayer(8.+middle,uv+slope*.43)*(1.-smoothstep(68.,96.,dist));
         c=c*(1.-furniture.a)+furniture.rgb;
       }
-      if(depth>.095 && dist<70.){
-        vec4 ledge=roomLayer(16.+floor(tint.b+.5),uv+slope*.095)*(1.-smoothstep(46.,70.,dist));
+      {
+        float inset=fract(tint.b);
+        vec2 paneUV=vec2(uv.x,(uv.y-inset)/(1.-2.*inset));
+        vec4 ledge=roomLayer(16.+floor(tint.b),paneUV);
         c=c*(1.-ledge.a)+ledge.rgb;
       }
       float light=abs(tint.r);
       float grey=dot(c,vec3(.28,.57,.15));
       if(light<.5)c=vec3(.025,.055,.103)+vec3(.46,.79,1.13)*grey*light;
-      else if(tint.r<0.)c=mix(c,vec3(grey),.57)*vec3(.77,1.,1.26)*light;
-      else c*=light;
+      else if(tint.r<0.)c=mix(c,vec3(grey),.74)*vec3(.86,1.,1.14)*light;
+      else c=mix(c,vec3(grey),.22)*vec3(1.,1.02,1.07)*light;
       return c;
     }
   `;
   // The reflected scene uses the same world geometry but skips fine surface detail.
-  const reflected=program(meshVertex,globals+weather+winterMaterial+snowMark+upperGlass+`
+  const derivatives=!!gl.getExtension('OES_standard_derivatives');
+  const reflected=buildProgram(gl,meshVertex,globals+weather+winterMaterial+snowMark+upperGlass+`
     uniform vec4 mirror;
     uniform float backdropAlpha;
     uniform sampler2D signs, firLeaf, bounce;
@@ -477,7 +500,7 @@ function renderer(canvas) {
       vec3 d=world-eye;
       gl_FragColor=vec4(snowAir(c,normalize(d),length(d),1.),backdropAlpha);
     }
-  `);
+  `,derivatives);
   // Reserve the remaining uniforms for sky, material and lighting.
   const frontLimit=gl.getParameter(gl.MAX_FRAGMENT_UNIFORM_VECTORS)>=80?3:2;
   const shopPlanes=new Float32Array(frontLimit*4),shopBounds=shopPlanes.slice(),shopDoors=shopPlanes.slice();
@@ -540,8 +563,7 @@ function renderer(canvas) {
       }
     }
   `;
-  const derivatives=!!gl.getExtension('OES_standard_derivatives');
-  const mesh = buildProgram(gl,meshVertex,globals+weather+winterMaterial+snowMark+upperGlass+shopUniforms+`
+  const mesh = buildProgram(gl,meshVertex,globals+weather+winterMaterial+snowMark+upperGlass+shopUniforms+apartmentLight+`
     uniform sampler2D signs;
     uniform sampler2D firLeaf;
     uniform sampler2D bounce;
@@ -945,6 +967,11 @@ function renderer(canvas) {
           }else c=col*light*shade*ao*(1.+.076*grainTex.r+.08*grainTex.g);
           c-=.64*max(c-.84,vec3(0.));
         }
+        if(towerLayouts>0.&&world.y+storey>4.04){
+          float power=homePower(world+vec3(0.,storey,0.));
+          vec3 moon=vec3(.017,.037,.071)+dot(c,vec3(.28,.57,.15))*vec3(.08,.14,.21);
+          c=mix(moon,c,clamp((power-.06)*1.064,0.,1.));
+        }
       }else{
         if(kind>=0.&&kind<3.5&&expanded>.5){
           // Amber window light on the chalet timber and the brick quay.
@@ -1021,7 +1048,8 @@ function renderer(canvas) {
       }else gl_FragColor=vec4(light,opacity);
     }
   `);
-  const sparks = program(globals+`
+  const sparks = program(globals+apartmentLight+`
+    uniform bool apartments;
     attribute vec3 pos,tint;
     attribute vec2 bulb;
     uniform vec3 clipPlane;
@@ -1046,6 +1074,10 @@ function renderer(canvas) {
         origin.x+=cycle*(.087+.14*sway);
         flame=1.+cycle;
         power=(1.-cycle*cycle)*.48;
+      }
+      if(apartments){
+        float powerAtLamp=homePower(origin+vec3(0.,storey,0.));
+        power*=powerAtLamp*powerAtLamp;
       }
       if(roomScale.x>0.)origin=placed(origin);
       vec3 p=view*(origin-eye);
@@ -1709,6 +1741,13 @@ function renderer(canvas) {
     gl.uniform2f(s.zoom,zoomX,zoomY);
     gl.uniform1f(s.scale,(reflecting?mirrorH:canvas.height)*zoomY*.5);
     const d=camera.building;
+    if(s.occupiedHomes){
+      const home=room?.tower&&(buf===room.lights||buf===room.mesh);
+      if(s.apartments)gl.uniform1i(s.apartments,home?1:0);
+      const level=camera.inside===d?camera.level:0;
+      const current=level?1<<(level-1):0;
+      gl.uniform1f(s.occupiedHomes,(camera.occupiedFloors||0)|current);
+    }
     if(s.doorway&&d)gl.uniform4f(s.doorway,d.x,d.z,d.nx,d.nz);
     if(s.roomScale){
       const furniture=d&&(buf===room?.mesh||buf===room?.lights||buf===room?.steam);
@@ -1745,9 +1784,10 @@ function renderer(canvas) {
       gl.uniform1f(s.porch,d?.kind==='church'?32.5:d?.kind==='clock'?19:0);
       gl.uniform1f(s.shellDepth,d&&buf===world?d.back+.68:0);
       gl.uniform1f(s.towerLayouts,buf===room?.mesh?room.tower?.layouts.length||0:0);
-      if(storey){
-        if(room.surface)gl.uniform3fv(s.roomSlides,room.surface.tower.doors.floors[d.levels.indexOf(storey)].slide);
-        else gl.uniform3f(s.roomSlides,0,0,0);
+      if(buf===room?.mesh&&(storey||d.kind==='inn')){
+        const slides=room.surface?.doors?.floors[storey?d.levels.indexOf(storey):0]?.slide;
+        gl.uniform4f(s.roomSlides,slides?.[0]||0,slides?.[1]||0,slides?.[2]||0,slides?.[3]||0);
+        if(!storey)gl.uniform4f(s.moreSlides,slides?.[4]||0,slides?.[5]||0,slides?.[6]||0,slides?.[7]||0);
       }
       const length=d?.hall?(d.kind==='church'?32:12):d?.back||12;
       gl.uniform1f(s.floorDepth,buf===room?.mesh?length/d.length:length);
